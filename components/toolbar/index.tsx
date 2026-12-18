@@ -1,9 +1,13 @@
 import React, { useRef } from "react";
-import { BookTemplate, Download, Play, Pause, SkipForward, X, Settings, Trash2, Upload } from "lucide-react";
+import {
+  Activity, BookmarkPlus, Columns2, Download, Pause, Play, Settings, Square, Trash2, Upload,
+} from "lucide-react";
 import { Button } from "../ui/button";
 import type { ExecutionStatus } from "@/lib/execution/parallel-runner";
-import type { CompareProvider } from '@/lib/execution/compare-runner';
-import { CompareControls } from './compare-controls';
+
+function Divider() {
+  return <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />;
+}
 
 function ToolBar({
   onRun,
@@ -19,8 +23,6 @@ function ToolBar({
   onSettings,
   compareMode,
   onToggleCompare,
-  compareProviders,
-  onChangeCompareProviders,
   statsAvailable,
   onStatsToggle,
 }: {
@@ -37,8 +39,6 @@ function ToolBar({
   onSettings: () => void;
   compareMode: boolean;
   onToggleCompare: () => void;
-  compareProviders: CompareProvider[];
-  onChangeCompareProviders: (providers: CompareProvider[]) => void;
   statsAvailable: boolean;
   onStatsToggle: () => void;
 }) {
@@ -48,84 +48,82 @@ function ToolBar({
   const isIdle = executionStatus === 'idle' || executionStatus === 'cancelled';
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center gap-2">
-        {isIdle && (
-          <Button onClick={onRun} className="bg-indigo-600 text-white flex items-center gap-2">
-            <Play size={16} /> Run
+    <div className="flex items-center gap-0.5">
+      {/* File actions */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          // Clear the input so choosing the same file again still fires onChange
+          e.target.value = '';
+          if (file) onImport(file);
+        }}
+      />
+      <Button variant="ghost" onClick={() => fileRef.current?.click()}>
+        <Upload /> Import JSON
+      </Button>
+      <Button variant="ghost" onClick={onExport}>
+        <Download /> Export JSON
+      </Button>
+      <Button
+        variant="ghost"
+        onClick={onSaveAsTemplate}
+        disabled={!canSaveAsTemplate}
+        title={canSaveAsTemplate ? 'Save current workflow as a template' : 'Add nodes to the canvas first'}
+      >
+        <BookmarkPlus /> Save as Template
+      </Button>
+      <Button variant="ghost" onClick={onClear} title="Remove every node from the canvas">
+        <Trash2 /> Clear
+      </Button>
+
+      <Divider />
+
+      {/* Views */}
+      <Button
+        variant="ghost"
+        onClick={onToggleCompare}
+        aria-pressed={compareMode}
+        className={compareMode ? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary' : ''}
+        title="Run the same workflow against several models side by side"
+      >
+        <Columns2 /> Compare
+      </Button>
+      <Button variant="ghost" disabled={!statsAvailable} onClick={onStatsToggle} title="Run stats">
+        <Activity /> Stats
+      </Button>
+      <Button variant="ghost" size="icon" onClick={onSettings} title="Settings" aria-label="Settings">
+        <Settings />
+      </Button>
+
+      <Divider />
+
+      {/* Run controls */}
+      <div className="flex items-center gap-1.5 pl-1">
+        {(isRunning || isPaused) && (
+          <Button variant="destructive" onClick={onCancel}>
+            <Square className="fill-current size-3!" /> Cancel
           </Button>
         )}
         {isRunning && (
-          <Button onClick={onPause} className="bg-yellow-600 text-white flex items-center gap-2">
-            <Pause size={16} /> Pause
+          <Button variant="outline" onClick={onPause} className="min-w-[88px]">
+            <Pause /> Pause
           </Button>
         )}
         {isPaused && (
-          <Button onClick={onResume} className="bg-green-600 text-white flex items-center gap-2">
-            <SkipForward size={16} /> Resume
+          <Button onClick={onResume} className="min-w-[88px]">
+            <Play className="fill-current" /> Resume
           </Button>
         )}
-        {(isRunning || isPaused) && (
-          <Button onClick={onCancel} className="bg-red-600 text-white flex items-center gap-2">
-            <X size={16} /> Cancel
+        {isIdle && (
+          <Button onClick={onRun} className="min-w-[88px]">
+            <Play className="fill-current" /> Run
           </Button>
         )}
-        <Button onClick={onClear} className="flex items-center gap-2">
-          <Trash2 size={16} /> Clear
-        </Button>
-        <Button onClick={onExport} className="flex items-center gap-2">
-          <Download size={16} /> Export JSON
-        </Button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            // Clear the input so choosing the same file again still fires onChange
-            e.target.value = '';
-            if (file) onImport(file);
-          }}
-        />
-        <Button onClick={() => fileRef.current?.click()} className="flex items-center gap-2">
-          <Upload size={16} /> Import JSON
-        </Button>
-        <Button
-          onClick={onSaveAsTemplate}
-          disabled={!canSaveAsTemplate}
-          className="flex items-center gap-2"
-          title={canSaveAsTemplate ? 'Save current workflow as a template' : 'Add nodes to the canvas first'}
-        >
-          <BookTemplate size={16} /> Save as Template
-        </Button>
-        <Button onClick={onSettings} className="flex items-center gap-2" variant="outline">
-          <Settings size={16} /> Settings
-        </Button>
-        <Button
-          variant={compareMode ? 'default' : 'outline'}
-          size="sm"
-          onClick={onToggleCompare}
-          className="text-xs"
-        >
-          Compare
-        </Button>
-        <Button
-          disabled={!statsAvailable}
-          onClick={onStatsToggle}
-          variant="outline"
-          size="sm"
-          className="text-xs"
-          title="Run stats"
-        >
-          Stats
-        </Button>
       </div>
-      {compareMode && (
-        <div className="px-2 pb-2 border-t border-gray-200 pt-2">
-          <CompareControls providers={compareProviders} onChange={onChangeCompareProviders} />
-        </div>
-      )}
     </div>
   );
 }

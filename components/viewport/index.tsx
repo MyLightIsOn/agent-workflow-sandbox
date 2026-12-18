@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Background,
+  BackgroundVariant,
   Controls,
   MiniMap,
   ReactFlow,
@@ -21,6 +22,8 @@ import type {
 } from "@xyflow/react";
 
 import React from "react";
+import Link from "next/link";
+import { Database, Workflow } from "lucide-react";
 // Register all built-in node types before calling getNodeTypesMap()
 import '@/lib/node-types/built-in/index';
 import { getNodeTypesMap } from '@/lib/node-types/registry';
@@ -32,9 +35,9 @@ import { useWorkflowStore } from "@/lib/store/workflow-store";
 // Get the node types map from the registry (populated by built-in side-effect imports)
 const nodeTypes = getNodeTypesMap();
 
-// Node cards are 240px wide with a ~32px header (see NODE_CARD_CLASS)
+// Node cards are 240px wide with a ~48px header (see .node-card in globals.css)
 const NODE_WIDTH = 240;
-const NODE_HEADER_HEIGHT = 32;
+const NODE_HEADER_HEIGHT = 48;
 
 // Never zoom in past 100%: a single small workflow should not fill the canvas
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 };
@@ -131,7 +134,7 @@ function ViewPort() {
   }, []);
 
   return (
-    <div className={"w-full h-full"}>
+    <div className="relative w-full h-full">
       <ReactFlow
         nodes={nodes as Node[]}
         edges={edges}
@@ -144,25 +147,46 @@ function ViewPort() {
         nodeTypes={nodeTypes as NodeTypes}
         fitView={fitOnMount}
         fitViewOptions={FIT_VIEW_OPTIONS}
+        colorMode="dark"
       >
-        <Background gap={16} />
-        <MiniMap pannable zoomable />
-        <Controls />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
+        <MiniMap pannable zoomable nodeBorderRadius={6} style={{ width: 132, height: 88 }} />
+        <Controls showInteractive={false} />
         <Panel position="top-right">
           <button
             onClick={() => setShowMemoryConnections((v) => !v)}
-            className={`px-2 py-1 text-xs rounded border shadow-sm transition-colors ${
+            aria-pressed={showMemoryConnections}
+            className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs shadow-lg shadow-black/30 transition-colors ${
               showMemoryConnections
-                ? "bg-purple-600 text-white border-purple-700"
-                : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"
+                ? "border-primary/50 bg-primary/15 text-primary"
+                : "border-border bg-card text-muted-foreground hover:text-foreground"
             }`}
             title="Toggle memory connection overlay"
           >
+            <Database className="size-3" />
             {showMemoryConnections ? "Hide Memory" : "Show Memory"}
           </button>
         </Panel>
         <MemoryOverlay connections={memoryConnections} visible={showMemoryConnections} />
       </ReactFlow>
+
+      {nodes.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="max-w-xs text-center">
+            <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl border border-dashed border-input text-muted-foreground">
+              <Workflow className="size-5" />
+            </div>
+            <div className="text-sm font-medium text-foreground/90">Start building a workflow</div>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              Drag nodes in from the left and connect them, or{" "}
+              <Link href="/templates" className="pointer-events-auto text-primary underline-offset-4 hover:underline">
+                start from a template
+              </Link>
+              .
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

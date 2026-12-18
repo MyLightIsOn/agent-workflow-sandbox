@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { ChevronDown, Database, Download, GitFork, UserCheck, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AuditLog, AuditEntry } from "@/lib/execution/audit-log";
 
@@ -8,16 +9,16 @@ interface AuditTrailProps {
   auditLog: AuditLog | null;
 }
 
-const TYPE_ICONS: Record<AuditEntry["type"], string> = {
-  "human-review": "👤",
-  "router-decision": "🔀",
-  "memory-write": "🧠",
+const TYPE_ICONS: Record<AuditEntry["type"], LucideIcon> = {
+  "human-review": UserCheck,
+  "router-decision": GitFork,
+  "memory-write": Database,
 };
 
 const DECISION_COLORS: Record<NonNullable<AuditEntry["decision"]>, string> = {
-  approved: "text-green-700",
-  rejected: "text-red-600",
-  edited: "text-yellow-600",
+  approved: "text-success",
+  rejected: "text-destructive",
+  edited: "text-warning",
 };
 
 function formatTime(timestamp: number): string {
@@ -27,19 +28,19 @@ function formatTime(timestamp: number): string {
 
 function EntryRow({ entry }: { entry: AuditEntry }) {
   const [expanded, setExpanded] = useState(false);
-  const icon = TYPE_ICONS[entry.type];
+  const Icon = TYPE_ICONS[entry.type];
   const hasContent = entry.beforeContent !== undefined || entry.afterContent !== undefined;
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden">
+    <div className="border border-border rounded-md overflow-hidden bg-card">
       <button
-        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 transition-colors"
+        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-muted/40 transition-colors"
         onClick={() => hasContent && setExpanded((e) => !e)}
         disabled={!hasContent}
       >
-        <span className="text-base leading-none">{icon}</span>
-        <span className="text-gray-600 text-xs font-mono shrink-0">{formatTime(entry.timestamp)}</span>
-        <span className="text-gray-900 text-xs font-medium truncate flex-1">{entry.nodeName}</span>
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="text-muted-foreground text-xs font-mono shrink-0">{formatTime(entry.timestamp)}</span>
+        <span className="text-foreground text-xs font-medium truncate flex-1">{entry.nodeName}</span>
         {entry.decision && (
           <span
             className={`text-xs font-semibold uppercase tracking-wide shrink-0 ${DECISION_COLORS[entry.decision]}`}
@@ -48,34 +49,34 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
           </span>
         )}
         {!entry.decision && (
-          <span className="text-xs text-gray-500 shrink-0 capitalize">{entry.type.replace("-", " ")}</span>
+          <span className="text-xs text-muted-foreground shrink-0 capitalize">{entry.type.replace("-", " ")}</span>
         )}
         {hasContent && (
-          <span className="text-gray-500 text-xs shrink-0">{expanded ? "▲" : "▼"}</span>
+          <ChevronDown className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />
         )}
       </button>
 
       {expanded && hasContent && (
-        <div className="px-3 pb-3 space-y-2 bg-gray-50 border-t border-gray-200">
+        <div className="px-3 pb-3 space-y-2 bg-muted/40 border-t border-border">
           {entry.beforeContent !== undefined && (
             <div>
-              <div className="text-xs text-gray-500 uppercase tracking-wide mt-2 mb-1">Before</div>
-              <pre className="text-xs text-gray-700 bg-gray-100 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
-                {entry.beforeContent || <span className="text-gray-500 italic">empty</span>}
+              <div className="text-xs text-muted-foreground uppercase tracking-wide mt-2 mb-1">Before</div>
+              <pre className="text-xs text-foreground/80 bg-muted rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                {entry.beforeContent || <span className="text-muted-foreground italic">empty</span>}
               </pre>
             </div>
           )}
           {entry.afterContent !== undefined && (
             <div>
-              <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">After</div>
-              <pre className="text-xs text-gray-700 bg-gray-100 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
-                {entry.afterContent || <span className="text-gray-500 italic">empty</span>}
+              <div className="text-xs text-muted-foreground uppercase tracking-wide mb-1">After</div>
+              <pre className="text-xs text-foreground/80 bg-muted rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                {entry.afterContent || <span className="text-muted-foreground italic">empty</span>}
               </pre>
             </div>
           )}
           {entry.reviewer && (
-            <div className="text-xs text-gray-500">
-              Reviewer: <span className="text-gray-700">{entry.reviewer}</span>
+            <div className="text-xs text-muted-foreground">
+              Reviewer: <span className="text-foreground/80">{entry.reviewer}</span>
             </div>
           )}
         </div>
@@ -113,42 +114,38 @@ export function AuditTrail({ auditLog }: AuditTrailProps) {
   };
 
   return (
-    <div className="bg-white border rounded-2xl h-full flex flex-col text-xs overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0">
-        <div className="font-medium text-gray-900">
-          Audit Trail ({entries.length})
-        </div>
-        <Button
-          onClick={handleExport}
-          disabled={entries.length === 0}
-          variant="outline"
-          size="sm"
-          className="text-xs h-6 px-2 border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-40"
-        >
-          Export JSON
-        </Button>
-      </div>
-
-      {/* Search */}
-      <div className="px-3 py-1.5 border-b border-gray-200 shrink-0">
+    <div className="h-full flex flex-col text-xs overflow-hidden">
+      {/* Filter and export */}
+      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border shrink-0">
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter by node name or type..."
-          className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-400"
+          className="field h-7 max-w-72 text-xs"
         />
+        <span className="font-mono text-[11px] text-muted-foreground">
+          {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+        </span>
+        <Button
+          onClick={handleExport}
+          disabled={entries.length === 0}
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+        >
+          <Download /> Export JSON
+        </Button>
       </div>
 
       {/* Timeline */}
       <div className="flex-1 overflow-auto px-3 py-2 space-y-1.5">
         {entries.length === 0 ? (
-          <div className="text-gray-500 italic text-center mt-4">
+          <div className="text-muted-foreground text-center mt-6">
             No audit entries yet. Run a workflow with human-review or router nodes.
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-gray-500 italic text-center mt-4">
+          <div className="text-muted-foreground text-center mt-6">
             No entries match your filter.
           </div>
         ) : (

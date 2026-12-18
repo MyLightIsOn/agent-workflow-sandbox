@@ -15,8 +15,8 @@ export function WebSearchProperties({
 }) {
   return (
     <div className="space-y-3">
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Max Results (1–10)</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Max Results (1–10)</label>
         <Input
           type="number"
           min={1}
@@ -26,8 +26,8 @@ export function WebSearchProperties({
         />
       </div>
 
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Include Domains (optional, comma-separated)</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Include Domains (optional, comma-separated)</label>
         <Input
           placeholder="example.com, docs.python.org"
           value={config.includeDomains ?? ""}
@@ -35,8 +35,8 @@ export function WebSearchProperties({
         />
       </div>
 
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Exclude Domains (optional, comma-separated)</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Exclude Domains (optional, comma-separated)</label>
         <Input
           placeholder="reddit.com, twitter.com"
           value={config.excludeDomains ?? ""}
@@ -46,8 +46,8 @@ export function WebSearchProperties({
 
       {lastResult && (
         <div className="border-t pt-3">
-          <div className="text-xs text-gray-500 mb-1">Last Result Preview</div>
-          <div className="text-[11px] font-mono bg-gray-50 rounded p-2 max-h-40 overflow-auto whitespace-pre-wrap">
+          <div className="text-xs text-muted-foreground mb-1">Last Result Preview</div>
+          <div className="text-[11px] font-mono bg-muted/40 rounded p-2 max-h-40 overflow-auto whitespace-pre-wrap">
             {lastResult.slice(0, 600)}{lastResult.length > 600 ? "…" : ""}
           </div>
         </div>

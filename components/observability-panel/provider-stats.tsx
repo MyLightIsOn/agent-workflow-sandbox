@@ -23,58 +23,52 @@ function formatCost(usd: number): string {
 }
 
 export function ProviderStats({ stats, showHeader }: ProviderStatsProps) {
+  const metrics: Array<{ label: string; value: string; detail?: string }> = [
+    { label: 'Latency', value: formatMs(stats.totalLatencyMs) },
+    {
+      label: 'Tokens',
+      value: formatTokens(stats.totalTokens),
+      detail: `${formatTokens(stats.promptTokens)} in · ${formatTokens(stats.completionTokens)} out`,
+    },
+    { label: 'Cost', value: formatCost(stats.totalCostUsd) },
+  ]
+
   return (
-    <div className="flex flex-col gap-3 min-w-0 flex-1 p-4">
+    <div className="flex min-w-64 flex-1 flex-col gap-3 px-4 py-3">
       {showHeader && (
-        <div className="text-xs font-semibold text-zinc-400 truncate">{stats.provider || 'Single run'}</div>
+        <div className="text-xs font-medium text-foreground truncate">{stats.provider || 'Single run'}</div>
       )}
 
-      {/* Summary row */}
-      <div className="grid grid-cols-3 gap-2 text-xs">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-zinc-500">Latency</span>
-          <span className="font-mono text-zinc-200">{formatMs(stats.totalLatencyMs)}</span>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-zinc-500">Tokens</span>
-          <span className="font-mono text-zinc-200">{formatTokens(stats.totalTokens)}</span>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-zinc-500">Cost</span>
-          <span className="font-mono text-zinc-200">{formatCost(stats.totalCostUsd)}</span>
-        </div>
-      </div>
-
-      {/* Token breakdown */}
-      <div className="text-xs text-zinc-500">
-        <span className="text-zinc-400">Prompt:</span>{' '}
-        <span className="font-mono">{formatTokens(stats.promptTokens)}</span>
-        {'  '}
-        <span className="text-zinc-400">Completion:</span>{' '}
-        <span className="font-mono">{formatTokens(stats.completionTokens)}</span>
+      {/* Summary */}
+      <div className="flex flex-wrap gap-x-10 gap-y-2">
+        {metrics.map((m) => (
+          <div key={m.label} className="flex flex-col">
+            <span className="eyebrow">{m.label}</span>
+            <span className="font-mono text-lg leading-tight text-foreground">{m.value}</span>
+            {m.detail && <span className="font-mono text-[10.5px] text-muted-foreground">{m.detail}</span>}
+          </div>
+        ))}
       </div>
 
       {/* Per-node breakdown */}
       {stats.nodes.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <div className="text-xs text-zinc-500 mb-0.5">Nodes</div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-6 gap-y-1 border-t border-border pt-2.5">
           {stats.nodes.map((node) => (
             <div key={node.nodeId} className="flex items-center gap-2 text-xs">
               <span
-                className={
+                className={`size-1.5 shrink-0 rounded-full ${
                   node.status === 'completed'
-                    ? 'text-green-400'
+                    ? 'bg-success'
                     : node.status === 'error'
-                      ? 'text-red-400'
-                      : 'text-zinc-500'
-                }
-              >
-                {node.status === 'completed' ? '✓' : node.status === 'error' ? '✗' : '–'}
-              </span>
-              <span className="truncate text-zinc-300 flex-1">{node.nodeName}</span>
-              <span className="font-mono text-zinc-500 shrink-0">{formatMs(node.latencyMs)}</span>
+                      ? 'bg-destructive'
+                      : 'bg-muted-foreground/50'
+                }`}
+                title={node.status}
+              />
+              <span className="truncate text-foreground/80 flex-1">{node.nodeName}</span>
+              <span className="font-mono text-muted-foreground shrink-0">{formatMs(node.latencyMs)}</span>
               {node.costUsd > 0 && (
-                <span className="font-mono text-zinc-500 shrink-0">{formatCost(node.costUsd)}</span>
+                <span className="font-mono text-muted-foreground shrink-0">{formatCost(node.costUsd)}</span>
               )}
             </div>
           ))}

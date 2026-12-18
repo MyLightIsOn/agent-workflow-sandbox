@@ -27,12 +27,12 @@ export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProp
   }
 
   return (
-    <div className="flex flex-col flex-1 min-w-64 border-r border-gray-200 last:border-r-0">
+    <div className="flex flex-col flex-1 min-w-64 border-r border-border last:border-r-0">
       {/* Column header */}
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-gray-200 bg-gray-50 text-xs text-gray-700 font-medium shrink-0">
+      <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border text-xs text-foreground font-medium shrink-0">
         {isLocked && (
-          <span className="text-purple-600 text-[10px] font-bold uppercase tracking-wider">
-            🔒 Local
+          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-primary">
+            Local
           </span>
         )}
         <span className="truncate">{displayName}</span>
@@ -42,10 +42,10 @@ export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProp
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto p-3 font-mono text-xs"
+        className="flex-1 overflow-y-auto px-4 py-3 font-mono text-xs"
       >
         {logs.length === 0 ? (
-          <span className="text-gray-400">Waiting for output…</span>
+          <span className="text-muted-foreground/70">Waiting for output…</span>
         ) : (
           <div className="whitespace-pre-wrap leading-relaxed space-y-1">
             {logs.map((log, i) => (

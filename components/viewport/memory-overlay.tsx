@@ -36,17 +36,17 @@ export function MemoryOverlay({ connections, visible }: MemoryOverlayProps) {
     >
       <defs>
         <marker id="mem-arrow-read" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-          <path d="M0,0 L8,4 L0,8 Z" fill="#9333ea" opacity="0.7" />
+          <path d="M0,0 L8,4 L0,8 Z" fill="#a5b4fc" opacity="0.7" />
         </marker>
         <marker id="mem-arrow-write" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-          <path d="M0,0 L8,4 L0,8 Z" fill="#ec4899" opacity="0.7" />
+          <path d="M0,0 L8,4 L0,8 Z" fill="#f5b453" opacity="0.7" />
         </marker>
       </defs>
       {connections.map((conn, i) => {
         const src = getCenter(conn.source);
         const tgt = getCenter(conn.target);
         if (!src || !tgt) return null;
-        const color = conn.type === 'read' ? '#9333ea' : '#ec4899';
+        const color = conn.type === 'read' ? '#a5b4fc' : '#f5b453';
         const markerId = conn.type === 'read' ? 'mem-arrow-read' : 'mem-arrow-write';
         const dx = tgt.x - src.x;
         const d = `M${src.x},${src.y} C${src.x + dx * 0.4},${src.y} ${tgt.x - dx * 0.4},${tgt.y} ${tgt.x},${tgt.y}`;

@@ -49,8 +49,8 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
   return (
     <div className="space-y-4">
       {/* Max Iterations */}
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Max Iterations</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Max Iterations</label>
         <Input
           type="number"
           min="1"
@@ -62,18 +62,17 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
             const clampedValue = Math.max(1, Math.min(100, value));
             onChange({ maxIterations: clampedValue });
           }}
-          className="text-sm"
         />
-        <div className="text-[11px] text-gray-500">
+        <div className="text-[11px] text-muted-foreground">
           Maximum number of loop iterations (1-100)
         </div>
       </div>
 
       {/* Break Condition Type */}
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Break Condition</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Break Condition</label>
         <select
-          className="px-3 py-2 border rounded-md text-sm"
+          className="field"
           value={breakConditionType}
           onChange={(e) => handleBreakConditionTypeChange(e.target.value)}
         >
@@ -81,7 +80,7 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
           <option value="keyword">Keyword Match</option>
           <option value="llm-judge">LLM Judge</option>
         </select>
-        <div className="text-[11px] text-gray-500">
+        <div className="text-[11px] text-muted-foreground">
           {breakConditionType === 'always' &&
             'Loop exits only when max iterations is reached'}
           {breakConditionType === 'keyword' &&
@@ -93,8 +92,8 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
 
       {/* Keyword Condition */}
       {data.breakCondition?.type === 'keyword' && (
-        <div className="grid gap-2">
-          <label className="text-xs text-gray-600">Keywords (comma-separated)</label>
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Keywords (comma-separated)</label>
           <Input
             type="text"
             placeholder="e.g., COMPLETE, SUCCESS, DONE"
@@ -112,7 +111,6 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
                 onChange({ breakCondition: updatedCondition });
               }
             }}
-            className="text-sm"
           />
           <div className="flex items-center gap-2 mt-1">
             <input
@@ -130,11 +128,11 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
               }}
               className="w-4 h-4 cursor-pointer"
             />
-            <label htmlFor="caseSensitive" className="text-xs text-gray-600 cursor-pointer">
+            <label htmlFor="caseSensitive" className="text-xs text-muted-foreground cursor-pointer">
               Case sensitive
             </label>
           </div>
-          <div className="text-[11px] text-gray-500">
+          <div className="text-[11px] text-muted-foreground">
             Loop will exit if the output contains any of these keywords
           </div>
         </div>
@@ -143,8 +141,8 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
       {/* LLM Judge Condition */}
       {data.breakCondition?.type === 'llm-judge' && (
         <div className="space-y-3">
-          <div className="grid gap-2">
-            <label className="text-xs text-gray-600">Evaluation Prompt</label>
+          <div className="grid gap-1.5">
+            <label className="text-xs text-muted-foreground">Evaluation Prompt</label>
             <Textarea
               rows={4}
               placeholder="Analyze the output and respond with YES to continue looping or NO to exit..."
@@ -158,17 +156,16 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
                   onChange({ breakCondition: updatedCondition });
                 }
               }}
-              className="text-sm"
             />
-            <div className="text-[11px] text-gray-500">
+            <div className="text-[11px] text-muted-foreground">
               The LLM will evaluate the output and decide whether to continue looping
             </div>
           </div>
 
-          <div className="grid gap-2">
-            <label className="text-xs text-gray-600">Model</label>
+          <div className="grid gap-1.5">
+            <label className="text-xs text-muted-foreground">Model</label>
             <select
-              className="px-3 py-2 border rounded-md text-sm"
+              className="field"
               value={`${data.breakCondition.provider}/${data.breakCondition.model}`}
               onChange={(e) => {
                 if (data.breakCondition && data.breakCondition.type === 'llm-judge') {
@@ -195,7 +192,7 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
                 </optgroup>
               ))}
             </select>
-            <div className="text-[11px] text-gray-500">
+            <div className="text-[11px] text-muted-foreground">
               Model used to evaluate the break condition
             </div>
           </div>
@@ -204,17 +201,17 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
 
       {/* Current Iteration Display */}
       {data.currentIteration > 0 && (
-        <div className="border rounded-lg p-3 bg-blue-50 space-y-2">
-          <div className="text-xs text-gray-600 font-medium">Loop Status</div>
+        <div className="border rounded-lg p-3 bg-info/10 space-y-2">
+          <div className="text-xs text-muted-foreground font-medium">Loop Status</div>
           <div className="space-y-1 text-[11px]">
             <div className="flex justify-between">
-              <span className="text-gray-500">Current Iteration:</span>
-              <span className="text-gray-700 font-medium">
+              <span className="text-muted-foreground">Current Iteration:</span>
+              <span className="text-foreground/80 font-medium">
                 {data.currentIteration} / {maxIterations}
               </span>
             </div>
             {data.executedExit && (
-              <div className="text-blue-600 font-medium">
+              <div className="text-info font-medium">
                 Loop exited early
               </div>
             )}

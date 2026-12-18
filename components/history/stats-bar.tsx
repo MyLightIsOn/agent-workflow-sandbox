@@ -11,9 +11,9 @@ interface StatsData {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-white border rounded-xl p-4 flex flex-col gap-1">
-      <div className="text-xs text-gray-500 uppercase tracking-wide">{label}</div>
-      <div className="text-2xl font-semibold text-gray-900">{value}</div>
+    <div className="bg-card border rounded-lg p-4 flex flex-col gap-1">
+      <div className="eyebrow">{label}</div>
+      <div className="font-mono text-2xl font-medium tracking-tight text-foreground">{value}</div>
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function StatsBar({ stats }: { stats: StatsData }) {
       : '—';
 
   return (
-    <div className="grid grid-cols-4 gap-4">
+    <div className="grid grid-cols-4 gap-3">
       <StatCard label="Total Runs" value={String(stats.total)} />
       <StatCard label="Success Rate" value={successRate} />
       <StatCard label="Total Cost" value={totalCost} />

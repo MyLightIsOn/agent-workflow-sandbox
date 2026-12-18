@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { AgentNode } from '@/components/nodes/agent-node';
@@ -34,10 +35,10 @@ function AgentPropertiesInner({
 
   return (
     <>
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Model</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Model</label>
         <select
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="field"
           value={currentModel}
           onChange={(e) => onChange({ model: e.target.value })}
         >
@@ -56,35 +57,32 @@ function AgentPropertiesInner({
         </select>
       </div>
 
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Mode</label>
-        <div className="flex gap-4">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name="mode"
-              value="mock"
-              checked={mode === 'mock'}
-              onChange={() => onChange({ mode: 'mock' })}
-              className="w-4 h-4 cursor-pointer"
-            />
-            <span className="text-sm">Mock</span>
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name="mode"
-              value="live"
-              checked={mode === 'live'}
-              onChange={() => onChange({ mode: 'live' })}
-              className="w-4 h-4 cursor-pointer"
-            />
-            <span className="text-sm">Live</span>
-          </label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Mode</label>
+        <div className="grid h-8 grid-cols-2 rounded-md border border-input p-0.5" role="radiogroup" aria-label="Mode">
+          {(['mock', 'live'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              onClick={() => onChange({ mode: m })}
+              className={`rounded text-xs font-medium capitalize transition-colors ${
+                mode === m
+                  ? m === 'live' ? 'bg-success/15 text-success' : 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+        <div className="text-[11px] text-muted-foreground/80">
+          {mode === 'live' ? 'Calls the provider API and tracks cost.' : 'Returns a canned response. No API calls.'}
         </div>
       </div>
 
-      <div className="grid gap-2">
+      <div className="grid gap-1.5">
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
@@ -92,12 +90,12 @@ function AgentPropertiesInner({
             onChange={(e) => onChange({ streaming: e.target.checked })}
             className="w-4 h-4 cursor-pointer"
           />
-          <span className="text-xs text-gray-600">Streaming</span>
+          <span className="text-xs text-muted-foreground">Streaming</span>
         </label>
       </div>
 
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Prompt</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Prompt</label>
         <Textarea
           rows={5}
           value={data.prompt || ''}
@@ -110,16 +108,16 @@ function AgentPropertiesInner({
         <button
           type="button"
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="flex items-center gap-2 text-xs text-gray-600 hover:text-gray-900 transition-colors"
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
-          <span>{showAdvanced ? '▼' : '▶'}</span>
+          <ChevronRight className={`size-3.5 transition-transform ${showAdvanced ? 'rotate-90' : ''}`} />
           <span>Advanced Settings</span>
         </button>
 
         {showAdvanced && (
           <div className="mt-3 space-y-3">
-            <div className="grid gap-2">
-              <label className="text-xs text-gray-600">
+            <div className="grid gap-1.5">
+              <label className="text-xs text-muted-foreground">
                 Temperature: {temperature.toFixed(1)}
               </label>
               <input
@@ -131,16 +129,16 @@ function AgentPropertiesInner({
                 onChange={(e) =>
                   onChange({ temperature: parseFloat(e.target.value) })
                 }
-                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                className="w-full h-2 bg-accent rounded-lg appearance-none cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-gray-500">
+              <div className="flex justify-between text-[10px] text-muted-foreground">
                 <span>0 (Deterministic)</span>
                 <span>2 (Creative)</span>
               </div>
             </div>
 
-            <div className="grid gap-2">
-              <label className="text-xs text-gray-600">Max Tokens</label>
+            <div className="grid gap-1.5">
+              <label className="text-xs text-muted-foreground">Max Tokens</label>
               <Input
                 type="number"
                 min="1"
@@ -156,10 +154,10 @@ function AgentPropertiesInner({
       </div>
 
       <div className="border-t pt-3 space-y-3">
-        <div className="text-xs font-medium text-gray-700">Memory</div>
+        <div className="text-xs font-medium text-foreground/80">Memory</div>
 
-        <div className="grid gap-2">
-          <label className="text-xs text-gray-600">Read Keys (comma-separated)</label>
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Read Keys (comma-separated)</label>
           <Input
             placeholder="key1, key2"
             value={(data.memoryRead ?? []).join(', ')}
@@ -171,19 +169,19 @@ function AgentPropertiesInner({
               onChange({ memoryRead: keys });
             }}
           />
-          <div className="text-[10px] text-gray-500">
+          <div className="text-[10px] text-muted-foreground">
             Keys to read from memory before execution
           </div>
         </div>
 
-        <div className="grid gap-2">
-          <label className="text-xs text-gray-600">Write Key</label>
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Write Key</label>
           <Input
             placeholder="result_key"
             value={data.memoryWrite ?? ''}
             onChange={(e) => onChange({ memoryWrite: e.target.value || undefined })}
           />
-          <div className="text-[10px] text-gray-500">
+          <div className="text-[10px] text-muted-foreground">
             Key to write this agent&apos;s output into memory
           </div>
         </div>

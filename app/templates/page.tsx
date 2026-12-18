@@ -100,17 +100,17 @@ export default function TemplatesPage() {
   };
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-8">
+    <div className="px-6 py-8 max-w-6xl mx-auto space-y-8">
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Workflow Templates</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Start from a built-in template or one you&apos;ve saved</p>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Workflow Templates</h1>
+          <p className="text-[13px] text-muted-foreground mt-0.5">Start from a built-in template or one you&apos;ve saved</p>
         </div>
         <button
           onClick={() => setSaveOpen(true)}
           disabled={nodes.length === 0}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Save Current Workflow
         </button>
@@ -118,7 +118,7 @@ export default function TemplatesPage() {
 
       {/* Built-in templates */}
       <section>
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-3">Built-in Templates</h2>
+        <h2 className="eyebrow mb-3">Built-in Templates</h2>
         <div className="grid grid-cols-3 gap-3">
           {BUILT_IN_TEMPLATES.map((t) => (
             <TemplateCard
@@ -135,13 +135,13 @@ export default function TemplatesPage() {
 
       {/* User templates */}
       <section>
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-3">My Templates</h2>
+        <h2 className="eyebrow mb-3">My Templates</h2>
         {loading ? (
-          <p className="text-sm text-gray-400">Loading…</p>
+          <p className="text-sm text-muted-foreground/70">Loading…</p>
         ) : userTemplates.length === 0 ? (
-          <div className="border border-dashed border-gray-200 rounded-xl p-8 text-center">
-            <p className="text-sm text-gray-400">Save your current workflow to create a template</p>
-            <p className="text-xs text-gray-300 mt-1">Click &quot;+ Save Current Workflow&quot; above</p>
+          <div className="border border-dashed border-border rounded-lg p-8 text-center">
+            <p className="text-sm text-muted-foreground/70">Save your current workflow to create a template</p>
+            <p className="text-xs text-muted-foreground/50 mt-1">Click &quot;+ Save Current Workflow&quot; above</p>
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-3">
@@ -175,13 +175,13 @@ export default function TemplatesPage() {
           <DialogHeader>
             <DialogTitle>Replace current workflow?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             This will replace your current canvas with <strong>&quot;{pendingWorkflow?.name}&quot;</strong>. Unsaved work will be lost.
           </p>
           <div className="flex justify-end gap-2 mt-4">
             <button
               onClick={() => setPendingWorkflow(null)}
-              className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input px-3 text-[13px] font-medium text-foreground/90 transition-colors hover:bg-accent disabled:opacity-50"
             >
               Cancel
             </button>
@@ -192,7 +192,7 @@ export default function TemplatesPage() {
                   setPendingWorkflow(null);
                 }
               }}
-              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Load Template
             </button>
