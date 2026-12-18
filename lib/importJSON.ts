@@ -1,29 +1,28 @@
-import React from 'react'
-import type { Edge } from '@xyflow/react'
-import type { TypedNode } from '@/types'
-import { parseWorkflowJSON } from './parseWorkflow'
+import { parseWorkflowJSON, type WorkflowJSON } from './parseWorkflow'
 
-export async function importJSON({
-  e,
-  setNodes,
-  setEdges,
-}: {
-  e: React.ChangeEvent<HTMLInputElement>
-  setNodes: React.Dispatch<React.SetStateAction<TypedNode[]>>
-  setEdges: React.Dispatch<React.SetStateAction<Edge[]>>
-}) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => {
-    const text = typeof reader.result === 'string' ? reader.result : ''
-    const result = parseWorkflowJSON(text)
-    if (!result) {
-      alert('Invalid JSON')
-      return
-    }
-    setNodes(result.nodes)
-    setEdges(result.edges)
+export type ImportResult =
+  | { ok: true; workflow: WorkflowJSON; fileName: string }
+  | { ok: false; error: string; fileName: string }
+
+/**
+ * Reads a workflow file chosen in a file input. Never throws and never shows
+ * its own UI — the caller decides how to report a failure.
+ */
+export async function importJSON(file: File): Promise<ImportResult> {
+  const fileName = file.name
+  let text: string
+  try {
+    text = await file.text()
+  } catch {
+    return { ok: false, fileName, error: 'The file could not be read.' }
   }
-  reader.readAsText(file)
+
+  const workflow = parseWorkflowJSON(text)
+  if (!workflow) {
+    return { ok: false, fileName, error: 'It is not a workflow file (expected JSON with "nodes" and "edges").' }
+  }
+  if (workflow.nodes.length === 0) {
+    return { ok: false, fileName, error: 'It does not contain any nodes.' }
+  }
+  return { ok: true, workflow, fileName }
 }

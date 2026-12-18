@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { parseWorkflowJSON } from '@/lib/parseWorkflow'
+import { parseWorkflowJSON, stripRunState, workflowFileName } from '@/lib/parseWorkflow'
+import { serializeWorkflow } from '@/lib/exportJSON'
+import { importJSON } from '@/lib/importJSON'
+import type { TypedNode } from '@/types'
 
 const validWorkflow = {
   nodes: [{ id: 'n1', type: 'prompt', position: { x: 0, y: 0 }, data: { text: 'hello' } }],
@@ -39,5 +42,70 @@ describe('parseWorkflowJSON', () => {
     const result = parseWorkflowJSON(json)
     expect(result!.nodes[0].id).toBe('n1')
     expect(result!.nodes[0].data).toEqual({ text: 'hello' })
+  })
+})
+
+describe('export / import round trip', () => {
+  const ranWorkflow = {
+    nodes: [
+      { id: 'r', type: 'router', position: { x: 1, y: 2 }, selected: true, data: { name: 'R', routes: [], executedRoute: 'route-a', executionState: 'completed' } },
+      { id: 'l', type: 'loop', position: { x: 0, y: 0 }, data: { name: 'L', maxIterations: 3, currentIteration: 3, executedExit: true, executionState: 'error', executionError: 'boom' } },
+      { id: 't', type: 'tool', position: { x: 0, y: 0 }, data: { name: 'T', kind: 'http', lastResult: 'big payload' } },
+      { id: 'o', type: 'result', position: { x: 0, y: 0 }, data: { name: 'O', preview: 'old output' } },
+    ] as unknown as TypedNode[],
+    edges: [{ id: 'e', source: 'r', target: 'l', sourceHandle: 'route-a', style: { stroke: '#22c55e' }, animated: true }],
+  }
+
+  it('export leaves out everything the last run wrote', () => {
+    const exported = JSON.parse(serializeWorkflow({ ...ranWorkflow, name: 'My Flow' }))
+    expect(exported.name).toBe('My Flow')
+    expect(exported.nodes[0]).toEqual({ id: 'r', type: 'router', position: { x: 1, y: 2 }, data: { name: 'R', routes: [] } })
+    expect(exported.nodes[1].data).toEqual({ name: 'L', maxIterations: 3, currentIteration: 0 })
+    expect(exported.nodes[2].data).toEqual({ name: 'T', kind: 'http' })
+    expect(exported.nodes[3].data.preview).toBe('')
+    expect(exported.edges[0]).toEqual({ id: 'e', source: 'r', target: 'l', sourceHandle: 'route-a' })
+  })
+
+  it('does not modify the workflow it is given', () => {
+    stripRunState(ranWorkflow)
+    expect((ranWorkflow.nodes[0].data as { executedRoute?: string }).executedRoute).toBe('route-a')
+  })
+
+  it('import resets run state in files exported by older versions', () => {
+    const result = parseWorkflowJSON(JSON.stringify(ranWorkflow))!
+    expect(result.nodes.every(n => (n.data as { executionState?: string }).executionState === undefined)).toBe(true)
+    expect(result.edges[0].animated).toBeUndefined()
+    expect(result.edges[0].markerEnd).toBeDefined()
+  })
+
+  it('import restores the workflow name', () => {
+    expect(parseWorkflowJSON(serializeWorkflow({ ...ranWorkflow, name: 'My Flow' }))!.name).toBe('My Flow')
+  })
+
+  it('drops entries that are not nodes or edges, and rejects a non-array "nodes"', () => {
+    const result = parseWorkflowJSON(JSON.stringify({ nodes: [null, 'x', { id: 'a', type: 'prompt' }], edges: [{ source: 'a' }, 7] }))!
+    expect(result.nodes).toHaveLength(1)
+    expect(result.nodes[0].position).toEqual({ x: 0, y: 0 })
+    expect(result.edges).toEqual([])
+    expect(parseWorkflowJSON('{"nodes": "nope"}')).toBeNull()
+    expect(parseWorkflowJSON('[]')).toBeNull()
+  })
+
+  it('names the exported file after the workflow', () => {
+    expect(workflowFileName('RAG Pipeline (v2)')).toBe('rag-pipeline-v2.json')
+    expect(workflowFileName('Untitled')).toBe('workflow.json')
+    expect(workflowFileName('  ')).toBe('workflow.json')
+    expect(workflowFileName(undefined)).toBe('workflow.json')
+  })
+
+  it('importJSON reports bad files instead of throwing or alerting', async () => {
+    const bad = await importJSON(new File(['not json'], 'broken.json'))
+    expect(bad).toMatchObject({ ok: false, fileName: 'broken.json' })
+
+    const empty = await importJSON(new File(['{}'], 'empty.json'))
+    expect(empty.ok).toBe(false)
+
+    const good = await importJSON(new File([serializeWorkflow(ranWorkflow)], 'flow.json'))
+    expect(good.ok && good.workflow.nodes).toHaveLength(4)
   })
 })
