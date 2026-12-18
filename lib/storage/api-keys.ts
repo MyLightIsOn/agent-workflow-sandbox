@@ -1,16 +1,41 @@
 /**
  * API key storage utilities.
  * Priority: environment variable > localStorage
+ * Only the NEXT_PUBLIC_-prefixed variable names below are read; unprefixed names
+ * such as OPENAI_API_KEY have no effect. Placeholder values are ignored.
  * Note: Encryption will be added in a future task (Task 6).
  */
+
+/**
+ * True for values that are obviously a template placeholder rather than a key,
+ * e.g. `sk-...`, `sk-ant-...`, `AI...`, `<your key>`, `your-api-key-here`.
+ * Placeholders are treated as "not set" so they neither reach a provider nor
+ * lock the Settings field.
+ */
+export function isPlaceholderKey(value: string | undefined | null): boolean {
+  const v = (value ?? '').trim();
+  if (v === '') return true;
+  return (
+    v.includes('...') ||
+    v.includes('…') ||
+    /^<.*>$/.test(v) ||
+    /^x{3,}$/i.test(v) ||
+    /your[-_ \w]*key|changeme|placeholder/i.test(v)
+  );
+}
+
+/** An env value with whitespace trimmed, or '' if it is unset or a placeholder. */
+export function cleanEnvValue(value: string | undefined): string {
+  return isPlaceholderKey(value) ? '' : (value as string).trim();
+}
 
 // Next.js only inlines NEXT_PUBLIC_ vars when accessed as static literals.
 // Dynamic bracket access (process.env[varName]) evaluates to undefined in the browser.
 const providerEnvKeyMap: Record<string, string> = {
-  openai: process.env.NEXT_PUBLIC_OPENAI_API_KEY || '',
-  anthropic: process.env.NEXT_PUBLIC_ANTHROPIC_API_KEY || '',
-  google: process.env.NEXT_PUBLIC_GOOGLE_API_KEY || '',
-  ollama: process.env.NEXT_PUBLIC_OLLAMA_BASE_URL || '',
+  openai: cleanEnvValue(process.env.NEXT_PUBLIC_OPENAI_API_KEY),
+  anthropic: cleanEnvValue(process.env.NEXT_PUBLIC_ANTHROPIC_API_KEY),
+  google: cleanEnvValue(process.env.NEXT_PUBLIC_GOOGLE_API_KEY),
+  ollama: cleanEnvValue(process.env.NEXT_PUBLIC_OLLAMA_BASE_URL),
 };
 
 /**
