@@ -1,6 +1,6 @@
 import React from "react";
 import type { NodeProps } from "@xyflow/react";
-import { NodeChrome } from "./node-chrome";
+import { NodeChrome, NodeRow } from "./node-chrome";
 import type { DocumentData } from "@/types";
 
 export const DocumentNode: React.FC<NodeProps> = ({ data }) => {
@@ -9,25 +9,21 @@ export const DocumentNode: React.FC<NodeProps> = ({ data }) => {
 
   return (
     <NodeChrome
+      type="document"
       title={d.name || "Document"}
-      subtitle={d.fileType?.toUpperCase() || "File"}
-      color="bg-emerald-500"
+      subtitle={d.fileType?.toUpperCase()}
       executionState={d.executionState}
       executionError={d.executionError}
     >
-      <div className="text-[11px] text-gray-700">
-        {d.fileName ? (
-          <>
-            <div className="font-medium truncate max-w-[180px]">{d.fileName}</div>
-            <div className="text-gray-500 mt-1">{sizeKB} KB</div>
-            {d.content && (
-              <div className="text-gray-500">{d.content.length} characters</div>
-            )}
-          </>
-        ) : (
-          <div className="text-gray-500">No file uploaded</div>
-        )}
-      </div>
+      {d.fileName ? (
+        <>
+          <div className="font-medium text-foreground/90 truncate">{d.fileName}</div>
+          <NodeRow label="Size">{sizeKB} KB</NodeRow>
+          {d.content && <NodeRow label="Characters">{d.content.length.toLocaleString()}</NodeRow>}
+        </>
+      ) : (
+        <div className="text-muted-foreground/70 italic">No file uploaded</div>
+      )}
     </NodeChrome>
   );
 };

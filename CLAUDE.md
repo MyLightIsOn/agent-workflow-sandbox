@@ -257,7 +257,7 @@ Always use functional updates for React state to ensure latest state is used.
    - Include `executionState?: 'idle' | 'executing' | 'completed' | 'error'`
    - Include `executionError?: string` for error messages
 2. Export from `types/index.ts` and add to `NodeData` union in `types/graph.ts`
-3. Create the canvas component in `components/nodes/your-type-node.tsx` using the `NodeChrome` wrapper
+3. Create the canvas component in `components/nodes/your-type-node.tsx` using the `NodeChrome` wrapper, and add the type's icon, hue and palette group to `lib/node-types/visuals.ts`
    - Pass `executionState` and `executionError` to NodeChrome for visual state display
 4. Create the properties panel in `components/properties/your-type-properties.tsx`
 5. Write an executor in `lib/execution/executors/your-type-executor.ts` implementing `NodeExecutor` (`execute()` returns `{ output, dataPatch? }`; throw to fail the node) and import it from `lib/execution/executors/index.ts`
@@ -270,7 +270,7 @@ When user clicks "Run":
 1. `run()` in `app/page.tsx` invokes `runParallel()` from `lib/execution/parallel-runner.ts` (via the Zustand store's `run` action)
 2. Logs are cleared, topological sort validates no cycles, nodes grouped into parallel levels
 3. For each level (concurrent within a level, sequential across levels):
-   - Set node state to 'executing' (blue pulsing border)
+   - Set node state to 'executing' (amber pulsing glow)
    - Collect outputs from all incoming edges
    - Execute node logic based on type:
      - **Prompt**: Returns text directly
@@ -307,7 +307,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - `useReactFlow` hook in ViewPort provides `screenToFlowPosition` for drop handling
 - Node positions are absolute coordinates, managed by React Flow
 - Handle convention: input (green, target) on the left edge, output (blue, source) on the right edge. Router routes leave from the right, with the default route at the bottom; Loop has `continue` on the right and `exit` at the bottom. `NodeChrome` keeps the older handle ids (`top-source`, `bottom-target`, …) as invisible, non-connectable handles so saved workflows still render
-- Node cards have a fixed width of 240px (`NODE_CARD_CLASS`); template positions assume it
+- Node cards have a fixed width of 240px (`.node-card` in `app/globals.css`); template positions assume it
 
 ## Technology Stack
 
@@ -351,7 +351,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - **Streaming cuts off**: May have hit max tokens limit; increase in properties
 
 ### Visual Issues
-- **Nodes not connecting**: Drag from top handle (source) to bottom handle (target)
+- **Nodes not connecting**: Drag from a blue output handle (right) to a green input handle (left)
 - **Console not scrolling**: Auto-scroll disabled; scroll to bottom to re-enable
 - **Execution states not updating**: Refresh page; this is a rare React state sync issue
 
@@ -422,12 +422,25 @@ The application supports multiple LLM providers through a unified abstraction la
 ## Execution State Management
 
 All nodes track execution state for visual feedback:
-- **idle** (gray border): Node hasn't executed yet
-- **executing** (blue pulsing border): Node is currently running
+- **idle** (neutral border): Node hasn't executed yet
+- **executing** (amber pulsing glow, spinner): Node is currently running
 - **completed** (green border): Node finished successfully
 - **error** (red border): Node failed with error
 
 State updates trigger React Flow re-renders for smooth visual transitions.
+
+## Visual Design
+
+The app has one dark theme, defined as CSS variables in `app/globals.css` and exposed to Tailwind as semantic colours. Use those, not raw palette classes (`bg-white`, `text-gray-500`, `bg-indigo-600`):
+
+- Surfaces, darkest to lightest: `bg-background` (canvas, page), `bg-card` (panels, cards), `bg-popover` (dialogs), `bg-accent` (hover)
+- Text: `text-foreground`, `text-muted-foreground`
+- `primary` (amber) is the single accent: the main action, selection, and the running state
+- Status: `success`, `warning`, `destructive`, `info`, usually as `bg-success/15 text-success`
+- `field` styles native inputs, selects and textareas; `eyebrow` is the small uppercase section label
+- `lib/node-types/visuals.ts` holds the icon, hue (`--node-*`), label and palette group for each node type. The canvas card, palette, properties header and template badges all read from it, so a new node type needs an entry there
+- Node cards are built with `NodeChrome` (`type`, `title`, optional `subtitle`, `badge` and custom `handles`); the card frame and execution-state styling live under `.node-card` in `globals.css`
+- Recharts needs literal colours; the ones in `components/history/trend-charts.tsx` mirror the tokens
 
 ## Current Project Status
 

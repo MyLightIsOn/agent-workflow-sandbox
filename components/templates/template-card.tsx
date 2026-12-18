@@ -1,18 +1,6 @@
 'use client';
 import React from 'react';
-
-const NODE_TYPE_COLORS: Record<string, { bg: string; text: string }> = {
-  agent:          { bg: 'bg-blue-100',     text: 'text-blue-700' },
-  document:       { bg: 'bg-purple-100',   text: 'text-purple-700' },
-  chunker:        { bg: 'bg-amber-100',    text: 'text-amber-700' },
-  tool:           { bg: 'bg-yellow-100',   text: 'text-yellow-800' },
-  router:         { bg: 'bg-orange-100',   text: 'text-orange-700' },
-  loop:           { bg: 'bg-cyan-100',     text: 'text-cyan-700' },
-  memory:         { bg: 'bg-pink-100',     text: 'text-pink-700' },
-  'human-review': { bg: 'bg-rose-100',     text: 'text-rose-700' },
-  result:         { bg: 'bg-green-100',    text: 'text-green-700' },
-  prompt:         { bg: 'bg-fuchsia-100',  text: 'text-fuchsia-700' },
-};
+import { getNodeVisual } from '@/lib/node-types/visuals';
 
 interface TemplateCardProps {
   name: string;
@@ -26,13 +14,16 @@ interface TemplateCardProps {
 }
 
 function NodeTypeBadge({ type, count }: { type: string; count: number }) {
-  const color = NODE_TYPE_COLORS[type] ?? { bg: 'bg-gray-100', text: 'text-gray-600' };
-  const label = count > 1
-    ? `${type.charAt(0).toUpperCase() + type.slice(1)} ×${count}`
-    : type.charAt(0).toUpperCase() + type.slice(1);
+  const visual = getNodeVisual(type);
+  const Icon = visual.icon;
   return (
-    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${color.bg} ${color.text}`}>
-      {label}
+    <span
+      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium"
+      style={{ color: visual.color, background: `color-mix(in oklch, ${visual.color} 14%, transparent)` }}
+    >
+      <Icon className="size-3" />
+      {visual.label}
+      {count > 1 && <span className="opacity-70">×{count}</span>}
     </span>
   );
 }
@@ -58,11 +49,11 @@ export function TemplateCard({
     : null;
 
   return (
-    <div className="border border-gray-200 rounded-xl p-4 bg-white flex flex-col gap-3 hover:border-gray-300 transition-colors">
+    <div className="group border border-border rounded-lg p-4 bg-card flex flex-col gap-3 transition-colors hover:border-primary/40 hover:bg-popover">
       <div>
-        <div className="text-sm font-semibold text-gray-900 leading-snug">{name}</div>
+        <div className="text-sm font-semibold text-foreground leading-snug">{name}</div>
         {description && (
-          <div className="text-xs text-gray-500 mt-1 leading-relaxed line-clamp-2">{description}</div>
+          <div className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">{description}</div>
         )}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -71,7 +62,7 @@ export function TemplateCard({
         ))}
       </div>
       <div className="flex items-center justify-between mt-auto pt-1">
-        <span className="text-xs text-gray-400">
+        <span className="font-mono text-[11px] text-muted-foreground/80">
           {nodeCount} node{nodeCount !== 1 ? 's' : ''}
           {formattedDate ? ` · ${formattedDate}` : ''}
         </span>
@@ -79,14 +70,14 @@ export function TemplateCard({
           {showDelete && onDelete && (
             <button
               onClick={onDelete}
-              className="text-xs font-medium text-red-500 hover:text-red-700 border border-gray-200 rounded-lg px-2.5 py-1 hover:border-red-200 transition-colors"
+              className="inline-flex h-7 items-center rounded-md border border-input px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
             >
               Delete
             </button>
           )}
           <button
             onClick={onLoad}
-            className="text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg px-3 py-1 transition-colors"
+            className="inline-flex h-7 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Load
           </button>

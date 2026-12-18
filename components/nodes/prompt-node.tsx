@@ -8,13 +8,12 @@ export const PromptNode: React.FC<NodeProps> = ({ data }) => {
   const d = (data || {}) as PromptData;
   return (
     <NodeChrome
+      type="prompt"
       title={d.name || 'Prompt'}
-      subtitle="Input"
-      color="bg-emerald-500"
       executionState={d.executionState}
       executionError={d.executionError}
     >
-      <div className="text-[11px] text-gray-700 whitespace-pre-wrap break-words line-clamp-5">
+      <div className={`whitespace-pre-wrap break-words line-clamp-5 ${d.text ? 'text-foreground/80' : 'text-muted-foreground/70 italic'}`}>
         {d.text || 'Prompt goes here'}
       </div>
     </NodeChrome>

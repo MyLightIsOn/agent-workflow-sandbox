@@ -1,6 +1,6 @@
 import React from "react";
 import type { NodeProps } from "@xyflow/react";
-import { NodeChrome } from "./node-chrome";
+import { NodeChrome, NodeRow } from "./node-chrome";
 import type { ChunkerData } from "@/types";
 
 export const ChunkerNode: React.FC<NodeProps> = ({ data }) => {
@@ -9,28 +9,17 @@ export const ChunkerNode: React.FC<NodeProps> = ({ data }) => {
 
   return (
     <NodeChrome
+      type="chunker"
       title={d.name || "Chunker"}
-      subtitle={d.strategy?.toUpperCase() || "FIXED"}
-      color="bg-purple-500"
+      subtitle={d.strategy === 'semantic' ? 'Semantic' : 'Fixed'}
       executionState={d.executionState}
       executionError={d.executionError}
     >
-      <div className="text-[11px] text-gray-700 space-y-1">
-        <div className="flex justify-between">
-          <span className="text-gray-500">Size:</span>
-          <span className="font-medium">{d.chunkSize || 0}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Overlap:</span>
-          <span className="font-medium">{d.overlap || 0}</span>
-        </div>
-        {chunkCount > 0 && (
-          <div className="flex justify-between pt-1 border-t">
-            <span className="text-gray-500">Chunks:</span>
-            <span className="font-medium text-purple-600">{chunkCount}</span>
-          </div>
-        )}
-      </div>
+      <NodeRow label="Size">{d.chunkSize || 0}</NodeRow>
+      <NodeRow label="Overlap">{d.overlap || 0}</NodeRow>
+      {chunkCount > 0 && (
+        <NodeRow label="Chunks"><span className="text-primary">{chunkCount}</span></NodeRow>
+      )}
     </NodeChrome>
   );
 };

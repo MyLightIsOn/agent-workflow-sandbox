@@ -50,24 +50,24 @@ export function SaveTemplateModal({ open, defaultName, onSave, onClose }: SaveTe
           <DialogTitle>Save as Template</DialogTitle>
         </DialogHeader>
 
-        <p className="text-xs text-gray-400 mb-5">The current workflow will be saved as a reusable template.</p>
+        <p className="text-xs text-muted-foreground/70 mb-5">The current workflow will be saved as a reusable template.</p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1.5">Name</label>
+            <label className="block text-xs font-medium text-foreground/80 mb-1.5">Name</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={saving}
               aria-label="Template name"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:opacity-60"
+              className="field"
               autoFocus
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1.5">
-              Description <span className="text-gray-400 font-normal">(optional)</span>
+            <label className="block text-xs font-medium text-foreground/80 mb-1.5">
+              Description <span className="text-muted-foreground/70 font-normal">(optional)</span>
             </label>
             <textarea
               value={description}
@@ -75,23 +75,23 @@ export function SaveTemplateModal({ open, defaultName, onSave, onClose }: SaveTe
               disabled={saving}
               aria-label="Template description"
               rows={3}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none disabled:opacity-60"
+              className="field h-auto py-2 resize-none"
             />
           </div>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end gap-2.5 pt-1">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-60"
+              className="px-4 py-2 text-sm font-medium text-foreground/80 border border-border rounded-lg hover:bg-muted/40 disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-60"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save Template'}
             </button>

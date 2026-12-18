@@ -1,22 +1,19 @@
 import React from "react";
 import type { NodeProps } from "@xyflow/react";
 import { Position, Handle } from "@xyflow/react";
-import { Repeat } from "lucide-react";
 import type { LoopData } from "@/types/loop";
+import {
+  ACTIVE_HANDLE_STYLE, INPUT_HANDLE_STYLE, MUTED_HANDLE_STYLE, NodeBadge, NodeChrome, NodeRow,
+} from "./node-chrome";
+
+const CONTINUE_HANDLE_STYLE: React.CSSProperties = { ...MUTED_HANDLE_STYLE, background: 'var(--node-loop)' };
 
 export const LoopNode: React.FC<NodeProps> = ({ data }) => {
   const loopData = data as unknown as LoopData;
   const executionState = loopData?.executionState || 'idle';
 
-  const borderColor =
-    executionState === 'executing' ? 'border-blue-500 border-2 animate-pulse' :
-    executionState === 'completed' ? 'border-green-500 border-2' :
-    executionState === 'error' ? 'border-red-500 border-2' :
-    'border';
-
   const currentIter = loopData.currentIteration || 0;
   const maxIter = loopData.maxIterations || 10;
-  const iterationDisplay = `${currentIter}/${maxIter}`;
 
   // Format break condition for display
   let breakConditionText = '';
@@ -25,7 +22,7 @@ export const LoopNode: React.FC<NodeProps> = ({ data }) => {
       breakConditionText = `Max ${maxIter} iterations`;
     } else if (loopData.breakCondition.type === 'keyword') {
       const keywords = loopData.breakCondition.keywords.slice(0, 2).join(', ');
-      const suffix = loopData.breakCondition.keywords.length > 2 ? '...' : '';
+      const suffix = loopData.breakCondition.keywords.length > 2 ? '…' : '';
       breakConditionText = `Until: ${keywords}${suffix}`;
     } else if (loopData.breakCondition.type === 'llm-judge') {
       breakConditionText = `LLM Judge: ${loopData.breakCondition.model.split('/')[1] || loopData.breakCondition.model}`;
@@ -36,94 +33,50 @@ export const LoopNode: React.FC<NodeProps> = ({ data }) => {
   const hasExited = loopData.executedExit;
 
   return (
-    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm w-[240px]`}>
-      {/* Input handle - single target on the left */}
-      <Handle
-        type="target"
-        position={Position.Left}
-        id="input"
-        style={{
-          top: '50%',
-          background: '#10b981',
-          width: '12px',
-          height: '12px',
-          border: '2px solid white'
-        }}
-      />
+    <NodeChrome
+      type="loop"
+      title={loopData.name || 'Loop'}
+      badge={hasExited ? <NodeBadge tone="primary">Exited</NodeBadge> : undefined}
+      executionState={loopData.executionState}
+      executionError={loopData.executionError}
+      handles={
+        <>
+          <Handle type="target" position={Position.Left} id="input" style={{ ...INPUT_HANDLE_STYLE, top: '50%' }} />
+          {/* Continue: into the loop body (right side) */}
+          <Handle
+            type="source"
+            position={Position.Right}
+            id="continue"
+            style={{
+              ...(hasExited ? MUTED_HANDLE_STYLE : isExecuting ? ACTIVE_HANDLE_STYLE : CONTINUE_HANDLE_STYLE),
+              top: '50%',
+            }}
+          />
+          {/* Exit: carries on after the loop (bottom) */}
+          <Handle
+            type="source"
+            position={Position.Bottom}
+            id="exit"
+            style={{ ...(hasExited ? ACTIVE_HANDLE_STYLE : MUTED_HANDLE_STYLE), left: '50%' }}
+          />
+        </>
+      }
+    >
+      <NodeRow label="Iterations">
+        <span className={isExecuting ? 'text-primary' : undefined}>{currentIter}/{maxIter}</span>
+      </NodeRow>
 
-      {/* Continue output handle - into the loop body (right side) */}
-      <Handle
-        type="source"
-        position={Position.Right}
-        id="continue"
-        style={{
-          top: '50%',
-          background: hasExited ? '#6b7280' : '#f97316',
-          width: '12px',
-          height: '12px',
-          border: '2px solid white',
-          boxShadow: !hasExited && isExecuting ? '0 0 8px rgba(249, 115, 22, 0.5)' : 'none'
-        }}
-      />
-
-      {/* Exit output handle - proceeds forward (bottom) */}
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        id="exit"
-        style={{
-          left: '50%',
-          background: hasExited ? '#f97316' : '#6b7280',
-          width: '12px',
-          height: '12px',
-          border: '2px solid white',
-          boxShadow: hasExited ? '0 0 8px rgba(249, 115, 22, 0.5)' : 'none'
-        }}
-      />
-
-      <div className="px-3 py-2 rounded-t-2xl text-xs font-medium bg-orange-500 text-white flex items-center gap-2">
-        <Repeat className="w-3.5 h-3.5" />
-        <span>{loopData.name || 'Loop'}</span>
-      </div>
-
-      <div className="p-3 space-y-2">
-        {/* Iteration counter */}
-        <div className="flex items-center justify-between">
-          <div className="text-[11px] text-gray-500">Iterations</div>
-          <div className={`text-sm font-mono font-semibold ${
-            isExecuting ? 'text-orange-600' : 'text-gray-700'
-          }`}>
-            {iterationDisplay}
-          </div>
+      {breakConditionText && (
+        <div className="rounded bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground truncate">
+          {breakConditionText}
         </div>
+      )}
 
-        {/* Break condition display */}
-        {breakConditionText && (
-          <div className="text-[11px] text-gray-600 bg-gray-50 px-2 py-1.5 rounded">
-            {breakConditionText}
-          </div>
-        )}
-
-        {/* Exit indicator */}
-        {hasExited && (
-          <div className="text-[10px] text-orange-600 font-medium flex items-center gap-1">
-            <span>✓</span>
-            <span>Exited</span>
-          </div>
-        )}
-
-        {/* Handle labels */}
-        <div className="flex items-center justify-between text-[9px] text-gray-400 pt-1">
-          <div className="flex items-center gap-1">
-            <div className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-            <span>Continue</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-            <span>Exit</span>
-          </div>
-        </div>
+      {/* Which handle is which */}
+      <div className="flex items-center justify-between text-[10px] text-muted-foreground/80 pt-0.5">
+        <span>exit ↓</span>
+        <span>continue →</span>
       </div>
-    </div>
+    </NodeChrome>
   );
 };

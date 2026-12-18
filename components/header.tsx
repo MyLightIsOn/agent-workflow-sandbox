@@ -1,6 +1,7 @@
 'use client';
 import React from "react";
 import Toolbar from "./toolbar";
+import { CompareControls } from "./toolbar/compare-controls";
 import { useWorkflowStore } from "@/lib/store/workflow-store";
 
 function Header({
@@ -49,34 +50,61 @@ function Header({
     setCompareLogs(ps.map(() => []));
   };
 
+  const edgeCount = useWorkflowStore(s => s.edges.length);
+  const isRunning = executionStatus === 'running';
+  const isPaused = executionStatus === 'paused';
+
   return (
-    <div className="col-span-3 flex items-center justify-between">
-      <input
-        type="text"
-        value={workflowName}
-        onChange={(e) => setWorkflowName(e.target.value)}
-        className="text-xl font-semibold bg-transparent border-none outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1 min-w-0 max-w-[280px] truncate"
-        aria-label="Workflow name"
-      />
-      <Toolbar
-        onRun={onRun}
-        onPause={onPause}
-        onResume={onResume}
-        onCancel={onCancel}
-        executionStatus={executionStatus}
-        onClear={onClear}
-        onExport={onExport}
-        onImport={onImport}
-        onSaveAsTemplate={onSaveAsTemplate}
-        canSaveAsTemplate={nodes.length > 0}
-        onSettings={() => setSettingsOpen(true)}
-        compareMode={compareMode}
-        onToggleCompare={handleToggleCompare}
-        compareProviders={compareProviders}
-        onChangeCompareProviders={handleChangeCompareProviders}
-        statsAvailable={runStats !== null}
-        onStatsToggle={() => setStatsOpen(!statsOpen)}
-      />
+    <div className="shrink-0 border-b border-border bg-card">
+      <div className="flex h-12 items-center gap-3 px-3">
+        <input
+          type="text"
+          value={workflowName}
+          onChange={(e) => setWorkflowName(e.target.value)}
+          placeholder="Untitled"
+          className="h-8 w-56 min-w-0 truncate rounded-md border border-transparent bg-transparent px-2 text-[15px] font-semibold tracking-tight text-foreground outline-none transition-colors hover:border-input focus:border-primary/60 focus:bg-background/60"
+          aria-label="Workflow name"
+        />
+        {isRunning || isPaused ? (
+          <span
+            className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+              isRunning ? 'bg-primary/15 text-primary' : 'bg-warning/15 text-warning'
+            }`}
+          >
+            <span className={`size-1.5 rounded-full bg-current ${isRunning ? 'animate-pulse' : ''}`} />
+            {isRunning ? 'Running' : 'Paused'}
+          </span>
+        ) : (
+          <span className="font-mono text-[11px] text-muted-foreground/80 whitespace-nowrap">
+            {nodes.length} {nodes.length === 1 ? 'node' : 'nodes'} · {edgeCount} {edgeCount === 1 ? 'edge' : 'edges'}
+          </span>
+        )}
+        <div className="ml-auto">
+          <Toolbar
+            onRun={onRun}
+            onPause={onPause}
+            onResume={onResume}
+            onCancel={onCancel}
+            executionStatus={executionStatus}
+            onClear={onClear}
+            onExport={onExport}
+            onImport={onImport}
+            onSaveAsTemplate={onSaveAsTemplate}
+            canSaveAsTemplate={nodes.length > 0}
+            onSettings={() => setSettingsOpen(true)}
+            compareMode={compareMode}
+            onToggleCompare={handleToggleCompare}
+            statsAvailable={runStats !== null}
+            onStatsToggle={() => setStatsOpen(!statsOpen)}
+          />
+        </div>
+      </div>
+      {compareMode && (
+        <div className="flex items-center gap-3 border-t border-border px-5 py-2">
+          <span className="eyebrow">Compare models</span>
+          <CompareControls providers={compareProviders} onChange={handleChangeCompareProviders} />
+        </div>
+      )}
     </div>
   );
 }

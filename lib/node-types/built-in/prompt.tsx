@@ -12,8 +12,8 @@ const PromptProperties = ({
   data: Record<string, unknown>;
   onChange: (patch: Record<string, unknown>) => void;
 }) => (
-  <div className="grid gap-2">
-    <label className="text-xs text-gray-600">Prompt</label>
+  <div className="grid gap-1.5">
+    <label className="text-xs text-muted-foreground">Prompt</label>
     <Textarea
       rows={5}
       value={(data.text as string) || ''}

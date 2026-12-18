@@ -49,11 +49,11 @@ export function ImportButton({ onImported }: ImportButtonProps) {
       <input ref={fileRef} type="file" accept=".json" className="hidden" onChange={handleFile} />
       <button
         onClick={() => fileRef.current?.click()}
-        className="flex items-center gap-2 px-3 py-1.5 border rounded-lg text-sm hover:bg-gray-50"
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-3 text-[13px] font-medium text-foreground/90 transition-colors hover:bg-accent"
       >
         <Upload size={14} /> Import Run
       </button>
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
   );
 }

@@ -15,17 +15,17 @@ export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
   return (
     <div className="space-y-4">
       {/* Scope Dropdown */}
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Scope</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Scope</label>
         <select
-          className="px-3 py-2 border rounded-md text-sm"
+          className="field"
           value={scope}
           onChange={(e) => onChange({ scope: e.target.value as 'workflow' | 'global' })}
         >
           <option value="workflow">Workflow (resets each run)</option>
           <option value="global">Global (persists across runs)</option>
         </select>
-        <div className="text-[11px] text-gray-500">
+        <div className="text-[11px] text-muted-foreground">
           {scope === 'workflow' &&
             'Memory is cleared at the start of each workflow run'}
           {scope === 'global' &&
@@ -34,17 +34,17 @@ export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
       </div>
 
       {/* Mode Dropdown */}
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Mode</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Mode</label>
         <select
-          className="px-3 py-2 border rounded-md text-sm"
+          className="field"
           value={mode}
           onChange={(e) => onChange({ mode: e.target.value as 'write' | 'read' })}
         >
           <option value="write">Write (store incoming text)</option>
           <option value="read">Read (output stored values)</option>
         </select>
-        <div className="text-[11px] text-gray-500">
+        <div className="text-[11px] text-muted-foreground">
           {mode === 'write'
             ? 'Stores its input under this node\'s name. A JSON object is stored one key per field.'
             : 'Passes the stored values to the next node.'}
@@ -52,8 +52,8 @@ export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
       </div>
 
       {/* Keys Input */}
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Keys (comma-separated)</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Keys (comma-separated)</label>
         <Input
           type="text"
           placeholder="e.g., user_name, context, history"
@@ -65,9 +65,8 @@ export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
               .filter((k) => k.length > 0);
             onChange({ keys: parsed });
           }}
-          className="text-sm"
         />
-        <div className="text-[11px] text-gray-500">
+        <div className="text-[11px] text-muted-foreground">
           {mode === 'read'
             ? 'Keys to read. Leave empty to read everything.'
             : 'Filled in with the keys stored on the last run'}

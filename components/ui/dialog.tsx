@@ -28,7 +28,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
         onClick={() => onOpenChange(false)}
       />
       {/* Dialog content */}
@@ -46,7 +46,7 @@ export function DialogContent({ children, className }: DialogContentProps) {
   return (
     <div
       className={cn(
-        'bg-background border-input relative w-full max-w-lg rounded-lg border p-6 shadow-lg',
+        'bg-popover border-border relative w-full max-w-lg rounded-xl border p-6 shadow-2xl shadow-black/60',
         className
       )}
       onClick={(e) => e.stopPropagation()}

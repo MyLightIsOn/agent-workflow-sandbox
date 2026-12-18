@@ -155,60 +155,42 @@ export function MemoryInspector({
     );
 
   return (
-    <div className="bg-white border rounded-2xl flex flex-col text-xs text-gray-900 overflow-hidden h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0">
-        <span className="font-semibold text-gray-900">🧠 Memory</span>
-        <div className="flex items-center gap-1.5">
-          <div className="flex rounded-md overflow-hidden border border-gray-300">
-            <button
-              className={`px-2.5 py-1 text-xs transition-colors ${
-                viewMode === "values"
-                  ? "bg-indigo-100 text-indigo-700"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
-              onClick={() => setViewMode("values")}
-            >
-              Values
-            </button>
-            <button
-              className={`px-2.5 py-1 text-xs transition-colors border-l border-gray-300 ${
-                viewMode === "history"
-                  ? "bg-indigo-100 text-indigo-700"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
-              onClick={() => setViewMode("history")}
-            >
-              History
-            </button>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClear}
-            className="text-xs h-6 px-2 bg-white border-gray-300 text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-          >
-            Clear
-          </Button>
-        </div>
-      </div>
-
-      {/* Search */}
-      <div className="px-3 py-1.5 border-b border-gray-200 shrink-0">
+    <div className="flex flex-col text-xs text-foreground overflow-hidden h-full">
+      {/* Filter, view switch and clear */}
+      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border shrink-0">
         <input
           type="text"
           placeholder="Filter keys…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-gray-900 placeholder-gray-400 outline-none focus:border-indigo-400"
+          className="field h-7 max-w-72 text-xs"
         />
+        <div className="ml-auto flex h-7 items-center rounded-md border border-input p-0.5">
+          {(["values", "history"] as const).map((mode) => (
+            <button
+              key={mode}
+              aria-pressed={viewMode === mode}
+              className={`h-full rounded px-2.5 text-xs capitalize transition-colors ${
+                viewMode === mode
+                  ? "bg-accent text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setViewMode(mode)}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+        <Button variant="outline" size="sm" onClick={handleClear}>
+          Clear
+        </Button>
       </div>
 
       {/* Content */}
       <div className="flex-1 overflow-auto">
         {viewMode === "values" ? (
           filteredKeys.length === 0 ? (
-            <div className="p-4 text-gray-500 text-center">
+            <div className="p-6 text-muted-foreground text-center">
               {Object.keys(values).length === 0
                 ? "No memory values set yet."
                 : "No keys match your filter."}
@@ -216,7 +198,7 @@ export function MemoryInspector({
           ) : (
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-gray-200 text-gray-600 text-left">
+                <tr className="border-b border-border text-muted-foreground text-left text-[11px]">
                   <th className="px-3 py-1.5 font-medium w-1/3">Key</th>
                   <th className="px-3 py-1.5 font-medium w-1/6">Type</th>
                   <th className="px-3 py-1.5 font-medium">Value</th>
@@ -229,17 +211,17 @@ export function MemoryInspector({
                   return (
                     <tr
                       key={key}
-                      className={`border-b border-gray-200 transition-colors duration-300 ${
-                        highlighted ? "bg-yellow-100" : "hover:bg-gray-50"
+                      className={`border-b border-border transition-colors duration-300 ${
+                        highlighted ? "bg-warning/15" : "hover:bg-muted/40"
                       }`}
                     >
-                      <td className="px-3 py-1.5 font-mono text-blue-600 break-all">
+                      <td className="px-3 py-1.5 font-mono text-info break-all">
                         {key}
                       </td>
-                      <td className="px-3 py-1.5 text-gray-600">
+                      <td className="px-3 py-1.5 text-muted-foreground">
                         {getType(value)}
                       </td>
-                      <td className="px-3 py-1.5 text-gray-700 break-all">
+                      <td className="px-3 py-1.5 text-foreground/80 break-all">
                         {formatValue(value)}
                       </td>
                     </tr>
@@ -249,25 +231,25 @@ export function MemoryInspector({
             </table>
           )
         ) : filteredHistory.length === 0 ? (
-          <div className="p-4 text-gray-500 text-center">
+          <div className="p-6 text-muted-foreground text-center">
             {history.length === 0
               ? "No history recorded yet."
               : "No history entries match your filter."}
           </div>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-border">
             {filteredHistory.map((entry) => (
-              <div key={`${entry.timestamp}-${entry.key}`} className="px-3 py-2 hover:bg-gray-50">
+              <div key={`${entry.timestamp}-${entry.key}`} className="px-3 py-2 hover:bg-muted/40">
                 <div className="flex items-center gap-2 mb-0.5">
-                  <span className="text-gray-500">
+                  <span className="text-muted-foreground">
                     {new Date(entry.timestamp).toLocaleTimeString()}
                   </span>
-                  <span className="font-mono text-blue-600">{entry.key}</span>
+                  <span className="font-mono text-info">{entry.key}</span>
                   <span
                     className={`text-xs px-1.5 py-0.5 rounded font-medium ${
                       entry.operation === "set"
-                        ? "bg-green-100 text-green-700"
-                        : "bg-red-100 text-red-600"
+                        ? "bg-success/15 text-success"
+                        : "bg-destructive/15 text-destructive"
                     }`}
                   >
                     {entry.operation}
@@ -277,20 +259,20 @@ export function MemoryInspector({
                   {entry.operation === "set" && (
                     <>
                       {entry.oldValue !== undefined && (
-                        <span className="text-red-600">
-                          <span className="text-gray-500">old: </span>
+                        <span className="text-destructive">
+                          <span className="text-muted-foreground">old: </span>
                           {formatValue(entry.oldValue)}
                         </span>
                       )}
-                      <span className="text-green-700">
-                        <span className="text-gray-500">new: </span>
+                      <span className="text-success">
+                        <span className="text-muted-foreground">new: </span>
                         {formatValue(entry.newValue)}
                       </span>
                     </>
                   )}
                   {entry.operation === "delete" && (
-                    <span className="text-red-600">
-                      <span className="text-gray-500">was: </span>
+                    <span className="text-destructive">
+                      <span className="text-muted-foreground">was: </span>
                       {formatValue(entry.oldValue)}
                     </span>
                   )}

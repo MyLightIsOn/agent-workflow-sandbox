@@ -9,10 +9,10 @@ import { CodeExecProperties } from "./code-exec-properties";
 import { DatabaseProperties } from "./database-properties";
 
 const KIND_LABELS: Record<ToolKind, string> = {
-  "web-search": "🔍 Web Search",
-  "code-exec": "⚡ Code Execution",
-  "http": "🌐 HTTP Request",
-  "database": "🗄️ Database",
+  "web-search": "Web Search",
+  "code-exec": "Code Execution",
+  "http": "HTTP Request",
+  "database": "Database",
 };
 
 export function ToolProperties({
@@ -35,10 +35,10 @@ export function ToolProperties({
   return (
     <div className="space-y-3">
       {/* Kind selector */}
-      <div className="grid gap-2">
-        <label className="text-xs text-gray-600">Tool Type</label>
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Tool Type</label>
         <select
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+          className="field"
           value={kind}
           onChange={(e) => handleKindChange(e.target.value as ToolKind)}
         >

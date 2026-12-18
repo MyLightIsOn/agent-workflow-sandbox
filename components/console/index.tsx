@@ -1,12 +1,10 @@
 'use client';
 import React, { useRef, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { formatLog } from './format-log';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 
 function Console() {
   const logs = useWorkflowStore(s => s.logs);
-  const setLogs = useWorkflowStore(s => s.setLogs);
   const consoleRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
 
@@ -23,28 +21,22 @@ function Console() {
   };
 
   return (
-    <div className="bg-white border rounded-2xl p-3 h-full flex flex-col text-xs">
-      <div className="flex justify-between items-center mb-2">
-        <div className="font-medium">Run Console</div>
-        <Button onClick={() => setLogs([])} className="text-xs" variant="outline" size="sm">
-          Clear
-        </Button>
-      </div>
-      <div
-        ref={consoleRef}
-        onScroll={handleScroll}
-        className="flex-1 overflow-auto"
-      >
-        {logs.length === 0 ? (
-          <div className="text-gray-500">No output yet. Click Run to start.</div>
-        ) : (
-          <div className="whitespace-pre-wrap leading-relaxed space-y-1">
-            {logs.map((log, index) => (
-              <div key={index}>{formatLog(log)}</div>
-            ))}
-          </div>
-        )}
-      </div>
+    <div
+      ref={consoleRef}
+      onScroll={handleScroll}
+      className="h-full overflow-auto px-4 py-3 font-mono text-xs"
+    >
+      {logs.length === 0 ? (
+        <div className="text-muted-foreground/70">
+          <span className="text-primary">›</span> No output yet. Click Run to start.
+        </div>
+      ) : (
+        <div className="whitespace-pre-wrap leading-relaxed space-y-1">
+          {logs.map((log, index) => (
+            <div key={index}>{formatLog(log)}</div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

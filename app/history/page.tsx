@@ -53,14 +53,17 @@ export default function HistoryPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="px-6 py-8 max-w-6xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Run History</h1>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Run History</h1>
+          <p className="text-[13px] text-muted-foreground mt-0.5">Every run is saved locally with its timing, tokens and cost</p>
+        </div>
         <ImportButton onImported={handleImported} />
       </div>
 
       {statsLoading ? (
-        <div className="text-gray-400 text-sm">Loading…</div>
+        <div className="text-muted-foreground/70 text-sm">Loading…</div>
       ) : (
         <StatsBar stats={stats} />
       )}

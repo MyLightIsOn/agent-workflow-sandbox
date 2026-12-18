@@ -27,21 +27,21 @@ export function ErrorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <div className="flex items-center gap-2 text-red-600">
+          <div className="flex items-center gap-2 text-destructive">
             <AlertCircle className="size-5" />
             <DialogTitle>Execution Error</DialogTitle>
           </div>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-2">
-            <div className="text-sm font-medium text-gray-700">Node:</div>
-            <div className="text-sm text-gray-900">{nodeName}</div>
+          <div className="space-y-1.5">
+            <div className="eyebrow">Node</div>
+            <div className="text-sm text-foreground">{nodeName}</div>
           </div>
 
-          <div className="space-y-2">
-            <div className="text-sm font-medium text-gray-700">Error:</div>
-            <div className="text-sm text-red-600 bg-red-50 p-3 rounded border border-red-200">
+          <div className="space-y-1.5">
+            <div className="eyebrow">Error</div>
+            <div className="max-h-48 overflow-auto rounded-md border border-destructive/30 bg-destructive/10 p-3 font-mono text-xs leading-relaxed text-destructive break-words">
               {errorMessage}
             </div>
           </div>
@@ -49,19 +49,19 @@ export function ErrorDialog({
           <div className="flex gap-2 pt-2">
             <button
               onClick={onRetry}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+              className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Retry
             </button>
             <button
               onClick={onSkip}
-              className="flex-1 px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors font-medium"
+              className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input px-3 text-[13px] font-medium text-foreground/90 transition-colors hover:bg-accent disabled:opacity-50"
             >
               Skip
             </button>
             <button
               onClick={onAbort}
-              className="flex-1 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors font-medium"
+              className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input px-3 text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
             >
               Abort
             </button>

@@ -34,13 +34,13 @@ export const ToolNode: React.FC<NodeProps> = ({ data }) => {
 
   return (
     <NodeChrome
+      type="tool"
       title={d.name || 'Tool'}
       subtitle={subtitle}
-      color="bg-orange-600"
       executionState={d.executionState}
       executionError={d.executionError}
     >
-      <div className="text-[11px] text-gray-700">{detail}</div>
+      <div className="font-mono text-[11px] text-muted-foreground truncate">{detail}</div>
     </NodeChrome>
   );
 };

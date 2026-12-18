@@ -29,10 +29,10 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
   const showDiff = diffMode !== 'off' && canDiff
 
   return (
-    <div className="flex flex-col h-full border-t border-gray-200">
+    <div className="flex flex-col h-full">
       {/* Header bar */}
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-gray-200 bg-gray-50 shrink-0">
-        <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Compare</span>
+      <div className="flex h-9 items-center gap-2 px-4 border-b border-border shrink-0">
+        <span className="eyebrow">Compare output</span>
 
         <div className="ml-auto flex items-center gap-1.5">
           {canDiff && (
@@ -42,10 +42,10 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
                 <button
                   key={mode}
                   onClick={() => setDiffMode(mode)}
-                  className={`px-2 py-0.5 rounded text-xs transition-colors ${
+                  className={`px-2 py-1 rounded text-xs transition-colors ${
                     diffMode === mode
-                      ? 'bg-indigo-100 text-indigo-700'
-                      : 'text-gray-500 hover:text-gray-900'
+                      ? 'bg-primary/15 text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {mode === 'off' ? 'Diff off' : `${mode.charAt(0).toUpperCase() + mode.slice(1)} diff`}
@@ -56,7 +56,7 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
               {showDiff && (
                 <button
                   onClick={() => setFlipped(f => !f)}
-                  className="px-2 py-0.5 rounded text-xs text-gray-500 hover:text-gray-900 transition-colors"
+                  className="px-2 py-1 rounded text-xs text-muted-foreground hover:text-foreground transition-colors"
                   title="Swap baseline"
                 >
                   ⇄ Flip
@@ -67,7 +67,7 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
 
           <button
             onClick={onClear}
-            className="px-2 py-0.5 rounded text-xs text-gray-500 hover:text-gray-900 transition-colors"
+            className="px-2 py-1 rounded text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             Clear
           </button>
@@ -76,7 +76,7 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
 
       {/* Body */}
       {showDiff ? (
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 overflow-hidden bg-background/50">
           <DiffOverlay
             mode={diffMode as DiffMode}
             leftOutput={extractOutput(logs[0] ?? [])}
@@ -85,7 +85,7 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
           />
         </div>
       ) : (
-        <div className="flex flex-1 overflow-hidden overflow-x-auto">
+        <div className="flex flex-1 overflow-hidden overflow-x-auto bg-background/50">
           {providers.map((p, i) => (
             <ConsoleColumn
               key={`${p.model}-${i}`}

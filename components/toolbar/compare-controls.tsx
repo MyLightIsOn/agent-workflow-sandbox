@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { Lock, LockOpen, Plus, X } from 'lucide-react'
 import { getAllModels } from '@/lib/providers/registry'
 import type { CompareProvider } from '@/lib/execution/compare-runner'
 
@@ -50,10 +51,8 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
       {providers.map((p, i) => (
         <div
           key={i}
-          className={`flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${
-            p.isLocked
-              ? 'border-purple-300 bg-purple-50'
-              : 'border-gray-300 bg-white'
+          className={`flex h-7 items-center gap-1 rounded-md border pl-1.5 pr-1 text-xs ${
+            p.isLocked ? 'border-primary/50 bg-primary/10' : 'border-input bg-background/60'
           }`}
         >
           {/* Lock toggle (only on first pill) */}
@@ -61,10 +60,12 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
             <button
               onClick={() => toggleLock(0)}
               aria-pressed={p.isLocked}
-              className={`text-[10px] font-bold transition-colors ${p.isLocked ? 'opacity-100' : 'opacity-40 hover:opacity-80'}`}
+              className={`flex size-5 items-center justify-center rounded transition-colors ${
+                p.isLocked ? 'text-primary' : 'text-muted-foreground/60 hover:text-foreground'
+              }`}
               title={p.isLocked ? 'Unlock (Shadow Test off)' : 'Lock to local model (Shadow Test)'}
             >
-              🔒
+              {p.isLocked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
             </button>
           )}
 
@@ -77,7 +78,7 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
             }}
             disabled={p.isLocked}
             aria-label={`Model ${i + 1}`}
-            className="bg-transparent text-gray-900 border-none outline-none text-xs max-w-36 disabled:opacity-50"
+            className="bg-transparent text-foreground border-none outline-none text-xs max-w-40 disabled:opacity-60"
           >
             {allModels.map(m => (
               <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
@@ -92,9 +93,9 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
               onClick={() => removeProvider(i)}
               aria-label={`Remove ${p.displayName}`}
               title="Remove"
-              className="text-gray-500 hover:text-red-600 ml-0.5 px-0.5"
+              className="flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
             >
-              ×
+              <X className="size-3" />
             </button>
           )}
         </div>
@@ -104,9 +105,9 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
       {providers.length < MAX_PROVIDERS && (
         <button
           onClick={addProvider}
-          className="px-2 py-1 rounded-md border border-dashed border-gray-300 text-gray-500 hover:border-gray-400 hover:text-gray-900 text-xs transition-colors"
+          className="flex h-7 items-center gap-1 rounded-md border border-dashed border-input px-2 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
         >
-          ＋ Add
+          <Plus className="size-3" /> Add model
         </button>
       )}
     </div>

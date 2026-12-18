@@ -640,7 +640,7 @@ export async function runParallel(
     // If this wave contained routers or loops, show which branches are active
     if (hasRouterInWave || hasLoopInWave) {
       const { unreachable } = getReadyNodes();
-      const dimmed = { stroke: '#e5e7eb', strokeWidth: 1, opacity: 0.3 };
+      const dimmed = { stroke: '#6b7183', strokeWidth: 1, opacity: 0.35 };
       const edgeStyleUpdates = edges.flatMap(edge => {
         // Everything downstream of a branch that was not taken
         if (unreachable.has(edge.source as Id)) {
@@ -649,7 +649,7 @@ export async function runParallel(
         const sourceType = nodesById[edge.source as Id]?.type;
         const selection = getEdgeSelection(edge, nodesById, decisions);
         if (selection === 'selected') {
-          return [{ edgeId: edge.id, style: { stroke: '#22c55e', strokeWidth: 2, opacity: 1 }, animated: true }];
+          return [{ edgeId: edge.id, style: { stroke: '#4ade9b', strokeWidth: 2, opacity: 1 }, animated: true }];
         }
         // Dim a branch only once its source has actually decided
         const decided = sourceType === 'router'
