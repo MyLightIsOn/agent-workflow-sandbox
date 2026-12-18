@@ -23,7 +23,7 @@ function Console() {
   };
 
   return (
-    <div className="bg-white border rounded-2xl p-3 h-40 flex flex-col text-xs">
+    <div className="bg-white border rounded-2xl p-3 h-full flex flex-col text-xs">
       <div className="flex justify-between items-center mb-2">
         <div className="font-medium">Run Console</div>
         <Button onClick={() => setLogs([])} className="text-xs" variant="outline" size="sm">
@@ -36,7 +36,7 @@ function Console() {
         className="flex-1 overflow-auto"
       >
         {logs.length === 0 ? (
-          <div className="text-gray-500">No output yet. Click Run to simulate.</div>
+          <div className="text-gray-500">No output yet. Click Run to start.</div>
         ) : (
           <div className="whitespace-pre-wrap leading-relaxed space-y-1">
             {logs.map((log, index) => (

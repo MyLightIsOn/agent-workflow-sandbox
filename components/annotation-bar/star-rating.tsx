@@ -21,14 +21,14 @@ export function StarRating({ value, onChange }: StarRatingProps) {
             type="button"
             aria-label={`${star} star${star !== 1 ? 's' : ''}`}
             aria-pressed={value === star}
-            className="text-zinc-600 hover:text-yellow-400 transition-colors focus:outline-none"
+            className="text-gray-400 hover:text-yellow-500 transition-colors focus:outline-none"
             onMouseEnter={() => setHover(star)}
             onMouseLeave={() => setHover(null)}
             onClick={() => onChange(value === star ? null : star)}
           >
             <Star
               size={14}
-              className={filled ? 'text-yellow-400 fill-yellow-400' : ''}
+              className={filled ? 'text-yellow-500 fill-yellow-500' : ''}
             />
           </button>
         )
