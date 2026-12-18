@@ -50,4 +50,20 @@ describe('BUILT_IN_TEMPLATES', () => {
       expect(t.node_types).toEqual(actual);
     }
   });
+
+  it('lays nodes out without overlaps (node cards are 240px wide)', () => {
+    const NODE_WIDTH = 240;
+    const MIN_ROW_GAP = 150;
+    for (const template of BUILT_IN_TEMPLATES) {
+      const { nodes } = template.buildWorkflow();
+      for (const a of nodes) {
+        for (const b of nodes) {
+          if (a === b) continue;
+          const overlapsX = Math.abs(a.position.x - b.position.x) < NODE_WIDTH;
+          const overlapsY = Math.abs(a.position.y - b.position.y) < MIN_ROW_GAP;
+          expect(overlapsX && overlapsY, `${template.name}: ${a.type} and ${b.type}`).toBe(false);
+        }
+      }
+    }
+  });
 });

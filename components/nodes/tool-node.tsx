@@ -38,6 +38,7 @@ export const ToolNode: React.FC<NodeProps> = ({ data }) => {
       subtitle={subtitle}
       color="bg-orange-600"
       executionState={d.executionState}
+      executionError={d.executionError}
     >
       <div className="text-[11px] text-gray-700">{detail}</div>
     </NodeChrome>

@@ -27,11 +27,11 @@ export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProp
   }
 
   return (
-    <div className="flex flex-col flex-1 min-w-64 border-r border-white/10 last:border-r-0">
+    <div className="flex flex-col flex-1 min-w-64 border-r border-gray-200 last:border-r-0">
       {/* Column header */}
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-white/10 bg-black/30 text-xs text-white/60 font-medium shrink-0">
+      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-gray-200 bg-gray-50 text-xs text-gray-700 font-medium shrink-0">
         {isLocked && (
-          <span className="text-purple-400 text-[10px] font-bold uppercase tracking-wider">
+          <span className="text-purple-600 text-[10px] font-bold uppercase tracking-wider">
             🔒 Local
           </span>
         )}
@@ -45,7 +45,7 @@ export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProp
         className="flex-1 overflow-y-auto p-3 font-mono text-xs"
       >
         {logs.length === 0 ? (
-          <span className="text-white/30">Waiting for output…</span>
+          <span className="text-gray-400">Waiting for output…</span>
         ) : (
           <div className="whitespace-pre-wrap leading-relaxed space-y-1">
             {logs.map((log, i) => (

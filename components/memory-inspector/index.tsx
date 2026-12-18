@@ -155,27 +155,27 @@ export function MemoryInspector({
     );
 
   return (
-    <div className="bg-gray-900 border border-gray-700 rounded-xl flex flex-col text-xs text-gray-200 overflow-hidden h-full">
+    <div className="bg-white border rounded-2xl flex flex-col text-xs text-gray-900 overflow-hidden h-full">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-700 shrink-0">
-        <span className="font-semibold text-gray-100">🧠 Memory</span>
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0">
+        <span className="font-semibold text-gray-900">🧠 Memory</span>
         <div className="flex items-center gap-1.5">
-          <div className="flex rounded-md overflow-hidden border border-gray-600">
+          <div className="flex rounded-md overflow-hidden border border-gray-300">
             <button
               className={`px-2.5 py-1 text-xs transition-colors ${
                 viewMode === "values"
-                  ? "bg-gray-600 text-white"
-                  : "bg-gray-800 text-gray-400 hover:bg-gray-700"
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "bg-white text-gray-600 hover:bg-gray-100"
               }`}
               onClick={() => setViewMode("values")}
             >
               Values
             </button>
             <button
-              className={`px-2.5 py-1 text-xs transition-colors border-l border-gray-600 ${
+              className={`px-2.5 py-1 text-xs transition-colors border-l border-gray-300 ${
                 viewMode === "history"
-                  ? "bg-gray-600 text-white"
-                  : "bg-gray-800 text-gray-400 hover:bg-gray-700"
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "bg-white text-gray-600 hover:bg-gray-100"
               }`}
               onClick={() => setViewMode("history")}
             >
@@ -186,7 +186,7 @@ export function MemoryInspector({
             variant="outline"
             size="sm"
             onClick={handleClear}
-            className="text-xs h-6 px-2 bg-gray-800 border-gray-600 text-gray-300 hover:bg-gray-700 hover:text-white"
+            className="text-xs h-6 px-2 bg-white border-gray-300 text-gray-700 hover:bg-gray-100 hover:text-gray-900"
           >
             Clear
           </Button>
@@ -194,13 +194,13 @@ export function MemoryInspector({
       </div>
 
       {/* Search */}
-      <div className="px-3 py-1.5 border-b border-gray-700 shrink-0">
+      <div className="px-3 py-1.5 border-b border-gray-200 shrink-0">
         <input
           type="text"
           placeholder="Filter keys…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full bg-gray-800 border border-gray-600 rounded px-2 py-1 text-xs text-gray-200 placeholder-gray-500 outline-none focus:border-gray-400"
+          className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-gray-900 placeholder-gray-400 outline-none focus:border-indigo-400"
         />
       </div>
 
@@ -216,7 +216,7 @@ export function MemoryInspector({
           ) : (
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-gray-700 text-gray-400 text-left">
+                <tr className="border-b border-gray-200 text-gray-600 text-left">
                   <th className="px-3 py-1.5 font-medium w-1/3">Key</th>
                   <th className="px-3 py-1.5 font-medium w-1/6">Type</th>
                   <th className="px-3 py-1.5 font-medium">Value</th>
@@ -229,17 +229,17 @@ export function MemoryInspector({
                   return (
                     <tr
                       key={key}
-                      className={`border-b border-gray-800 transition-colors duration-300 ${
-                        highlighted ? "bg-yellow-900/40" : "hover:bg-gray-800/50"
+                      className={`border-b border-gray-200 transition-colors duration-300 ${
+                        highlighted ? "bg-yellow-100" : "hover:bg-gray-50"
                       }`}
                     >
-                      <td className="px-3 py-1.5 font-mono text-blue-400 break-all">
+                      <td className="px-3 py-1.5 font-mono text-blue-600 break-all">
                         {key}
                       </td>
-                      <td className="px-3 py-1.5 text-gray-400">
+                      <td className="px-3 py-1.5 text-gray-600">
                         {getType(value)}
                       </td>
-                      <td className="px-3 py-1.5 text-gray-300 break-all">
+                      <td className="px-3 py-1.5 text-gray-700 break-all">
                         {formatValue(value)}
                       </td>
                     </tr>
@@ -255,19 +255,19 @@ export function MemoryInspector({
               : "No history entries match your filter."}
           </div>
         ) : (
-          <div className="divide-y divide-gray-800">
+          <div className="divide-y divide-gray-100">
             {filteredHistory.map((entry) => (
-              <div key={`${entry.timestamp}-${entry.key}`} className="px-3 py-2 hover:bg-gray-800/50">
+              <div key={`${entry.timestamp}-${entry.key}`} className="px-3 py-2 hover:bg-gray-50">
                 <div className="flex items-center gap-2 mb-0.5">
                   <span className="text-gray-500">
                     {new Date(entry.timestamp).toLocaleTimeString()}
                   </span>
-                  <span className="font-mono text-blue-400">{entry.key}</span>
+                  <span className="font-mono text-blue-600">{entry.key}</span>
                   <span
                     className={`text-xs px-1.5 py-0.5 rounded font-medium ${
                       entry.operation === "set"
-                        ? "bg-green-900/50 text-green-400"
-                        : "bg-red-900/50 text-red-400"
+                        ? "bg-green-100 text-green-700"
+                        : "bg-red-100 text-red-600"
                     }`}
                   >
                     {entry.operation}
@@ -277,19 +277,19 @@ export function MemoryInspector({
                   {entry.operation === "set" && (
                     <>
                       {entry.oldValue !== undefined && (
-                        <span className="text-red-400">
+                        <span className="text-red-600">
                           <span className="text-gray-500">old: </span>
                           {formatValue(entry.oldValue)}
                         </span>
                       )}
-                      <span className="text-green-400">
+                      <span className="text-green-700">
                         <span className="text-gray-500">new: </span>
                         {formatValue(entry.newValue)}
                       </span>
                     </>
                   )}
                   {entry.operation === "delete" && (
-                    <span className="text-red-400">
+                    <span className="text-red-600">
                       <span className="text-gray-500">was: </span>
                       {formatValue(entry.oldValue)}
                     </span>

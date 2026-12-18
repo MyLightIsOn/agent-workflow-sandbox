@@ -122,7 +122,7 @@ function ToolBar({
         </Button>
       </div>
       {compareMode && (
-        <div className="px-2 pb-2 border-t border-white/5 pt-2">
+        <div className="px-2 pb-2 border-t border-gray-200 pt-2">
           <CompareControls providers={compareProviders} onChange={onChangeCompareProviders} />
         </div>
       )}

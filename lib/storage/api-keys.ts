@@ -74,3 +74,12 @@ export function setApiKey(provider: string, key: string): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(`apiKey_${provider}`, key);
 }
+
+/**
+ * Remove a provider's API key from localStorage.
+ * @param provider - The provider name (e.g., "openai", "anthropic")
+ */
+export function removeApiKey(provider: string): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(`apiKey_${provider}`);
+}

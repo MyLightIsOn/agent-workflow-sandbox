@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getProvider } from '@/lib/providers';
-import { getApiKey, isEnvKey } from '@/lib/storage/api-keys';
+import { isEnvKey } from '@/lib/storage/api-keys';
 import { CheckCircle2, AlertCircle, XCircle, Loader2 } from 'lucide-react';
 
 type ProviderName = 'openai' | 'anthropic' | 'google' | 'ollama';
@@ -15,7 +15,8 @@ interface ProviderConfigProps {
   onApiKeyChange: (provider: ProviderName, key: string) => void;
 }
 
-type ValidationStatus = 'not-configured' | 'valid' | 'invalid' | 'testing';
+/** 'untested' covers both "no key yet" and "key present but not checked" */
+type ValidationStatus = 'untested' | 'valid' | 'invalid' | 'testing';
 
 const PROVIDER_LABELS: Record<ProviderName, string> = {
   openai: 'OpenAI',
@@ -42,20 +43,20 @@ export default function ProviderConfig({
   onApiKeyChange,
 }: ProviderConfigProps) {
   const [validationStatus, setValidationStatus] =
-    useState<ValidationStatus>('not-configured');
+    useState<ValidationStatus>('untested');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [modelCount, setModelCount] = useState<number>(0);
 
   const fromEnv = isEnvKey(provider);
 
-  // Load initial validation status on mount
+  const isOllama = provider === 'ollama';
+  const hasKey = apiKey.trim() !== '';
+
+  // A result only describes the key it was tested with
   useEffect(() => {
-    const storedKey = getApiKey(provider);
-    if (storedKey) {
-      // Key exists but we haven't validated it yet
-      setValidationStatus('not-configured');
-    }
-  }, [provider]);
+    setValidationStatus('untested');
+    setErrorMessage('');
+  }, [provider, apiKey]);
 
   const handleTest = async () => {
     setValidationStatus('testing');
@@ -135,18 +136,23 @@ export default function ProviderConfig({
             <span>Testing...</span>
           </div>
         );
-      case 'not-configured':
+      case 'untested':
       default:
+        // Ollama needs no key, so it is never "not configured"
         return (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <AlertCircle className="size-4" />
-            <span>Not configured</span>
+            <span>
+              {isOllama
+                ? 'Not tested yet. Test checks that Ollama is running locally.'
+                : hasKey
+                  ? `${fromEnv ? 'Key loaded from .env' : 'Key entered'}, not tested yet`
+                  : 'Not configured'}
+            </span>
           </div>
         );
     }
   };
-
-  const isOllama = provider === 'ollama';
 
   return (
     <div className="space-y-2 rounded-lg border p-4">
@@ -186,17 +192,26 @@ export default function ProviderConfig({
           />
         )}
 
-        {!fromEnv && (
-          <Button
-            onClick={handleTest}
-            disabled={validationStatus === 'testing' || (!isOllama && !apiKey.trim())}
-            variant="outline"
-            size="default"
-          >
-            {validationStatus === 'testing' ? 'Testing...' : 'Test'}
-          </Button>
-        )}
+        <Button
+          onClick={handleTest}
+          disabled={validationStatus === 'testing' || (!isOllama && !hasKey)}
+          variant="outline"
+          size="default"
+        >
+          {validationStatus === 'testing' ? 'Testing...' : 'Test'}
+        </Button>
       </div>
+
+      {fromEnv && (
+        <p className="text-xs text-muted-foreground">
+          Set in your .env file. Edit it there and restart the dev server to change it.
+        </p>
+      )}
+      {!fromEnv && !isOllama && (
+        <p className="text-xs text-muted-foreground">
+          Stored in this browser only. Clear the field and save to remove the key.
+        </p>
+      )}
 
       {renderStatusIndicator()}
     </div>

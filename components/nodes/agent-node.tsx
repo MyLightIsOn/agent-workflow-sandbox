@@ -28,9 +28,9 @@ export const AgentNode: React.FC<NodeProps> = ({ data }) => {
     <NodeChrome
       title={
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span>{providerInfo.icon}</span>
-            <span>{d.name || 'Agent'}</span>
+            <span className="truncate">{d.name || 'Agent'}</span>
           </div>
           <span className={`text-[9px] px-1.5 py-0.5 rounded ${modeBadgeColor} font-semibold`}>
             {modeBadge}
@@ -40,6 +40,7 @@ export const AgentNode: React.FC<NodeProps> = ({ data }) => {
       subtitle={providerInfo.name}
       color="bg-indigo-500"
       executionState={d.executionState}
+      executionError={d.executionError}
     >
       <div className="space-y-1">
         <div className="text-gray-700 font-medium text-sm">

@@ -52,15 +52,16 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
           key={i}
           className={`flex items-center gap-1 px-2 py-1 rounded-md border text-xs ${
             p.isLocked
-              ? 'border-purple-500/50 bg-purple-500/10'
-              : 'border-white/20 bg-white/5'
+              ? 'border-purple-300 bg-purple-50'
+              : 'border-gray-300 bg-white'
           }`}
         >
           {/* Lock toggle (only on first pill) */}
           {i === 0 && (
             <button
               onClick={() => toggleLock(0)}
-              className={`text-[10px] font-bold transition-colors ${p.isLocked ? 'text-purple-400' : 'text-white/30 hover:text-white/60'}`}
+              aria-pressed={p.isLocked}
+              className={`text-[10px] font-bold transition-colors ${p.isLocked ? 'opacity-100' : 'opacity-40 hover:opacity-80'}`}
               title={p.isLocked ? 'Unlock (Shadow Test off)' : 'Lock to local model (Shadow Test)'}
             >
               🔒
@@ -75,7 +76,8 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
               updateProvider(i, { model: e.target.value, displayName: m?.displayName ?? e.target.value })
             }}
             disabled={p.isLocked}
-            className="bg-transparent text-white/80 border-none outline-none text-xs max-w-36 disabled:opacity-50"
+            aria-label={`Model ${i + 1}`}
+            className="bg-transparent text-gray-900 border-none outline-none text-xs max-w-36 disabled:opacity-50"
           >
             {allModels.map(m => (
               <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
@@ -88,7 +90,9 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
           {providers.length > MIN_PROVIDERS && (
             <button
               onClick={() => removeProvider(i)}
-              className="text-white/30 hover:text-white/70 ml-0.5"
+              aria-label={`Remove ${p.displayName}`}
+              title="Remove"
+              className="text-gray-500 hover:text-red-600 ml-0.5 px-0.5"
             >
               ×
             </button>
@@ -100,7 +104,7 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
       {providers.length < MAX_PROVIDERS && (
         <button
           onClick={addProvider}
-          className="px-2 py-1 rounded-md border border-dashed border-white/20 text-white/40 hover:border-white/40 hover:text-white/70 text-xs transition-colors"
+          className="px-2 py-1 rounded-md border border-dashed border-gray-300 text-gray-500 hover:border-gray-400 hover:text-gray-900 text-xs transition-colors"
         >
           ＋ Add
         </button>

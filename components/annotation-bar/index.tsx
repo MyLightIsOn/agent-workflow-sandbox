@@ -37,7 +37,7 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
   const handleNotes = (e: React.ChangeEvent<HTMLTextAreaElement>) => update({ notes: e.target.value })
 
   return (
-    <div className="border-t border-zinc-800 bg-zinc-950 px-3 py-2 flex flex-col gap-2">
+    <div className="border rounded-lg bg-gray-50 px-3 py-2 flex flex-col gap-2">
       <div className="flex items-center gap-3">
         {/* Thumbs */}
         <button
@@ -46,7 +46,7 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
           aria-pressed={annotation?.thumbs === true}
           onClick={handleThumbsUp}
           className={`transition-colors focus:outline-none ${
-            annotation?.thumbs === true ? 'text-green-400' : 'text-zinc-600 hover:text-green-400'
+            annotation?.thumbs === true ? 'text-green-600' : 'text-gray-500 hover:text-green-600'
           }`}
         >
           <ThumbsUp size={14} />
@@ -57,7 +57,7 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
           aria-pressed={annotation?.thumbs === false}
           onClick={handleThumbsDown}
           className={`transition-colors focus:outline-none ${
-            annotation?.thumbs === false ? 'text-red-400' : 'text-zinc-600 hover:text-red-400'
+            annotation?.thumbs === false ? 'text-red-600' : 'text-gray-500 hover:text-red-600'
           }`}
         >
           <ThumbsDown size={14} />
@@ -72,7 +72,7 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
           aria-label="Toggle notes"
           onClick={() => setNotesOpen(o => !o)}
           className={`transition-colors focus:outline-none ml-1 ${
-            annotation?.notes ? 'text-blue-400' : 'text-zinc-600 hover:text-zinc-400'
+            annotation?.notes ? 'text-blue-600' : 'text-gray-500 hover:text-gray-800'
           }`}
         >
           <MessageSquare size={14} />
@@ -82,10 +82,10 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
         {showDownload && (
           <button
             type="button"
-            aria-label="Download annotations as JSON"
-            title="Download annotations (JSON)"
-            onClick={() => downloadAnnotations(getAnnotations(), 'json')}
-            className="text-zinc-600 hover:text-zinc-400 transition-colors focus:outline-none ml-auto"
+            aria-label="Download all annotations as CSV"
+            title="Download all annotations (CSV)"
+            onClick={() => downloadAnnotations(getAnnotations(), 'csv')}
+            className="text-gray-500 hover:text-gray-800 transition-colors focus:outline-none ml-auto"
           >
             <Download size={14} />
           </button>
@@ -99,7 +99,7 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
           onChange={handleNotes}
           placeholder="Add notes…"
           rows={2}
-          className="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-300 placeholder:text-zinc-600 resize-none focus:outline-none focus:border-zinc-500"
+          className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-gray-800 placeholder:text-gray-400 resize-none focus:outline-none focus:border-indigo-400"
         />
       )}
     </div>

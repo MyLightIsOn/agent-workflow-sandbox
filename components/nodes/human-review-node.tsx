@@ -54,14 +54,14 @@ export const HumanReviewNode: React.FC<NodeProps> = ({ data }) => {
       : null;
 
   return (
-    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm min-w-[200px]`}>
-      {/* Input handle at top */}
+    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm w-[240px]`}>
+      {/* Input handle on the left */}
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         id="input"
         style={{
-          left: '50%',
+          top: '50%',
           background: '#10b981',
           width: '12px',
           height: '12px',
@@ -69,13 +69,13 @@ export const HumanReviewNode: React.FC<NodeProps> = ({ data }) => {
         }}
       />
 
-      {/* Output handle at bottom */}
+      {/* Output handle on the right */}
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         id="output"
         style={{
-          left: '50%',
+          top: '50%',
           background: '#3b82f6',
           width: '12px',
           height: '12px',

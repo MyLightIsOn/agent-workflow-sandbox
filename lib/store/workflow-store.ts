@@ -7,6 +7,8 @@ import { runParallel } from '@/lib/execution/parallel-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
 import type { CompareProvider } from '@/lib/execution/compare-runner';
 import type { LoopData } from '@/types';
+import type { MemoryManager } from '@/lib/execution/memory-manager';
+import type { AuditLog } from '@/lib/execution/audit-log';
 
 interface WorkflowState {
   // Graph
@@ -19,6 +21,9 @@ interface WorkflowState {
   logs: string[];
   currentError: { nodeId: string; nodeName: string; message: string } | null;
   reviewRequest: import('@/lib/execution/events').ReviewRequest | null;
+  /** Memory and audit log of the current (or most recent) single run */
+  runMemory: MemoryManager | null;
+  runAuditLog: AuditLog | null;
 
   // Compare mode
   compareMode: boolean;
@@ -77,6 +82,8 @@ export const initialWorkflowState = {
   executionStatus: 'idle' as ExecutionStatus,
   logs: [] as string[],
   currentError: null as { nodeId: string; nodeName: string; message: string } | null,
+  runMemory: null as MemoryManager | null,
+  runAuditLog: null as AuditLog | null,
   compareMode: false,
   compareProviders: [
     { model: 'openai/gpt-4o', displayName: 'GPT-4o', isLocked: false },
@@ -304,7 +311,8 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     }));
     get().setEdges(get().edges.map(edge => ({
       ...edge,
-      style: { stroke: '#e5e7eb', strokeWidth: 1, opacity: 1 },
+      // Neutral but clearly visible; branch highlighting is applied during the run
+      style: { stroke: '#94a3b8', strokeWidth: 1.5, opacity: 1 },
       animated: false,
     })));
 
@@ -336,6 +344,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       control: executionControl,
       errorRecovery: errorRecoveryAction,
       reviewDecision,
+      onStart: ({ memory, auditLog }) => set({ runMemory: memory, runAuditLog: auditLog }),
     };
 
     const startedAt = Date.now();

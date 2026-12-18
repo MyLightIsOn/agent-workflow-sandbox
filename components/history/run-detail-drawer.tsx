@@ -1,4 +1,6 @@
 'use client';
+import { AnnotationBar } from '@/components/annotation-bar';
+import { parseWorkflowJSON } from '@/lib/parseWorkflow';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
@@ -73,10 +75,9 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
 
   const handleRestore = () => {
     if (!run) return;
-    let workflow: { nodes: TypedNode[]; edges: Edge[] };
-    try {
-      workflow = JSON.parse(run.workflow) as { nodes: TypedNode[]; edges: Edge[] };
-    } catch {
+    // Restores the workflow itself, without the states the run left on its nodes
+    const workflow = parseWorkflowJSON(run.workflow);
+    if (!workflow) {
       console.error('Failed to parse workflow JSON');
       return;
     }
@@ -151,6 +152,12 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
                 <dt className="text-gray-500">Nodes</dt>
                 <dd className="text-gray-700">{run.node_count ?? '—'}</dd>
               </dl>
+
+              {/* Rating and notes (kept in this browser) */}
+              <div>
+                <div className="text-xs text-gray-500 uppercase tracking-wide mb-2">Your rating</div>
+                <AnnotationBar runId={run.id} provider={null} showDownload />
+              </div>
 
               {/* Actions */}
               <div className="flex gap-3">

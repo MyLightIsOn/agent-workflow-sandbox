@@ -15,9 +15,9 @@ const TYPE_ICONS: Record<AuditEntry["type"], string> = {
 };
 
 const DECISION_COLORS: Record<NonNullable<AuditEntry["decision"]>, string> = {
-  approved: "text-green-400",
-  rejected: "text-red-400",
-  edited: "text-yellow-400",
+  approved: "text-green-700",
+  rejected: "text-red-600",
+  edited: "text-yellow-600",
 };
 
 function formatTime(timestamp: number): string {
@@ -31,15 +31,15 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
   const hasContent = entry.beforeContent !== undefined || entry.afterContent !== undefined;
 
   return (
-    <div className="border border-gray-700 rounded-lg overflow-hidden">
+    <div className="border border-gray-200 rounded-lg overflow-hidden">
       <button
-        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-800 transition-colors"
+        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 transition-colors"
         onClick={() => hasContent && setExpanded((e) => !e)}
         disabled={!hasContent}
       >
         <span className="text-base leading-none">{icon}</span>
-        <span className="text-gray-400 text-xs font-mono shrink-0">{formatTime(entry.timestamp)}</span>
-        <span className="text-gray-200 text-xs font-medium truncate flex-1">{entry.nodeName}</span>
+        <span className="text-gray-600 text-xs font-mono shrink-0">{formatTime(entry.timestamp)}</span>
+        <span className="text-gray-900 text-xs font-medium truncate flex-1">{entry.nodeName}</span>
         {entry.decision && (
           <span
             className={`text-xs font-semibold uppercase tracking-wide shrink-0 ${DECISION_COLORS[entry.decision]}`}
@@ -56,26 +56,26 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
       </button>
 
       {expanded && hasContent && (
-        <div className="px-3 pb-3 space-y-2 bg-gray-850 border-t border-gray-700">
+        <div className="px-3 pb-3 space-y-2 bg-gray-50 border-t border-gray-200">
           {entry.beforeContent !== undefined && (
             <div>
               <div className="text-xs text-gray-500 uppercase tracking-wide mt-2 mb-1">Before</div>
-              <pre className="text-xs text-gray-300 bg-gray-900 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
-                {entry.beforeContent || <span className="text-gray-600 italic">empty</span>}
+              <pre className="text-xs text-gray-700 bg-gray-100 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                {entry.beforeContent || <span className="text-gray-500 italic">empty</span>}
               </pre>
             </div>
           )}
           {entry.afterContent !== undefined && (
             <div>
               <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">After</div>
-              <pre className="text-xs text-gray-300 bg-gray-900 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
-                {entry.afterContent || <span className="text-gray-600 italic">empty</span>}
+              <pre className="text-xs text-gray-700 bg-gray-100 rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+                {entry.afterContent || <span className="text-gray-500 italic">empty</span>}
               </pre>
             </div>
           )}
           {entry.reviewer && (
             <div className="text-xs text-gray-500">
-              Reviewer: <span className="text-gray-300">{entry.reviewer}</span>
+              Reviewer: <span className="text-gray-700">{entry.reviewer}</span>
             </div>
           )}
         </div>
@@ -113,10 +113,10 @@ export function AuditTrail({ auditLog }: AuditTrailProps) {
   };
 
   return (
-    <div className="bg-gray-900 border border-gray-700 rounded-2xl h-40 flex flex-col text-xs overflow-hidden">
+    <div className="bg-white border rounded-2xl h-full flex flex-col text-xs overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-700 shrink-0">
-        <div className="font-medium text-gray-200">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 shrink-0">
+        <div className="font-medium text-gray-900">
           Audit Trail ({entries.length})
         </div>
         <Button
@@ -124,20 +124,20 @@ export function AuditTrail({ auditLog }: AuditTrailProps) {
           disabled={entries.length === 0}
           variant="outline"
           size="sm"
-          className="text-xs h-6 px-2 border-gray-600 text-gray-300 hover:bg-gray-700 disabled:opacity-40"
+          className="text-xs h-6 px-2 border-gray-300 text-gray-700 hover:bg-gray-100 disabled:opacity-40"
         >
           Export JSON
         </Button>
       </div>
 
       {/* Search */}
-      <div className="px-3 py-1.5 border-b border-gray-700 shrink-0">
+      <div className="px-3 py-1.5 border-b border-gray-200 shrink-0">
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter by node name or type..."
-          className="w-full bg-gray-800 border border-gray-600 rounded px-2 py-1 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-gray-400"
+          className="w-full bg-white border border-gray-300 rounded px-2 py-1 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-400"
         />
       </div>
 

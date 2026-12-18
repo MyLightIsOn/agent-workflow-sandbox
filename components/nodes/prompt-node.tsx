@@ -12,8 +12,9 @@ export const PromptNode: React.FC<NodeProps> = ({ data }) => {
       subtitle="Input"
       color="bg-emerald-500"
       executionState={d.executionState}
+      executionError={d.executionError}
     >
-      <div className="text-[11px] text-gray-700 whitespace-pre-wrap max-h-24 overflow-auto ">
+      <div className="text-[11px] text-gray-700 whitespace-pre-wrap break-words line-clamp-5">
         {d.text || 'Prompt goes here'}
       </div>
     </NodeChrome>

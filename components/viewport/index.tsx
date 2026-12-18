@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -32,6 +32,13 @@ import { useWorkflowStore } from "@/lib/store/workflow-store";
 // Get the node types map from the registry (populated by built-in side-effect imports)
 const nodeTypes = getNodeTypesMap();
 
+// Node cards are 240px wide with a ~32px header (see NODE_CARD_CLASS)
+const NODE_WIDTH = 240;
+const NODE_HEADER_HEIGHT = 32;
+
+// Never zoom in past 100%: a single small workflow should not fill the canvas
+const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 };
+
 function ViewPort() {
   const nodes = useWorkflowStore(s => s.nodes);
   const setNodes = useWorkflowStore(s => s.setNodes);
@@ -43,6 +50,19 @@ function ViewPort() {
   const [showMemoryConnections, setShowMemoryConnections] = useState(false);
 
   const memoryConnections = detectMemoryConnections(nodes);
+
+  // Fit the view when a whole workflow arrives (template, import, restore), but
+  // not when single nodes are dropped: those should stay under the cursor.
+  const [fitOnMount] = useState(() => nodes.length > 0);
+  const previousIds = useRef(new Set(nodes.map(n => n.id)));
+  useEffect(() => {
+    const previous = previousIds.current;
+    previousIds.current = new Set(nodes.map(n => n.id));
+    const replaced = nodes.length > 1 && !nodes.some(n => previous.has(n.id));
+    if (!replaced) return;
+    const frame = requestAnimationFrame(() => rf.fitView(FIT_VIEW_OPTIONS));
+    return () => cancelAnimationFrame(frame);
+  }, [nodes, rf]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) =>
@@ -77,19 +97,16 @@ function ViewPort() {
   const onDrop = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
       event.preventDefault();
-      const bounds = (
-        event.currentTarget as HTMLDivElement
-      ).getBoundingClientRect();
       const data = event.dataTransfer.getData("application/reactflow");
       if (!data) return;
       const { type, meta } = JSON.parse(data) as {
         type: "agent" | "tool" | "result";
         meta?: string | object | null | undefined;
       };
-      const position = rf.screenToFlowPosition({
-        x: event.clientX - bounds.left,
-        y: event.clientY - bounds.top,
-      });
+      // screenToFlowPosition takes client coordinates and accounts for the
+      // canvas offset itself. Centre the card's header under the cursor.
+      const cursor = rf.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      const position = { x: cursor.x - NODE_WIDTH / 2, y: cursor.y - NODE_HEADER_HEIGHT / 2 };
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const label =
         type === "agent"
@@ -125,8 +142,8 @@ function ViewPort() {
         onDragOver={onDragOver}
         onSelectionChange={onSelectionChange}
         nodeTypes={nodeTypes as NodeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitView={fitOnMount}
+        fitViewOptions={FIT_VIEW_OPTIONS}
       >
         <Background gap={16} />
         <MiniMap pannable zoomable />

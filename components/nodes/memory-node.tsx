@@ -21,14 +21,14 @@ export const MemoryNode: React.FC<NodeProps> = ({ data }) => {
   const keyCount = memoryData.keys?.length || 0;
 
   return (
-    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm min-w-[200px]`}>
-      {/* Input handle - target at top */}
+    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm w-[240px]`}>
+      {/* Input handle - target on the left */}
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         id="input"
         style={{
-          left: '50%',
+          top: '50%',
           background: '#10b981',
           width: '10px',
           height: '10px',
@@ -36,13 +36,13 @@ export const MemoryNode: React.FC<NodeProps> = ({ data }) => {
         }}
       />
 
-      {/* Output handle - source at bottom */}
+      {/* Output handle - source on the right */}
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         id="output"
         style={{
-          left: '50%',
+          top: '50%',
           background: '#3b82f6',
           width: '10px',
           height: '10px',

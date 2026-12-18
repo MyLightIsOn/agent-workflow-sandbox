@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import ProviderConfig from './provider-config';
-import { getApiKey, setApiKey, isEnvKey } from '@/lib/storage/api-keys';
+import { getApiKey, setApiKey, removeApiKey, isEnvKey } from '@/lib/storage/api-keys';
 
 type ProviderName = 'openai' | 'anthropic' | 'google' | 'ollama';
 
@@ -54,13 +54,13 @@ export default function SettingsModal({
   };
 
   const handleSave = () => {
-    // Save API keys to localStorage, skipping env-sourced keys
+    // Save API keys to localStorage, skipping env-sourced keys (and Ollama, which has none)
     providers.forEach((provider) => {
-      if (isEnvKey(provider)) return;
-      const key = apiKeys[provider];
-      if (key.trim()) {
-        setApiKey(provider, key);
-      }
+      if (isEnvKey(provider) || provider === 'ollama') return;
+      const key = apiKeys[provider].trim();
+      // An emptied field means "forget this key"
+      if (key) setApiKey(provider, key);
+      else removeApiKey(provider);
     });
     onOpenChange(false);
   };

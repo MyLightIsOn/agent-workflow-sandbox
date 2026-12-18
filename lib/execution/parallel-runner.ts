@@ -102,6 +102,11 @@ export interface ExecutionEngine {
    * - 'skip': log the error and carry on without the node (non-interactive runs)
    */
   errorPolicy?: 'ask' | 'skip';
+  /**
+   * Called once, before any node runs, with the run's memory and audit log, so
+   * a UI can show them while the run is still in progress.
+   */
+  onStart?: (run: { memory: MemoryManager; auditLog: AuditLog }) => void;
 }
 
 interface NodeExecutionContext {
@@ -239,6 +244,8 @@ export async function runParallel(
 
   // Create a fresh AuditLog for this execution run
   const auditLog = new AuditLog();
+
+  engine.onStart?.({ memory: workflowMemory, auditLog });
 
   // Build lookup maps
   const nodesById: Record<Id, TypedNode> = nodes.reduce(
