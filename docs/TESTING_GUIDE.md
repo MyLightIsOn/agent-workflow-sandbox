@@ -21,7 +21,7 @@ At least one key is needed to test live execution. Mock mode tests require no ke
 | Provider | Where to get it | Cost per test |
 |----------|----------------|---------------|
 | OpenAI | platform.openai.com/api-keys | ~$0.001 (gpt-4o-mini) |
-| Anthropic | console.anthropic.com | ~$0.003 (claude-haiku-4) |
+| Anthropic | console.anthropic.com | ~$0.003 (claude-haiku-4-5) |
 | Google AI | aistudio.google.com | Free tier available |
 | Ollama | ollama.ai (local install) | Free |
 
@@ -164,7 +164,7 @@ Same workflow as Test 4, but uncheck **Streaming** on the agent.
 Same setup as Test 8, but click **Skip** instead.
 
 **Expected:**
-- Console: `⏭️ Skipping node: [name]`
+- Console: `⏭️ Skipped [name].`
 - That node stays red; execution continues to the next node
 - Downstream nodes receive no input from the skipped node
 
