@@ -7,6 +7,7 @@ import PropertiesPanel from "@/components/properties";
 import Console from "@/components/console";
 import SettingsModal from "@/components/settings";
 import { ErrorDialog } from "@/components/error-dialog";
+import { HumanReviewModal } from "@/components/human-review-modal";
 import { WelcomeDialog } from "@/components/welcome-dialog";
 import { SaveTemplateModal } from "@/components/templates/save-template-modal";
 import { Settings } from "lucide-react";
@@ -44,6 +45,9 @@ export default function App() {
     setSettingsOpen,
     currentError,
     workflowName,
+    reviewRequest,
+    setReviewRequest,
+    setReviewDecision,
     run: storeRun,
     pause: storePause,
     resume: storeResume,
@@ -107,6 +111,11 @@ export default function App() {
     storeCancel();
     setRunStats(null);
     setStatsOpen(false);
+  };
+
+  const handleReviewDecision = (decision: 'approved' | 'rejected', editedContent?: string) => {
+    setReviewDecision({ decision, editedContent });
+    setReviewRequest(null);
   };
 
   const handleSaveTemplate = async (name: string, description: string) => {
@@ -198,6 +207,18 @@ export default function App() {
           onSkip={handleErrorSkip}
           onAbort={handleErrorAbort}
         />
+        {/* Mounted per request so each reviewer starts from a clean editor */}
+        {reviewRequest && (
+          <HumanReviewModal
+            open
+            reviewerLabel={reviewRequest.reviewerLabel}
+            nodeName={reviewRequest.nodeName}
+            instructions={reviewRequest.instructions}
+            content={reviewRequest.content}
+            mode={reviewRequest.mode}
+            onDecision={handleReviewDecision}
+          />
+        )}
         <SaveTemplateModal
           open={saveTemplateOpen}
           defaultName={workflowName || 'My Workflow'}
