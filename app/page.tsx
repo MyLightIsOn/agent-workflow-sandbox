@@ -171,47 +171,46 @@ export default function App() {
   };
 
   return (
-    // Fills the viewport below the nav bar (h-10); the canvas row takes whatever
-    // the header and console leave over.
-    <div className="p-4 bg-slate-50 h-[calc(100dvh-2.5rem)] min-h-[600px]">
+    // Fills the viewport below the nav bar (h-12): toolbar, then palette | canvas |
+    // properties, then the run output docked at the bottom.
+    <div className="flex h-[calc(100dvh-3rem)] min-h-[560px] flex-col bg-background">
       <ReactFlowProvider>
-        <div className="w-full h-full grid grid-cols-[260px_minmax(0,1fr)_320px] grid-rows-[auto_minmax(0,1fr)_auto] gap-4">
-          <Header
-            onRun={compareMode ? runCompareFn : run}
-            onPause={pause}
-            onResume={resume}
-            onCancel={cancel}
-            onClear={clearAll}
-            onExport={() => exportJSON({ nodes, edges, name: workflowName })}
-            onImport={handleImport}
-            onSaveAsTemplate={() => setSaveTemplateOpen(true)}
-          />
+        <Header
+          onRun={compareMode ? runCompareFn : run}
+          onPause={pause}
+          onResume={resume}
+          onCancel={cancel}
+          onClear={clearAll}
+          onExport={() => exportJSON({ nodes, edges, name: workflowName })}
+          onImport={handleImport}
+          onSaveAsTemplate={() => setSaveTemplateOpen(true)}
+        />
+        <div className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_320px]">
           <Palette />
-          <div className="bg-white border rounded-2xl overflow-hidden min-h-0">
+          <main className="min-h-0 overflow-hidden">
             <ViewPort />
-          </div>
-          <div className="bg-white border rounded-2xl p-3 space-y-3 min-h-0 overflow-y-auto">
-            <div className="text-xs uppercase tracking-wide text-gray-500">Properties</div>
+          </main>
+          <aside className="flex min-h-0 flex-col border-l border-border bg-card">
             <PropertiesPanel />
-          </div>
-          <div className="col-span-3 flex flex-col min-w-0">
-            <ObservabilityPanel
-              stats={runStats ?? []}
-              isOpen={statsOpen && runStats !== null}
-              onClose={() => setStatsOpen(false)}
-            />
-            {compareMode ? (
-              <div className="h-56 bg-white border rounded-2xl overflow-hidden text-gray-900">
-                <CompareConsole
-                  providers={compareProviders}
-                  logs={compareLogs}
-                  onClear={() => setCompareLogs(compareProviders.map(() => []))}
-                />
-              </div>
-            ) : (
-              <RunPanel />
-            )}
-          </div>
+          </aside>
+        </div>
+        <div className="shrink-0 min-w-0 border-t border-border bg-card">
+          <ObservabilityPanel
+            stats={runStats ?? []}
+            isOpen={statsOpen && runStats !== null}
+            onClose={() => setStatsOpen(false)}
+          />
+          {compareMode ? (
+            <div className="h-60 overflow-hidden">
+              <CompareConsole
+                providers={compareProviders}
+                logs={compareLogs}
+                onClear={() => setCompareLogs(compareProviders.map(() => []))}
+              />
+            </div>
+          ) : (
+            <RunPanel />
+          )}
         </div>
 
         <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />

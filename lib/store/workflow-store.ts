@@ -312,7 +312,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     get().setEdges(get().edges.map(edge => ({
       ...edge,
       // Neutral but clearly visible; branch highlighting is applied during the run
-      style: { stroke: '#94a3b8', strokeWidth: 1.5, opacity: 1 },
+      style: { stroke: '#6b7183', strokeWidth: 1.5, opacity: 1 },
       animated: false,
     })));
 

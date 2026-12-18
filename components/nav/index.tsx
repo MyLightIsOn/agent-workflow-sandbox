@@ -8,18 +8,31 @@ const LINKS = [
   { href: '/templates', label: 'Templates' },
 ]
 
+/** Three connected nodes: the app in one glyph */
+function LogoMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+      <rect width="24" height="24" rx="6" className="fill-primary" />
+      <path d="M8 8.5h3.5a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2H16M8 8.5v7" fill="none" stroke="var(--primary-foreground)" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="8" cy="8.5" r="2" fill="var(--primary-foreground)" />
+      <circle cx="8" cy="15.5" r="2" fill="var(--primary-foreground)" />
+      <circle cx="16" cy="15.5" r="2" fill="var(--primary-foreground)" />
+    </svg>
+  )
+}
+
 export function Nav() {
   const pathname = usePathname()
 
   return (
-    <nav className="flex items-center gap-6 px-4 h-10 border-b border-gray-200 bg-white text-sm">
-      <Link
-        href="/"
-        className="font-semibold text-gray-900 tracking-tight hover:text-indigo-600 transition-colors"
-      >
-        inference-sandbox
+    <nav className="flex h-12 shrink-0 items-center gap-8 border-b border-border bg-card px-4">
+      <Link href="/" className="flex items-center gap-2.5">
+        <LogoMark />
+        <span className="text-[14px] font-semibold tracking-tight text-foreground">
+          inference<span className="text-muted-foreground font-normal">-sandbox</span>
+        </span>
       </Link>
-      <div className="flex items-center gap-4">
+      <div className="flex h-full items-center gap-1">
         {LINKS.map(({ href, label }) => {
           const active = href === '/' ? pathname === '/' : pathname?.startsWith(href)
           return (
@@ -27,8 +40,10 @@ export function Nav() {
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
-              className={`transition-colors ${
-                active ? 'text-indigo-600 font-medium' : 'text-gray-600 hover:text-gray-900'
+              className={`relative flex h-full items-center px-3 text-[13px] transition-colors ${
+                active
+                  ? 'text-foreground font-medium after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {label}

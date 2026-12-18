@@ -12,8 +12,7 @@ import {
   BarChart,
   Bar,
   ResponsiveContainer,
-  Legend,
-} from 'recharts';
+  Legend, CartesianGrid } from 'recharts';
 
 interface TrendPoint {
   started_at: number;
@@ -33,9 +32,27 @@ interface TrendChartsProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  completed: '#22c55e',
-  error: '#ef4444',
-  cancelled: '#f59e0b',
+  completed: '#4fd597',
+  error: '#f2695f',
+  cancelled: '#ecd04f',
+};
+
+// Recharts needs literal colours: these mirror --primary and --muted-foreground
+const ACCENT = '#f7a94a';
+const MUTED = '#9aa0b0';
+const AXIS_TICK = { fontSize: 10, fill: MUTED };
+const AXIS_LINE = { stroke: 'rgba(255,255,255,0.1)' };
+const TOOLTIP_PROPS = {
+  contentStyle: {
+    background: '#1f222b',
+    border: '1px solid rgba(255,255,255,0.12)',
+    borderRadius: 8,
+    fontSize: 12,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+  },
+  labelStyle: { color: MUTED },
+  itemStyle: { color: '#eceef2' },
+  cursor: { fill: 'rgba(255,255,255,0.04)', stroke: 'rgba(255,255,255,0.12)' },
 };
 
 function formatDate(ts: number): string {
@@ -78,29 +95,30 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
   );
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-3 gap-3">
       {/* Cost over time */}
-      <div className="bg-white border rounded-xl p-4">
-        <div className="text-xs text-gray-500 uppercase tracking-wide mb-3">Cost Over Time (last 30 runs)</div>
+      <div className="bg-card border rounded-lg p-4">
+        <div className="eyebrow mb-3">Cost Over Time (last 30 runs)</div>
         {costData.length === 0 ? (
-          <div className="text-gray-400 text-sm h-32 flex items-center justify-center">No data</div>
+          <div className="text-muted-foreground/70 text-sm h-32 flex items-center justify-center">No data</div>
         ) : (
           <ResponsiveContainer width="100%" height={150}>
             <LineChart data={costData}>
-              <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-              <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `$${v.toFixed(3)}`} />
-              <Tooltip formatter={(v: unknown) => [`$${typeof v === 'number' ? v.toFixed(4) : v}`, 'Cost']} />
-              <Line type="monotone" dataKey="cost" stroke="#6366f1" dot={false} strokeWidth={2} />
+              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+              <XAxis dataKey="date" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} />
+              <YAxis tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} tickFormatter={(v) => `$${v.toFixed(4)}`} width={52} />
+              <Tooltip {...TOOLTIP_PROPS} formatter={(v: unknown) => [`$${typeof v === 'number' ? v.toFixed(4) : v}`, 'Cost']} />
+              <Line type="monotone" dataKey="cost" stroke={ACCENT} dot={false} strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
         )}
       </div>
 
       {/* Status breakdown */}
-      <div className="bg-white border rounded-xl p-4">
-        <div className="text-xs text-gray-500 uppercase tracking-wide mb-3">Status Breakdown</div>
+      <div className="bg-card border rounded-lg p-4">
+        <div className="eyebrow mb-3">Status Breakdown</div>
         {statusData.length === 0 ? (
-          <div className="text-gray-400 text-sm h-32 flex items-center justify-center">No data</div>
+          <div className="text-muted-foreground/70 text-sm h-32 flex items-center justify-center">No data</div>
         ) : (
           <ResponsiveContainer width="100%" height={150}>
             <PieChart>
@@ -108,33 +126,34 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
                 data={statusData}
                 cx="50%"
                 cy="50%"
-                innerRadius={40}
-                outerRadius={65}
+                innerRadius={38}
+                outerRadius={54}
+                paddingAngle={statusData.length > 1 ? 3 : 0}
                 dataKey="value"
               >
                 {statusData.map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
+                  <Cell key={entry.name} fill={entry.color} stroke="none" />
                 ))}
               </Pie>
-              <Tooltip />
-              <Legend iconSize={10} />
+              <Tooltip {...TOOLTIP_PROPS} />
+              <Legend iconSize={8} iconType="circle" wrapperStyle={{ fontSize: 11, color: MUTED }} />
             </PieChart>
           </ResponsiveContainer>
         )}
       </div>
 
       {/* Model usage */}
-      <div className="bg-white border rounded-xl p-4">
-        <div className="text-xs text-gray-500 uppercase tracking-wide mb-3">Top Models Used</div>
+      <div className="bg-card border rounded-lg p-4">
+        <div className="eyebrow mb-3">Top Models Used</div>
         {modelData.length === 0 ? (
-          <div className="text-gray-400 text-sm h-32 flex items-center justify-center">No data</div>
+          <div className="text-muted-foreground/70 text-sm h-32 flex items-center justify-center">No data</div>
         ) : (
           <ResponsiveContainer width="100%" height={150}>
             <BarChart data={modelData} layout="vertical">
-              <XAxis type="number" tick={{ fontSize: 10 }} />
-              <YAxis type="category" dataKey="model" tick={{ fontSize: 10 }} width={90} />
-              <Tooltip />
-              <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} />
+              <XAxis type="number" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} />
+              <YAxis type="category" dataKey="model" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} width={90} />
+              <Tooltip {...TOOLTIP_PROPS} />
+              <Bar dataKey="count" fill={ACCENT} radius={[0, 3, 3, 0]} barSize={14} />
             </BarChart>
           </ResponsiveContainer>
         )}

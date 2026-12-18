@@ -2,6 +2,7 @@
 import { AnnotationBar } from '@/components/annotation-bar';
 import { parseWorkflowJSON } from '@/lib/parseWorkflow';
 import React, { useEffect, useState } from 'react';
+import { ChevronDown, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 
@@ -31,9 +32,9 @@ interface RunDetailDrawerProps {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  completed: 'text-green-600',
-  error: 'text-red-600',
-  cancelled: 'text-yellow-600',
+  completed: 'text-success',
+  error: 'text-destructive',
+  cancelled: 'text-warning',
 };
 
 export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
@@ -102,14 +103,14 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
       {/* Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/30 z-40"
+          className="fixed inset-0 bg-black/50 z-40"
           onClick={onClose}
         />
       )}
 
       {/* Drawer panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-[480px] bg-white shadow-2xl z-50 overflow-y-auto transition-transform duration-200 ${
+        className={`fixed top-0 right-0 h-full w-[480px] bg-card border-l border-border shadow-2xl shadow-black/60 z-50 overflow-y-auto transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -117,43 +118,43 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
           {/* Header */}
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">{run?.name ?? '…'}</h2>
+              <h2 className="text-lg font-semibold text-foreground">{run?.name ?? '…'}</h2>
               {run && (
                 <span className={`text-sm font-medium ${STATUS_COLOR[run.status] ?? ''}`}>
                   {run.status}
                 </span>
               )}
             </div>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            <button onClick={onClose} aria-label="Close" className="flex size-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><X className="size-4" /></button>
           </div>
 
-          {loading && <div className="text-gray-400 text-sm">Loading…</div>}
+          {loading && <div className="text-muted-foreground/70 text-sm">Loading…</div>}
 
           {run && !loading && (
             <>
               {/* Metadata */}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <dt className="text-gray-500">Run ID</dt>
-                <dd className="font-mono text-xs truncate text-gray-700">{run.id}</dd>
-                <dt className="text-gray-500">Started</dt>
-                <dd className="text-gray-700">{new Date(run.started_at).toLocaleString()}</dd>
-                <dt className="text-gray-500">Duration</dt>
-                <dd className="text-gray-700">
+                <dt className="text-muted-foreground">Run ID</dt>
+                <dd className="font-mono text-xs truncate text-foreground/80">{run.id}</dd>
+                <dt className="text-muted-foreground">Started</dt>
+                <dd className="text-foreground/80">{new Date(run.started_at).toLocaleString()}</dd>
+                <dt className="text-muted-foreground">Duration</dt>
+                <dd className="text-foreground/80">
                   {run.finished_at
                     ? `${((run.finished_at - run.started_at) / 1000).toFixed(1)}s`
                     : '—'}
                 </dd>
-                <dt className="text-gray-500">Cost</dt>
-                <dd className="text-gray-700">
+                <dt className="text-muted-foreground">Cost</dt>
+                <dd className="text-foreground/80">
                   {run.total_cost != null ? `$${run.total_cost.toFixed(4)}` : '—'}
                 </dd>
-                <dt className="text-gray-500">Nodes</dt>
-                <dd className="text-gray-700">{run.node_count ?? '—'}</dd>
+                <dt className="text-muted-foreground">Nodes</dt>
+                <dd className="text-foreground/80">{run.node_count ?? '—'}</dd>
               </dl>
 
               {/* Rating and notes (kept in this browser) */}
               <div>
-                <div className="text-xs text-gray-500 uppercase tracking-wide mb-2">Your rating</div>
+                <div className="eyebrow mb-2">Your rating</div>
                 <AnnotationBar runId={run.id} provider={null} showDownload />
               </div>
 
@@ -161,13 +162,13 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
               <div className="flex gap-3">
                 <button
                   onClick={handleExport}
-                  className="flex-1 py-2 px-4 border rounded-lg text-sm font-medium hover:bg-gray-50"
+                  className="flex-1 inline-flex h-8 items-center justify-center rounded-md border border-input px-3 text-[13px] font-medium text-foreground/90 transition-colors hover:bg-accent"
                 >
                   Export JSON
                 </button>
                 <button
                   onClick={handleRestore}
-                  className="flex-1 py-2 px-4 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+                  className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Restore Workflow
                 </button>
@@ -176,19 +177,19 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
               {/* Node outputs */}
               {run.outputs.length > 0 && (
                 <div>
-                  <div className="text-xs text-gray-500 uppercase tracking-wide mb-2">Node Outputs</div>
+                  <div className="eyebrow mb-2">Node Outputs</div>
                   <div className="space-y-2">
                     {run.outputs.map((o) => (
                       <div key={o.id} className="border rounded-lg overflow-hidden">
                         <button
-                          className="w-full text-left px-3 py-2 bg-gray-50 text-sm font-medium hover:bg-gray-100 flex items-center justify-between"
+                          className="w-full text-left px-3 py-2 bg-muted/40 text-sm font-medium hover:bg-muted flex items-center justify-between"
                           onClick={() => toggleOutput(o.id)}
                         >
                           <span>{o.node_name ?? o.node_id}</span>
-                          <span className="text-gray-400">{openOutputs.has(o.id) ? '▲' : '▼'}</span>
+                          <ChevronDown className={`size-3.5 text-muted-foreground transition-transform ${openOutputs.has(o.id) ? 'rotate-180' : ''}`} />
                         </button>
                         {openOutputs.has(o.id) && (
-                          <pre className="px-3 py-2 text-xs text-gray-700 whitespace-pre-wrap bg-white max-h-48 overflow-y-auto">
+                          <pre className="px-3 py-2 text-xs text-foreground/80 whitespace-pre-wrap bg-card max-h-48 overflow-y-auto">
                             {o.output ?? '(empty)'}
                           </pre>
                         )}
@@ -201,16 +202,16 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
               {/* Workflow JSON */}
               <div>
                 <button
-                  className="text-xs text-gray-500 uppercase tracking-wide hover:text-gray-700 flex items-center gap-1"
+                  className="eyebrow hover:text-foreground flex items-center gap-1"
                   onClick={() => setWorkflowExpanded((v) => !v)}
                 >
-                  Workflow JSON {workflowExpanded ? '▲' : '▼'}
+                  Workflow JSON <ChevronDown className={`size-3 transition-transform ${workflowExpanded ? 'rotate-180' : ''}`} />
                 </button>
                 {workflowExpanded && (() => {
                   let pretty = run.workflow;
                   try { pretty = JSON.stringify(JSON.parse(run.workflow), null, 2); } catch { /* use raw */ }
                   return (
-                    <pre className="mt-2 p-3 bg-gray-50 rounded-lg text-xs text-gray-700 max-h-64 overflow-auto whitespace-pre-wrap">
+                    <pre className="mt-2 p-3 bg-muted/40 rounded-lg text-xs text-foreground/80 max-h-64 overflow-auto whitespace-pre-wrap">
                       {pretty}
                     </pre>
                   );

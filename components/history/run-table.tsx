@@ -18,9 +18,9 @@ interface RunTableProps {
 const PAGE_SIZE = 25;
 
 const STATUS_BADGE: Record<RunSummary['status'], string> = {
-  completed: 'bg-green-100 text-green-700',
-  error: 'bg-red-100 text-red-700',
-  cancelled: 'bg-yellow-100 text-yellow-700',
+  completed: 'bg-success/15 text-success',
+  error: 'bg-destructive/15 text-destructive',
+  cancelled: 'bg-warning/15 text-warning',
 };
 
 function formatDate(ts: number): string {
@@ -89,79 +89,80 @@ export function RunTable({ onView }: RunTableProps) {
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   return (
-    <div className="bg-white border rounded-xl overflow-hidden">
+    <div className="bg-card border rounded-lg overflow-hidden">
       {/* Filters */}
-      <div className="flex items-center gap-3 p-4 border-b">
+      <div className="flex items-center gap-2 p-3 border-b">
         <input
           type="text"
           placeholder="Search by name…"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 w-56"
+          className="field w-56"
         />
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(0); }}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          className="field w-auto"
         >
           <option value="">All statuses</option>
           <option value="completed">Completed</option>
           <option value="error">Error</option>
           <option value="cancelled">Cancelled</option>
         </select>
-        <span className="text-xs text-gray-400 ml-auto">{total} run{total !== 1 ? 's' : ''}</span>
+        <span className="font-mono text-[11px] text-muted-foreground ml-auto pr-1">{total} run{total !== 1 ? 's' : ''}</span>
       </div>
 
       {/* Table */}
       {loading ? (
-        <div className="p-8 text-center text-gray-400 text-sm">Loading…</div>
+        <div className="p-8 text-center text-muted-foreground/70 text-sm">Loading…</div>
       ) : runs.length === 0 ? (
-        <div className="p-8 text-center text-gray-400 text-sm">No runs found.</div>
+        <div className="p-8 text-center text-muted-foreground/70 text-sm">No runs found.</div>
       ) : (
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide">
+        <table className="w-full text-[13px]">
+          <thead className="border-b text-muted-foreground/80 text-[10.5px] uppercase tracking-[0.08em]">
             <tr>
-              <th className="text-left px-4 py-3 font-medium">Name</th>
-              <th className="text-left px-4 py-3 font-medium">Status</th>
-              <th className="text-left px-4 py-3 font-medium">Started</th>
-              <th className="text-left px-4 py-3 font-medium">Duration</th>
-              <th className="text-left px-4 py-3 font-medium">Cost</th>
-              <th className="text-left px-4 py-3 font-medium">Nodes</th>
-              <th className="text-left px-4 py-3 font-medium">Actions</th>
+              <th className="text-left px-4 py-2.5 font-medium">Name</th>
+              <th className="text-left px-4 py-2.5 font-medium">Status</th>
+              <th className="text-left px-4 py-2.5 font-medium">Started</th>
+              <th className="text-left px-4 py-2.5 font-medium">Duration</th>
+              <th className="text-left px-4 py-2.5 font-medium">Cost</th>
+              <th className="text-left px-4 py-2.5 font-medium">Nodes</th>
+              <th className="text-left px-4 py-2.5 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {runs.map((run) => (
-              <tr key={run.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 font-medium text-gray-900 max-w-[200px] truncate">{run.name}</td>
-                <td className="px-4 py-3">
-                  <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[run.status] ?? ''}`}>
+              <tr key={run.id} className="hover:bg-muted/40">
+                <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">{run.name}</td>
+                <td className="px-4 py-2.5">
+                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${STATUS_BADGE[run.status] ?? ''}`}>
+                    <span className="size-1.5 rounded-full bg-current" />
                     {run.status}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-gray-500">{formatDate(run.started_at)}</td>
-                <td className="px-4 py-3 text-gray-500">{formatDuration(run.started_at, run.finished_at)}</td>
-                <td className="px-4 py-3 text-gray-500">
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDate(run.started_at)}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDuration(run.started_at, run.finished_at)}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
                   {run.total_cost != null ? `$${run.total_cost.toFixed(4)}` : '—'}
                 </td>
-                <td className="px-4 py-3 text-gray-500">{run.node_count ?? '—'}</td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{run.node_count ?? '—'}</td>
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-0.5 -ml-1.5">
                     <button
                       onClick={() => onView(run)}
-                      className="text-indigo-600 hover:text-indigo-800 text-xs font-medium"
+                      className="rounded px-1.5 py-0.5 text-primary hover:bg-primary/10 text-xs font-medium"
                     >
                       View
                     </button>
                     <button
                       onClick={() => handleExport(run.id, run.name)}
-                      className="text-gray-500 hover:text-gray-700 text-xs font-medium"
+                      className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground text-xs font-medium"
                     >
                       Export
                     </button>
                     <button
                       onClick={() => handleDelete(run.id)}
-                      className="text-red-500 hover:text-red-700 text-xs font-medium"
+                      className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive text-xs font-medium"
                     >
                       Delete
                     </button>
@@ -179,17 +180,17 @@ export function RunTable({ onView }: RunTableProps) {
           <button
             onClick={() => setPage((p) => p - 1)}
             disabled={page === 0}
-            className="px-3 py-1 border rounded disabled:opacity-40"
+            className="h-7 rounded-md border border-input px-2.5 text-xs text-foreground/90 transition-colors hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Previous
           </button>
-          <span className="text-gray-500">
+          <span className="text-muted-foreground">
             Page {page + 1} of {totalPages}
           </span>
           <button
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= totalPages - 1}
-            className="px-3 py-1 border rounded disabled:opacity-40"
+            className="h-7 rounded-md border border-input px-2.5 text-xs text-foreground/90 transition-colors hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Next
           </button>

@@ -105,7 +105,7 @@ export default function ProviderConfig({
     switch (validationStatus) {
       case 'valid':
         return (
-          <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+          <div className="flex items-center gap-2 text-sm text-success dark:text-success">
             <CheckCircle2 className="size-4" />
             <span>
               Connected
@@ -118,12 +118,12 @@ export default function ProviderConfig({
       case 'invalid':
         return (
           <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+            <div className="flex items-center gap-2 text-sm text-destructive dark:text-destructive">
               <XCircle className="size-4" />
               <span>Invalid</span>
             </div>
             {errorMessage && (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-destructive dark:text-destructive">
                 {errorMessage}
               </p>
             )}
@@ -159,7 +159,7 @@ export default function ProviderConfig({
       <div className="flex items-center gap-2">
         <span className="font-medium">{PROVIDER_LABELS[provider]}</span>
         {fromEnv && (
-          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+          <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success dark:bg-success/15 dark:text-success">
             From .env
           </span>
         )}
