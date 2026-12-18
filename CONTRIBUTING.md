@@ -13,8 +13,10 @@ pnpm install
 pnpm dev        # starts dev server on localhost:3000
 ```
 
-**Optional:** add `.env.local` with Supabase credentials for persistence features.
-See `.env.local.example`.
+**Optional:** copy `.env.example` to `.env.local` and fill in API keys to run live models.
+Without keys, agents run in mock mode. Run history and templates are stored in a local SQLite file (`data/runs.db`).
+
+`better-sqlite3` is a native module. pnpm builds it on install because it is listed under `pnpm.onlyBuiltDependencies` in `package.json`; if you see "Could not locate the bindings file", run `pnpm rebuild better-sqlite3`.
 
 ## Running tests
 

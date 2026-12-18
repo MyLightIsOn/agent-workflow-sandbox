@@ -9,17 +9,17 @@ export type ReviewDecisionResult = {
   editedContent?: string;
 };
 
-export type ReviewRequest = {
-  reviewerLabel: string;
-  nodeName: string;
-  instructions?: string;
-  content: string;
-  mode: 'approve-reject' | 'edit-and-approve';
-};
-
+/**
+ * Per-invocation options for runParallel.
+ * Intended for compare-mode runs where all agent nodes should use a single provider override.
+ * Non-agent nodes (prompt, document, chunker, result, tool, loop) are unaffected by these options.
+ */
 export interface RunOptions {
-  compareMode?: boolean;
-  compareIndex?: number;
+  /**
+   * When set, all agent nodes use this model string instead of their configured agentData.model.
+   * Format: "provider/model-id" (e.g. "anthropic/claude-sonnet-4-6").
+   * Must be a non-empty string with a "/" separator or an error will be thrown.
+   */
   providerOverride?: string;
 }
 

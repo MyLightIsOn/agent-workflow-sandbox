@@ -1,6 +1,5 @@
 'use client';
 import React from 'react';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { PromptNode } from '@/components/nodes/prompt-node';
 import { promptExecutor } from '@/lib/execution/executors/prompt-executor';

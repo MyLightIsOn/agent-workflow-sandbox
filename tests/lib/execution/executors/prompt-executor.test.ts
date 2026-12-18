@@ -1,8 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  getNodeExecutor,
-  clearAllExecutors,
-} from '@/lib/execution/node-executor';
+import { describe, it, expect } from 'vitest';
+import { getNodeExecutor } from '@/lib/execution/node-executor';
 import { ExecutionEventEmitter } from '@/lib/execution/events';
 import { MemoryManager } from '@/lib/execution/memory-manager';
 import { AuditLog } from '@/lib/execution/audit-log';
