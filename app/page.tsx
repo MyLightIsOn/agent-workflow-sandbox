@@ -15,6 +15,7 @@ import React, { useState } from "react";
 
 import { exportJSON } from "@/lib/exportJSON";
 import { importJSON } from "@/lib/importJSON";
+import { stripRunState } from "@/lib/parseWorkflow";
 import type { ExecutionStatus } from "@/lib/execution/parallel-runner";
 import { runCompare } from '@/lib/execution/compare-runner';
 import { CompareConsole } from '@/components/compare-console';
@@ -45,6 +46,8 @@ export default function App() {
     setSettingsOpen,
     currentError,
     workflowName,
+    setWorkflowName,
+    setSelectedId,
     reviewRequest,
     setReviewRequest,
     setReviewDecision,
@@ -118,13 +121,28 @@ export default function App() {
     setReviewRequest(null);
   };
 
+  const handleImport = async (file: File) => {
+    const result = await importJSON(file);
+    if (!result.ok) {
+      setLogs(logs => [...logs, `❌ Could not import ${result.fileName}: ${result.error}`]);
+      return;
+    }
+    const { nodes: importedNodes, edges: importedEdges, name } = result.workflow;
+    setNodes(importedNodes);
+    setEdges(importedEdges);
+    setSelectedId(null);
+    if (name) setWorkflowName(name);
+    setLogs([`📂 Imported ${result.fileName} (${importedNodes.length} nodes, ${importedEdges.length} connections).`]);
+  };
+
   const handleSaveTemplate = async (name: string, description: string) => {
     const body = {
       name,
       description: description || null,
       node_count: nodes.length,
       node_types: nodes.map((n) => n.type as string),
-      workflow: { nodes, edges },
+      // Templates are saved without the last run's state
+      workflow: stripRunState({ nodes, edges }),
     };
     const res = await fetch('/api/templates', {
       method: 'POST',
@@ -163,8 +181,8 @@ export default function App() {
             onResume={resume}
             onCancel={cancel}
             onClear={clearAll}
-            onExport={() => exportJSON({ nodes, edges })}
-            onImport={(e) => importJSON({ e, setNodes, setEdges }).then((r) => console.log(r))}
+            onExport={() => exportJSON({ nodes, edges, name: workflowName })}
+            onImport={handleImport}
             onSaveAsTemplate={() => setSaveTemplateOpen(true)}
           />
           <Palette />

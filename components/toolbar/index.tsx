@@ -31,7 +31,7 @@ function ToolBar({
   executionStatus: ExecutionStatus;
   onClear: () => void;
   onExport: () => void;
-  onImport: React.ChangeEventHandler<HTMLInputElement>;
+  onImport: (file: File) => void;
   onSaveAsTemplate: () => void;
   canSaveAsTemplate: boolean;
   onSettings: () => void;
@@ -76,7 +76,18 @@ function ToolBar({
         <Button onClick={onExport} className="flex items-center gap-2">
           <Download size={16} /> Export JSON
         </Button>
-        <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={onImport} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            // Clear the input so choosing the same file again still fires onChange
+            e.target.value = '';
+            if (file) onImport(file);
+          }}
+        />
         <Button onClick={() => fileRef.current?.click()} className="flex items-center gap-2">
           <Upload size={16} /> Import JSON
         </Button>

@@ -5,6 +5,51 @@ import type { TypedNode } from '@/types'
 export interface WorkflowJSON {
   nodes: TypedNode[]
   edges: Edge[]
+  /** Workflow name, when the file carries one */
+  name?: string
+}
+
+/** Node data fields that describe the last run rather than the workflow itself */
+const RUN_STATE_FIELDS = [
+  'executionState',
+  'executionError',
+  'executedRoute', // router
+  'executedExit', // loop
+  'lastResult', // tool
+  'lastDecision', // human review
+] as const
+
+/**
+ * Removes everything a run leaves behind — execution states, the route a router
+ * took, loop counters, branch highlighting — so a saved workflow opens clean.
+ */
+export function stripRunState(workflow: { nodes: TypedNode[]; edges: Edge[] }): { nodes: TypedNode[]; edges: Edge[] } {
+  const nodes = workflow.nodes.map((node) => {
+    const data = { ...(node.data as Record<string, unknown>) }
+    for (const field of RUN_STATE_FIELDS) delete data[field]
+    if (node.type === 'loop') data.currentIteration = 0
+    if (node.type === 'result') data.preview = ''
+    // React Flow bookkeeping that should not travel with the file
+    const { selected: _selected, dragging: _dragging, ...rest } = node as TypedNode & { selected?: boolean; dragging?: boolean }
+    return { ...rest, data } as TypedNode
+  })
+
+  const edges = workflow.edges.map((edge) => {
+    const { style: _style, animated: _animated, selected: _selected, ...rest } = edge
+    return rest as Edge
+  })
+
+  return { nodes, edges }
+}
+
+/** A file name that is safe on every OS, derived from the workflow name. */
+export function workflowFileName(name: string | undefined): string {
+  const slug = (name ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `${slug && slug !== 'untitled' ? slug : 'workflow'}.json`
 }
 
 /**
@@ -13,16 +58,35 @@ export interface WorkflowJSON {
  */
 export function parseWorkflowJSON(text: string): WorkflowJSON | null {
   try {
-    const parsed = JSON.parse(text) as { nodes?: unknown; edges?: unknown }
-    if (!parsed || typeof parsed !== 'object') return null
-    const nodes = Array.isArray(parsed.nodes) ? (parsed.nodes as TypedNode[]) : []
-    const edges = Array.isArray(parsed.edges)
-      ? (parsed.edges as Edge[]).map((ed) => ({
-          ...ed,
-          markerEnd: { type: MarkerType.ArrowClosed },
-        }))
-      : []
-    return { nodes, edges }
+    const parsed = JSON.parse(text) as { nodes?: unknown; edges?: unknown; name?: unknown }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    if (parsed.nodes !== undefined && !Array.isArray(parsed.nodes)) return null
+
+    const isNode = (n: unknown): n is TypedNode =>
+      !!n && typeof n === 'object' && typeof (n as { id?: unknown }).id === 'string'
+    const isEdge = (e: unknown): e is Edge =>
+      !!e && typeof e === 'object' &&
+      typeof (e as { source?: unknown }).source === 'string' &&
+      typeof (e as { target?: unknown }).target === 'string'
+
+    const rawNodes = Array.isArray(parsed.nodes) ? parsed.nodes.filter(isNode) : []
+    const rawEdges = Array.isArray(parsed.edges) ? parsed.edges.filter(isEdge) : []
+
+    const { nodes, edges } = stripRunState({
+      nodes: rawNodes.map((n) => ({
+        ...n,
+        position: n.position ?? { x: 0, y: 0 },
+        data: n.data ?? {},
+      })) as TypedNode[],
+      edges: rawEdges.map((ed, i) => ({
+        ...ed,
+        id: ed.id ?? `edge-${i}-${ed.source}-${ed.target}`,
+        markerEnd: { type: MarkerType.ArrowClosed },
+      })),
+    })
+
+    const name = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : undefined
+    return name ? { nodes, edges, name } : { nodes, edges }
   } catch {
     return null
   }
