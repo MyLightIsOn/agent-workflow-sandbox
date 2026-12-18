@@ -13,18 +13,23 @@ export const RouterNode: React.FC<NodeProps> = ({ data }) => {
     executionState === 'error' ? 'border-red-500 border-2' :
     'border';
 
-  const strategyDisplay = routerData.strategy === 'keyword' ? '🔍 Keyword' : '😊 Sentiment';
+  const strategyDisplay = {
+    keyword: '🔍 Keyword',
+    sentiment: '😊 Sentiment',
+    'llm-judge': '⚖️ LLM Judge',
+    'json-field': '🧩 JSON Field',
+  }[routerData.strategy] ?? routerData.strategy;
   const routeCount = routerData.routes?.length || 0;
 
   return (
-    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm min-w-[200px]`}>
-      {/* Input handle - single target at top */}
+    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm w-[240px]`}>
+      {/* Input handle - single target on the left */}
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         id="input"
         style={{
-          left: '50%',
+          top: '50%',
           background: '#10b981',
           width: '12px',
           height: '12px',

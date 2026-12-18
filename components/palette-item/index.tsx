@@ -22,7 +22,7 @@ function PaletteItem({
     <div
       draggable
       onDragStart={onDragStart}
-      className="flex items-center justify-between w-full px-3 py-2 border rounded-xl hover:bg-gray-50 cursor-grab active:cursor-grabbing"
+      className="flex items-center justify-between w-full px-3 py-1.5 border rounded-xl hover:bg-gray-50 cursor-grab active:cursor-grabbing"
     >
       <span className="text-sm">{label}</span>
       <Plus size={16} />

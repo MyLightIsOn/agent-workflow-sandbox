@@ -1,32 +1,40 @@
-// Server component — no "use client" needed
+'use client'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+
+const LINKS = [
+  { href: '/', label: 'Editor' },
+  { href: '/history', label: 'History' },
+  { href: '/templates', label: 'Templates' },
+]
 
 export function Nav() {
-  const showHistory = process.env.NEXT_PUBLIC_FEATURE_HISTORY === 'true'
-  const showTemplates = process.env.NEXT_PUBLIC_FEATURE_TEMPLATES === 'true'
+  const pathname = usePathname()
 
   return (
-    <nav className="flex items-center gap-6 px-4 h-10 border-b border-white/10 bg-black/20 text-sm">
+    <nav className="flex items-center gap-6 px-4 h-10 border-b border-gray-200 bg-white text-sm">
       <Link
         href="/"
-        className="font-semibold text-white tracking-tight hover:text-white/80 transition-colors"
+        className="font-semibold text-gray-900 tracking-tight hover:text-indigo-600 transition-colors"
       >
         inference-sandbox
       </Link>
-      <div className="flex items-center gap-4 text-white/60">
-        <Link href="/" className="hover:text-white transition-colors">
-          Editor
-        </Link>
-        {showHistory && (
-          <Link href="/history" className="hover:text-white transition-colors">
-            History
-          </Link>
-        )}
-        {showTemplates && (
-          <Link href="/templates" className="hover:text-white transition-colors">
-            Templates
-          </Link>
-        )}
+      <div className="flex items-center gap-4">
+        {LINKS.map(({ href, label }) => {
+          const active = href === '/' ? pathname === '/' : pathname?.startsWith(href)
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? 'page' : undefined}
+              className={`transition-colors ${
+                active ? 'text-indigo-600 font-medium' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {label}
+            </Link>
+          )
+        })}
       </div>
     </nav>
   )

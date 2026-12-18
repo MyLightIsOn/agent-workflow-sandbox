@@ -6,7 +6,7 @@ import { getPaletteItems } from "@/lib/node-types/registry";
 function Pallette() {
   const paletteItems = getPaletteItems();
   return (
-    <div className="row-span-2 bg-white border rounded-2xl p-3 space-y-3">
+    <div className="bg-white border rounded-2xl p-3 space-y-2 min-h-0 overflow-y-auto">
       <div className="text-xs uppercase tracking-wide text-gray-500 mb-2">
         Palette
       </div>
@@ -20,8 +20,8 @@ function Pallette() {
       ))}
 
       <div className="pt-2 text-[11px] text-gray-500">
-        Drag items onto the canvas. Connect nodes by dragging from a handle edge
-        to another node.
+        Drag items onto the canvas. Connect nodes by dragging from a blue
+        output to a green input.
       </div>
 
       {/* Connection Handle Legend */}
@@ -35,14 +35,14 @@ function Pallette() {
               className="w-2.5 h-2.5 rounded-full border-2 border-white shadow-sm"
               style={{ background: '#3b82f6' }}
             />
-            <span className="text-gray-600">Output (drag FROM)</span>
+            <span className="text-gray-600">Output, right side (drag from)</span>
           </div>
           <div className="flex items-center gap-2">
             <div
               className="w-2.5 h-2.5 rounded-full border-2 border-white shadow-sm"
               style={{ background: '#10b981' }}
             />
-            <span className="text-gray-600">Input (drag TO)</span>
+            <span className="text-gray-600">Input, left side (drag to)</span>
           </div>
         </div>
       </div>

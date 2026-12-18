@@ -36,14 +36,14 @@ export const LoopNode: React.FC<NodeProps> = ({ data }) => {
   const hasExited = loopData.executedExit;
 
   return (
-    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm min-w-[200px]`}>
-      {/* Input handle - single target at top */}
+    <div className={`bg-white/90 backdrop-blur rounded-2xl ${borderColor} shadow-sm w-[240px]`}>
+      {/* Input handle - single target on the left */}
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         id="input"
         style={{
-          left: '50%',
+          top: '50%',
           background: '#10b981',
           width: '12px',
           height: '12px',
@@ -51,10 +51,10 @@ export const LoopNode: React.FC<NodeProps> = ({ data }) => {
         }}
       />
 
-      {/* Continue output handle - loops back (left side) */}
+      {/* Continue output handle - into the loop body (right side) */}
       <Handle
         type="source"
-        position={Position.Left}
+        position={Position.Right}
         id="continue"
         style={{
           top: '50%',

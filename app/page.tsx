@@ -4,13 +4,12 @@ import Header from "@/components/header";
 import ViewPort from "@/components/viewport";
 import Palette from "@/components/palette";
 import PropertiesPanel from "@/components/properties";
-import Console from "@/components/console";
+import { RunPanel } from "@/components/run-panel";
 import SettingsModal from "@/components/settings";
 import { ErrorDialog } from "@/components/error-dialog";
 import { HumanReviewModal } from "@/components/human-review-modal";
 import { WelcomeDialog } from "@/components/welcome-dialog";
 import { SaveTemplateModal } from "@/components/templates/save-template-modal";
-import { Settings } from "lucide-react";
 import React, { useState } from "react";
 
 import { exportJSON } from "@/lib/exportJSON";
@@ -172,9 +171,11 @@ export default function App() {
   };
 
   return (
-    <div className="p-4 bg-slate-50">
+    // Fills the viewport below the nav bar (h-10); the canvas row takes whatever
+    // the header and console leave over.
+    <div className="p-4 bg-slate-50 h-[calc(100dvh-2.5rem)] min-h-[600px]">
       <ReactFlowProvider>
-        <div className="w-full h-[85vh] grid grid-cols-[260px_1fr_320px] grid-rows-[auto_1fr_auto] gap-4">
+        <div className="w-full h-full grid grid-cols-[260px_minmax(0,1fr)_320px] grid-rows-[auto_minmax(0,1fr)_auto] gap-4">
           <Header
             onRun={compareMode ? runCompareFn : run}
             onPause={pause}
@@ -186,30 +187,29 @@ export default function App() {
             onSaveAsTemplate={() => setSaveTemplateOpen(true)}
           />
           <Palette />
-          <div className="row-span-2 bg-white border rounded-2xl overflow-hidden">
+          <div className="bg-white border rounded-2xl overflow-hidden min-h-0">
             <ViewPort />
           </div>
-          <div className="row-span-2 bg-white border rounded-2xl p-3 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-xs uppercase tracking-wide text-gray-500">Properties</div>
-              <Settings size={16} />
-            </div>
+          <div className="bg-white border rounded-2xl p-3 space-y-3 min-h-0 overflow-y-auto">
+            <div className="text-xs uppercase tracking-wide text-gray-500">Properties</div>
             <PropertiesPanel />
           </div>
-          <div className="col-span-3 flex flex-col">
+          <div className="col-span-3 flex flex-col min-w-0">
             <ObservabilityPanel
               stats={runStats ?? []}
               isOpen={statsOpen && runStats !== null}
               onClose={() => setStatsOpen(false)}
             />
             {compareMode ? (
-              <CompareConsole
-                providers={compareProviders}
-                logs={compareLogs}
-                onClear={() => setCompareLogs(compareProviders.map(() => []))}
-              />
+              <div className="h-56 bg-white border rounded-2xl overflow-hidden text-gray-900">
+                <CompareConsole
+                  providers={compareProviders}
+                  logs={compareLogs}
+                  onClear={() => setCompareLogs(compareProviders.map(() => []))}
+                />
+              </div>
             ) : (
-              <Console />
+              <RunPanel />
             )}
           </div>
         </div>
