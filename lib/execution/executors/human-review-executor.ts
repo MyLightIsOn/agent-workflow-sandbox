@@ -14,6 +14,15 @@ export const humanReviewExecutor: NodeExecutor = {
     let finalContent = reviewInput;
     let finalDecision: 'approved' | 'rejected' = 'approved';
 
+    // Non-interactive runs (e.g. compare mode) have nobody to ask
+    if (!context.reviewDecision) {
+      context.emitter.emit({
+        type: 'log:append',
+        message: `👤 ${data.name || 'Human Review'}: auto-approved (no reviewer in this run)`,
+      });
+      return { output: reviewInput, dataPatch: { lastDecision: 'approved' } };
+    }
+
     if (multi?.enabled) {
       const decisions: ReviewDecision[] = [];
 
@@ -75,6 +84,10 @@ export const humanReviewExecutor: NodeExecutor = {
         });
       }
 
+      if (context.executionControl.current === 'cancelled') {
+        throw new Error('Review cancelled');
+      }
+
       if (finalDecision === 'rejected') {
         throw new Error('Content rejected by reviewer');
       }
@@ -132,6 +145,10 @@ export const humanReviewExecutor: NodeExecutor = {
             multiReview: false,
           },
         });
+      }
+
+      if (context.executionControl.current === 'cancelled') {
+        throw new Error('Review cancelled');
       }
 
       if (finalDecision === 'rejected') {

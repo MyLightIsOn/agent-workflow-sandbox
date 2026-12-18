@@ -11,38 +11,45 @@ export const loopExecutor: NodeExecutor = {
 
     const loopInput = inputs.join('\n\n');
 
-    // Use local iteration counter (context.loopIterations is the mutable ref)
-    const newIteration = (context.loopIterations[nodeId] || 0) + 1;
-    context.loopIterations[nodeId] = newIteration;
+    // Number of body passes already started (context.loopIterations is the mutable ref)
+    const completedPasses = context.loopIterations[nodeId] || 0;
 
     const maxIterations = data.maxIterations || 10;
-    const reachedMaxIterations = newIteration >= maxIterations;
+    const reachedMaxIterations = completedPasses >= maxIterations;
 
+    // The break condition is checked before every pass, including the first
     const shouldBreak = reachedMaxIterations ||
-      await shouldBreakLoop(data.breakCondition, loopInput, newIteration);
+      await shouldBreakLoop(data.breakCondition, loopInput, completedPasses + 1);
 
-    const executedExit = shouldBreak;
-    // Record in local map so active-edge filtering can use fresh state
-    context.loopExited[nodeId] = executedExit;
+    // Record in local map so the runner's scheduling can use fresh state
+    context.loopExited[nodeId] = shouldBreak;
 
-    if (executedExit) {
+    const name = data.name || 'Loop';
+
+    if (shouldBreak) {
       const reason = reachedMaxIterations
         ? `reached max iterations (${maxIterations})`
         : 'break condition met';
       context.emitter.emit({
         type: 'log:append',
-        message: `🔁 ${data.name || 'Loop'}: Iteration ${newIteration} - Exiting (${reason})`,
+        message: `🔁 ${name}: Exiting after ${completedPasses} iteration${completedPasses === 1 ? '' : 's'} (${reason})`,
       });
-    } else {
-      context.emitter.emit({
-        type: 'log:append',
-        message: `🔁 ${data.name || 'Loop'}: Iteration ${newIteration} - Continuing`,
-      });
+      return {
+        output: loopInput,
+        dataPatch: { currentIteration: completedPasses, executedExit: true },
+      };
     }
+
+    const iteration = completedPasses + 1;
+    context.loopIterations[nodeId] = iteration;
+    context.emitter.emit({
+      type: 'log:append',
+      message: `🔁 ${name}: Iteration ${iteration} of ${maxIterations} - Continuing`,
+    });
 
     return {
       output: loopInput,
-      dataPatch: { currentIteration: newIteration, executedExit },
+      dataPatch: { currentIteration: iteration, executedExit: false },
     };
   },
 };
