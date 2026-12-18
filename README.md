@@ -17,8 +17,10 @@ Build workflows by connecting nodes on a canvas — Prompt, Agent, Tool, Router,
 - [API key setup](#api-key-setup)
 - [Using the canvas](#using-the-canvas)
 - [Node types reference](#node-types-reference)
-- [Sample workflows](#sample-workflows)
+- [Workflow templates](#workflow-templates)
 - [Compare Mode](#compare-mode)
+- [Run history and stats](#run-history-and-stats)
+- [Development](#development)
 - [Tech stack](#tech-stack)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -29,14 +31,17 @@ Build workflows by connecting nodes on a canvas — Prompt, Agent, Tool, Router,
 ## Features
 
 - **Visual canvas** — drag-and-drop node editor powered by React Flow
-- **Multi-provider execution** — run the same workflow against up to 4 providers in parallel
+- **Parallel execution** — independent nodes run at the same time; routers and loops branch and repeat
+- **Multi-provider execution** — run the same workflow against up to 4 models in parallel
 - **Compare Mode** — view outputs side by side with synchronized scrolling
 - **Shadow Test Mode** — diff your local Ollama model against a frontier model
 - **Streaming** — real-time token-by-token output display
 - **Document processing** — PDF, TXT, MD, and code file support with chunking
 - **Cost tracking** — per-run token usage and estimated cost per provider
+- **Memory and audit trail** — inspect what a run stored in memory and which routing and review decisions it made
+- **Run history** — every run is saved locally with its outputs, cost and status, and can be rated, exported and restored
 - **Import/export** — save and share workflows as JSON
-- **Workflow templates** — 11 pre-built workflows covering common patterns available on the Templates page
+- **Workflow templates** — 11 pre-built workflows on the Templates page, plus your own saved templates
 
 ---
 
@@ -51,13 +56,17 @@ pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). No API keys are required to get started — all agent nodes default to **Mock** mode, which returns placeholder output without making any API calls.
+Open [http://localhost:3000](http://localhost:3000). No API keys are required to get started — all agent nodes default to **Mock** mode, which returns a canned response that echoes the prompt without making any API calls.
+
+The bar at the top of every page switches between the **Editor**, **History** and **Templates** pages.
+
+Run history and templates are stored in a local SQLite file (`data/runs.db`, created on first use). `better-sqlite3` is a native module that pnpm builds during install; if the History page fails with "Could not locate the bindings file", run `pnpm rebuild better-sqlite3`.
 
 ---
 
 ## API key setup
 
-To run live LLM calls, click the **Settings** button in the toolbar (the top bar that also contains Run, Templates, Export, and Import). Enter your API keys for any providers you want to use:
+To run live LLM calls, click the **Settings** button in the toolbar (the row that also contains Run, Export JSON, and Import JSON). Enter your API keys for any providers you want to use:
 
 | Provider | Where to get a key |
 |---|---|
@@ -66,7 +75,7 @@ To run live LLM calls, click the **Settings** button in the toolbar (the top bar
 | Google AI | https://aistudio.google.com/app/apikeys |
 | Ollama | No key needed — run Ollama locally and it is auto-detected |
 
-Keys are stored in your browser's `localStorage`. They are never sent anywhere except to the respective provider's API.
+Keys are stored in your browser's `localStorage`. They are never sent anywhere except to the respective provider's API. **Test** checks a key against the provider (this makes a small API call). Saving with a field emptied removes that key.
 
 Alternatively, copy `.env.example` to `.env.local`, fill in the keys you want, and restart the dev server. The variable names must match exactly:
 
@@ -78,7 +87,7 @@ Alternatively, copy `.env.example` to `.env.local`, fill in the keys you want, a
 | `NEXT_PUBLIC_OLLAMA_BASE_URL` | Ollama (optional) |
 | `BRAVE_API_KEY` | Web Search tool (server-side) |
 
-The LLM keys need the `NEXT_PUBLIC_` prefix; `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` on their own are ignored. A key set in `.env.local` takes priority over Settings and locks that field there. Empty values and template placeholders such as `sk-...` are treated as not set.
+The LLM keys need the `NEXT_PUBLIC_` prefix; `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` on their own are ignored. A key set in `.env.local` takes priority over Settings and locks that field there; Settings shows it as "From .env" and it can still be tested. Because of the prefix these keys are built into the browser bundle, so only use `.env.local` keys on your own machine. Empty values and template placeholders such as `sk-...` are treated as not set.
 
 To use live mode, open any Agent node's properties panel and switch **Mode** from Mock to Live.
 
@@ -88,7 +97,7 @@ To use live mode, open any Agent node's properties panel and switch **Mode** fro
 
 ### Building a workflow
 
-The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance. Nodes can be repositioned by dragging them.
+The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance; it lands where you drop it. Nodes can be repositioned by dragging them. **Clear** in the toolbar empties the canvas.
 
 To connect two nodes, drag from the **blue output handle on a node's right edge** to the **green input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
 
@@ -100,28 +109,28 @@ Click any node to open its **properties panel** on the right sidebar. Changes ta
 
 ### Running a workflow
 
-Click **Run** in the toolbar. The executor performs a topological sort of the graph, then processes each node in dependency order:
+Click **Run** in the toolbar. The executor sorts the graph, then runs nodes in dependency order. Nodes that do not depend on each other run at the same time:
 
 1. Nodes glow **blue** (pulsing) while executing.
 2. Nodes turn **green** when complete.
-3. Nodes turn **red** if an error occurs.
-
-If a cycle is detected in the graph, execution is blocked and an error is shown.
+3. Nodes turn **red** if an error occurs, and show the error message on the card.
 
 ### Execution controls
 
 | Button | Behavior |
 |---|---|
 | Run | Start or restart workflow execution |
-| Pause | Finish the current node, then hold |
+| Pause | Finish the nodes that are running, then hold |
 | Resume | Continue from where execution paused |
-| Cancel | Stop after the current node finishes and reset all nodes to idle |
+| Cancel | Stop immediately, abort LLM requests in flight, and reset all nodes to idle |
 
 ### The console
 
-The **console panel** at the bottom displays real-time output from every node. During streaming, tokens appear one by one as they arrive from the API.
+The panel at the bottom has three tabs: **Console**, **Memory** and **Audit trail**. The console displays real-time output from every node. During streaming, tokens appear one by one as they arrive from the API.
 
 The console auto-scrolls to follow new output. If you manually scroll up while a workflow is running, auto-scroll pauses. Scroll back to the bottom to re-enable it.
+
+The **Memory** tab shows the values a run stored and how they changed. The **Audit trail** tab lists router decisions, human reviews and memory writes, and can export them as JSON. Both cover the current page session only.
 
 ### Error recovery
 
@@ -137,7 +146,7 @@ A workflow whose connections form a cycle (other than through a Loop node) does 
 
 ### Importing and exporting
 
-Use the **Export** button in the header to download the current workflow as a JSON file named after the workflow. Use **Import** to load a previously saved workflow. The file holds the workflow only: results and node states from the last run are left out. Workflows are not persisted automatically — export or save as a template before closing the tab if you want to keep them.
+Use **Export JSON** in the toolbar to download the current workflow as a JSON file named after the workflow. Use **Import JSON** to load a previously saved workflow; a file that is not a valid workflow is reported in the console and leaves the canvas unchanged. The file holds the workflow only: results and node states from the last run are left out. Workflows are not persisted automatically — export or save as a template before closing the tab if you want to keep them.
 
 ---
 
@@ -256,7 +265,7 @@ Each route extracts a specific field from a JSON input using dot-notation (e.g. 
 
 ### Loop
 
-The Loop node repeats a section of the workflow up to a maximum number of iterations. It has two output handles: **continue** (feeds back into the loop body on each iteration) and **exit** (routes to downstream nodes when the loop finishes or a break condition is met).
+The Loop node repeats a section of the workflow up to a maximum number of iterations. It has two output handles: **continue** on the right (feeds the loop body on each iteration; connect the end of the body back to the loop's input) and **exit** at the bottom (routes to downstream nodes when the loop finishes or a break condition is met).
 
 **Properties:**
 
@@ -291,7 +300,7 @@ The Memory node provides a named key-value store for passing data between nodes 
 
 Agents use memory directly: **Read Keys** are looked up before the model is called and passed to it as a `Memory:` message, and the agent's output is stored under its **Write Key**. Agent keys live in workflow memory, with global memory as a fallback when reading.
 
-The **Memory** tab next to the console shows the values and change history of the current run; the **Audit trail** tab lists router decisions, human reviews and memory writes, and can export them as JSON.
+**Show Memory** on the canvas draws which nodes read and write the same keys. Stored values are listed in the **Memory** tab next to the console.
 
 ---
 
@@ -388,9 +397,13 @@ The Result node is a terminal node that displays the final output of the workflo
 
 ## Workflow templates
 
-Visit the **Templates** page to load any of the pre-built workflows below. Each one loads directly into the canvas as a starting point you can modify.
+Visit the **Templates** page to load any of the pre-built workflows below. Each one loads directly into the canvas as a starting point you can modify; you are asked to confirm before a non-empty canvas is replaced.
 
-| Sample | Nodes | Demonstrates |
+**Save as Template** in the toolbar stores the current workflow, with a name and description, under your own templates on the same page.
+
+The built-in agents use `openai/gpt-4o-mini` in mock mode. Switch an agent to Live (and pick another model if you like) to run it for real.
+
+| Template | Nodes | Demonstrates |
 |---|---|---|
 | Document Summarizer | Document → Agent → Result | PDF upload, text extraction, live agent summarization |
 | RAG Pipeline | Document → Chunker → Agent → Result | Semantic chunking, context-aware analysis |
@@ -446,7 +459,7 @@ Runs a SQL query against a mock database dataset and passes the results to an ag
 
 ### Research & Code Pipeline
 
-A full multi-tool chain: web search for a topic, pass results to an agent that generates JavaScript, run the code in the browser sandbox, and display the output. The longest sample in terms of node count — useful for seeing how multiple Tool nodes compose in sequence.
+A full multi-tool chain: web search for a topic, pass results to an agent that generates JavaScript, run the code in the browser sandbox, and display the output. The longest template in terms of node count — useful for seeing how multiple Tool nodes compose in sequence.
 
 ---
 
@@ -456,7 +469,7 @@ Compare Mode runs the same workflow against multiple LLM providers simultaneousl
 
 ### Activating Compare Mode
 
-Click the **Compare** button in the top-right area of the toolbar. The console at the bottom switches to a multi-column layout, and provider pills appear below the toolbar run controls.
+Click the **Compare** button in the toolbar. The console at the bottom switches to a multi-column layout, and provider pills appear below the toolbar run controls. In a compare run every agent uses the lane's model, a failing node is skipped rather than opening the error dialog, and the run is not saved to History.
 
 ### Configuring providers
 
@@ -505,6 +518,37 @@ Click **Flip** to swap which lane is treated as the baseline for diff calculatio
 
 ---
 
+## Run history and stats
+
+After a run, **Stats** in the toolbar opens a panel with latency, token counts and cost per node.
+
+Every single (non-compare) run is saved automatically. The **History** page shows:
+
+- Totals: number of runs, success rate, total cost, average duration
+- Charts of cost over time, status breakdown and most-used models
+- A table of runs with search by name and a status filter
+
+A run is `completed`, `error` (a node failed, even if it was skipped) or `cancelled`.
+
+**View** opens a run's details: its node outputs, the workflow JSON, a rating bar (thumbs, 1–5 stars, a note, CSV download), **Export JSON**, and **Restore Workflow**, which puts the run's workflow back on the canvas. **Import Run** loads a run exported from another machine.
+
+Runs and templates live in `data/runs.db` on the machine running the app. Ratings are kept in the browser's `localStorage`.
+
+---
+
+## Development
+
+```bash
+pnpm test        # unit tests (Vitest)
+pnpm typecheck   # TypeScript
+pnpm lint        # ESLint
+pnpm build       # production build
+```
+
+`docs/TESTING_GUIDE.md` has manual test scenarios. `CLAUDE.md` describes the architecture.
+
+---
+
 ## Tech stack
 
 | Layer | Technology |
@@ -517,7 +561,7 @@ Click **Flip** to swap which lane is treated as the baseline for diff calculatio
 | Run history and templates | SQLite via `better-sqlite3` (`data/runs.db`, created on first use) |
 | Tests | Vitest |
 | Package manager | pnpm |
-| Deployment | Vercel |
+| Deployment | Local for now. A hosted setup is undecided: env keys are built into the browser bundle and the SQLite file needs a persistent disk ([#37](https://github.com/MyLightIsOn/inference-sandbox/issues/37)) |
 
 ---
 
