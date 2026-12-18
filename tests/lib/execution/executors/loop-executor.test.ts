@@ -66,7 +66,7 @@ describe('loop-executor', () => {
   it('sets executedExit=true when max iterations reached', async () => {
     const executor = getNodeExecutor('loop');
 
-    const context = makeContext({ loopIterations: { 'loop-1': 4 } });
+    const context = makeContext({ loopIterations: { 'loop-1': 5 } });
     const result = await executor!.execute({
       nodeId: 'loop-1',
       nodeType: 'loop',
@@ -113,7 +113,7 @@ describe('loop-executor', () => {
   it('emits Exiting log when loop exits', async () => {
     const executor = getNodeExecutor('loop');
 
-    const context = makeContext({ loopIterations: { 'loop-1': 9 } });
+    const context = makeContext({ loopIterations: { 'loop-1': 10 } });
     const messages: string[] = [];
     context.emitter.on('log:append', (e) => messages.push(e.message));
 
