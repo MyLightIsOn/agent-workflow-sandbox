@@ -10,8 +10,10 @@ export type ExecutionEvent =
   | { type: 'node:start'; nodeId: string }
   | { type: 'node:complete'; nodeId: string; output: string }
   | { type: 'node:error'; nodeId: string; error: string }
-  | { type: 'log:append'; message: string }
-  | { type: 'log:update'; index: number | 'last'; message: string }
+  /** `id` names the line so a later `log:update` can replace it */
+  | { type: 'log:append'; message: string; id?: string }
+  /** Replaces the line appended with the same `id`. Unknown ids are ignored. */
+  | { type: 'log:update'; id: string; message: string }
   | { type: 'node:data'; nodeId: string; patch: Record<string, unknown> }
   | { type: 'edge:style'; updates: Array<{ edgeId: string; style: object; animated: boolean }> }
   | { type: 'execution:start'; levelCount: number }
@@ -51,4 +53,37 @@ export class ExecutionEventEmitter {
   removeAllListeners(): void {
     this.listeners.clear();
   }
+}
+
+let logSequence = 0;
+
+/**
+ * A unique id for one console line. Nodes in the same wave run concurrently
+ * (and loop bodies run repeatedly), so "the last line" is not a safe target
+ * for updates — each line that will be updated gets its own id instead.
+ */
+export function createLogId(nodeId: string): string {
+  logSequence += 1;
+  return `${nodeId}:${logSequence}`;
+}
+
+/**
+ * Applies log events to an array of lines, tracking where each id landed.
+ * Shared by the store bridge and the compare-mode columns.
+ */
+export function createLogReducer() {
+  const indexById = new Map<string, number>();
+  return {
+    append(logs: string[], message: string, id?: string): string[] {
+      if (id) indexById.set(id, logs.length);
+      return [...logs, message];
+    },
+    update(logs: string[], id: string, message: string): string[] {
+      const index = indexById.get(id);
+      if (index === undefined || index >= logs.length) return logs;
+      const updated = [...logs];
+      updated[index] = message;
+      return updated;
+    },
+  };
 }

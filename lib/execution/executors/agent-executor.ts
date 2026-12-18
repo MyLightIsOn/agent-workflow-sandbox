@@ -1,22 +1,80 @@
 import { registerNodeExecutor } from '../node-executor';
-import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
+import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult, ExecutorContext } from '../node-executor';
 import type { AgentData } from '@/types/agent';
 import { getProvider } from '@/lib/providers';
 import { getApiKey } from '@/lib/storage/api-keys';
-import type { Message } from '@/lib/providers/base';
+import type { Message, ModelProvider, TokenUsage } from '@/lib/providers/base';
+import { createLogId } from '../events';
+import { globalMemoryInstance } from '../memory-manager';
 
-function buildMessages(agentData: AgentData, inputs: string[]): Message[] {
+const INPUT_PLACEHOLDER = /\{\{\s*input\s*\}\}/g;
+
+function formatMemoryValue(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** Values for the agent's "Read Keys". Workflow memory wins over global memory. */
+function readMemory(keys: string[] | undefined, context: ExecutorContext): string[] {
+  return (keys ?? [])
+    .map(key => key.trim())
+    .filter(Boolean)
+    .flatMap(key => {
+      const value = context.workflowMemory.get(key) ?? globalMemoryInstance.get(key);
+      return value === undefined ? [] : [`${key}: ${formatMemoryValue(value)}`];
+    });
+}
+
+/**
+ * Builds the conversation for an agent.
+ *
+ * Upstream outputs replace every `{{input}}` in the prompt. A prompt without the
+ * placeholder gets them as a separate "Context:" message instead, so the model
+ * always sees its inputs exactly once.
+ */
+export function buildMessages(agentData: AgentData, inputs: string[], memory: string[] = []): Message[] {
   const messages: Message[] = [];
-  if (inputs.length > 0) {
+  const joinedInputs = inputs.join('\n\n---\n\n');
+  const prompt = agentData.prompt ?? '';
+  const usesPlaceholder = INPUT_PLACEHOLDER.test(prompt);
+  INPUT_PLACEHOLDER.lastIndex = 0;
+
+  if (memory.length > 0) {
+    messages.push({ role: 'user', content: `Memory:\n\n${memory.join('\n')}` });
+  }
+  if (inputs.length > 0 && !usesPlaceholder) {
+    messages.push({ role: 'user', content: `Context:\n\n${joinedInputs}` });
+  }
+  if (prompt) {
     messages.push({
       role: 'user',
-      content: `Context:\n\n${inputs.join('\n\n---\n\n')}`,
+      content: usesPlaceholder ? prompt.replace(INPUT_PLACEHOLDER, () => joinedInputs) : prompt,
     });
   }
-  if (agentData.prompt) {
-    messages.push({ role: 'user', content: agentData.prompt });
-  }
   return messages;
+}
+
+/** An unknown model must not turn a successful call into a failed node. */
+function safeCost(provider: ModelProvider, modelId: string, usage: TokenUsage): number {
+  try {
+    const cost = provider.calculateCost(modelId, usage);
+    return Number.isFinite(cost) ? cost : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Stores the agent's output under its "Write Key", if it has one. */
+function writeMemory(data: AgentData, nodeId: string, output: string, context: ExecutorContext): void {
+  const key = data.memoryWrite?.trim();
+  if (!key) return;
+  context.workflowMemory.set(key, output);
+  context.auditLog.log({
+    nodeId,
+    nodeName: data.name || 'Agent',
+    type: 'memory-write',
+    afterContent: output,
+    metadata: { key },
+  });
 }
 
 export const agentExecutor: NodeExecutor = {
@@ -30,6 +88,7 @@ export const agentExecutor: NodeExecutor = {
 
     if (mode === 'mock') {
       const output = `This is a mock response from ${agentName}. In live mode, this would be the actual LLM output based on the prompt: "${data.prompt || 'no prompt'}"`;
+      writeMemory(data, nodeId, output, context);
       context.emitter.emit({
         type: 'log:append',
         message: `🤖 ${agentName} (${modelStr}) [MOCK]\n${output}`,
@@ -49,12 +108,15 @@ export const agentExecutor: NodeExecutor = {
       throw new Error(`Provider "${providerName}" not found`);
     }
 
+    // Ollama runs locally and needs no key
     const apiKey = getApiKey(providerName);
-    if (!apiKey) {
+    if (!apiKey && providerName !== 'ollama') {
       throw new Error(`No API key found for provider "${providerName}"`);
     }
 
-    const messages = buildMessages(data, inputs);
+    const messages = buildMessages(data, inputs, readMemory(data.memoryRead, context));
+    const logId = createLogId(nodeId);
+    const signal = context.signal;
     const streaming = data.streaming || false;
 
     if (streaming && provider.supportsStreaming) {
@@ -63,6 +125,7 @@ export const agentExecutor: NodeExecutor = {
       // Emit initial log entry
       context.emitter.emit({
         type: 'log:append',
+        id: logId,
         message: `🤖 ${agentName} (${modelStr})\n⏳ Streaming...`,
       });
 
@@ -72,6 +135,7 @@ export const agentExecutor: NodeExecutor = {
         temperature: data.temperature,
         maxTokens: data.maxTokens,
         apiKey,
+        signal,
       });
 
       const stream = {
@@ -83,7 +147,7 @@ export const agentExecutor: NodeExecutor = {
       let tokenData: { promptTokens: number; completionTokens: number; costUsd: number } | undefined;
 
       for await (const chunk of stream) {
-        if (context.executionControl.current === 'cancelled') {
+        if (context.executionControl.current === 'cancelled' || signal?.aborted) {
           throw new Error('Execution cancelled');
         }
 
@@ -91,15 +155,15 @@ export const agentExecutor: NodeExecutor = {
 
         context.emitter.emit({
           type: 'log:update',
-          index: 'last',
+          id: logId,
           message: `🤖 ${agentName} (${modelStr})\n${accumulatedOutput}${chunk.done ? '' : '▌'}`,
         });
 
         if (chunk.done && chunk.usage) {
-          const cost = provider.calculateCost(modelId, chunk.usage);
+          const cost = safeCost(provider, modelId, chunk.usage);
           context.emitter.emit({
             type: 'log:update',
-            index: 'last',
+            id: logId,
             message: `🤖 ${agentName} (${modelStr})\n${accumulatedOutput}\n💰 Cost: $${cost.toFixed(6)} | Tokens: ${chunk.usage.totalTokens}`,
           });
           tokenData = {
@@ -110,9 +174,19 @@ export const agentExecutor: NodeExecutor = {
         }
       }
 
-      // NOTE: tokenData uses a nested { [nodeId]: {...} } shape instead of flat keys.
-      // The Phase 2 event-bridge must handle this specially rather than merging it
-      // directly into node.data. This allows the runner to accumulate per-node stats.
+      // A stream that ends without a final usage chunk still has to lose its cursor
+      if (!tokenData) {
+        context.emitter.emit({
+          type: 'log:update',
+          id: logId,
+          message: `🤖 ${agentName} (${modelStr})\n${accumulatedOutput}`,
+        });
+      }
+
+      writeMemory(data, nodeId, accumulatedOutput, context);
+
+      // tokenData is keyed by node id: the runner lifts it out of the patch for
+      // per-node stats instead of merging it into node.data.
       const dataPatch: Record<string, unknown> = {};
       if (tokenData) {
         dataPatch.tokenData = { [nodeId]: tokenData };
@@ -123,6 +197,7 @@ export const agentExecutor: NodeExecutor = {
       // Non-streaming mode
       context.emitter.emit({
         type: 'log:append',
+        id: logId,
         message: `🤖 ${agentName} (${modelStr})\n⏳ Waiting for response...`,
       });
 
@@ -132,12 +207,15 @@ export const agentExecutor: NodeExecutor = {
         temperature: data.temperature,
         maxTokens: data.maxTokens,
         apiKey,
+        signal,
       });
 
-      const cost = provider.calculateCost(modelId, response.usage);
+      const cost = safeCost(provider, modelId, response.usage);
       const logText = `🤖 ${agentName} (${modelStr})\n${response.content}\n💰 Cost: $${cost.toFixed(6)} | Tokens: ${response.usage.totalTokens}`;
 
-      context.emitter.emit({ type: 'log:update', index: -1, message: logText });
+      context.emitter.emit({ type: 'log:update', id: logId, message: logText });
+
+      writeMemory(data, nodeId, response.content, context);
 
       const tokenData = {
         promptTokens: response.usage.inputTokens ?? 0,

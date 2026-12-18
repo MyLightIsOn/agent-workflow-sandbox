@@ -77,7 +77,7 @@ type ReviewDecisionResult = {
 export interface RunOptions {
   /**
    * When set, all agent nodes use this model string instead of their configured agentData.model.
-   * Format: "provider/model-id" (e.g. "anthropic/claude-3-5-sonnet-20241022").
+   * Format: "provider/model-id" (e.g. "anthropic/claude-sonnet-4-6").
    * Must be a non-empty string with a "/" separator or an error will be thrown.
    */
   providerOverride?: string
@@ -119,6 +119,7 @@ interface NodeExecutionContext {
   nodeStatsBuffer: NodeStats[];
   nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }>;
   emitter: ExecutionEventEmitter;
+  signal: AbortSignal;
 }
 
 /**
@@ -158,6 +159,7 @@ async function executeNode(
         loopExited,
         reviewDecision: context.reviewDecisionRef,
         options,
+        signal: context.signal,
       },
     });
 
@@ -290,28 +292,53 @@ export async function runParallel(
   // Compute topological ordering and detect cycles
   const { order: topologicalOrder, hasCycle, cycles } = topoSort(nodes, forwardEdges);
 
-  if (hasCycle) {
-    // Log remaining cycles (not expected after loop back-edge removal)
-    const cycleNodeIds = Array.from(cycles);
-    const cycleNames = cycleNodeIds
-      .map(id => {
-        const node = nodes.find(n => n.id === id);
-        const nodeData = node?.data as { name?: string } | undefined;
-        return nodeData?.name || node?.type || id;
-      })
-      .join(', ');
-
-    emitter.emit({ type: 'log:append', message:
-      `⚠️ Cycles detected in graph (nodes: ${cycleNames}). ` +
-      `Execution will proceed with acyclic nodes.`
-    });
-  }
-
   const forwardIncoming: Record<Id, Edge[]> = {};
   nodes.forEach(node => { forwardIncoming[node.id] = []; });
   forwardEdges.forEach(edge => forwardIncoming[edge.target as Id].push(edge));
 
   const nodeOutputs: Record<Id, string> = {};
+
+  // Per-node stats accumulator (populated after each wave's Promise.allSettled)
+  const nodeStatsBuffer: NodeStats[] = [];
+
+  const finish = () => ({
+    memory: workflowMemory,
+    auditLog,
+    stats: buildRunStats(nodeStatsBuffer, options?.providerOverride),
+  });
+
+  if (hasCycle) {
+    // A cycle that is not a loop body can never be scheduled: its nodes wait on
+    // each other forever. Refuse to run and point at the nodes involved, rather
+    // than running half the graph and leaving the rest idle without explanation.
+    const nameOf = (id: Id) => {
+      const node = nodesById[id];
+      return (node?.data as { name?: string } | undefined)?.name || node?.type || id;
+    };
+    const cycleNodeIds = Array.from(cycles).filter(id => nodesById[id]);
+    const message = 'This node is part of a cycle. Remove a connection, or use a Loop node to repeat steps.';
+
+    for (const nodeId of cycleNodeIds) {
+      emitter.emit({ type: 'node:error', nodeId, error: message });
+      nodeStatsBuffer.push({
+        nodeId,
+        nodeName: nameOf(nodeId),
+        nodeType: nodesById[nodeId].type ?? 'unknown',
+        status: 'error',
+        latencyMs: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        costUsd: 0,
+        errorMessage: message,
+      });
+    }
+
+    emitter.emit({ type: 'log:append', message:
+      `❌ Cannot run: these nodes form a cycle: ${cycleNodeIds.map(nameOf).join(', ')}. ` +
+      `Remove one of the connections between them, or use a Loop node to repeat steps.`
+    });
+    return finish();
+  }
 
   // Dependency levels of the full graph (informational — actual scheduling is
   // decided wave by wave below, once router and loop decisions are known)
@@ -340,20 +367,27 @@ export async function runParallel(
   // Track global iteration count to prevent infinite loops
   let globalIterationCount = 0;
 
-  // Per-node stats accumulator (populated after each wave's Promise.allSettled)
-  const nodeStatsBuffer: NodeStats[] = [];
-
   // Side channel for token/cost data from agent execution
   const nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }> = {};
 
-  const finish = () => ({
-    memory: workflowMemory,
-    auditLog,
-    stats: buildRunStats(nodeStatsBuffer, options?.providerOverride),
-  });
-
   // Read through a function so TypeScript does not narrow the ref across awaits
   const isCancelled = () => (executionControl.current as ExecutionStatus) === 'cancelled';
+
+  // Cancelling flips `executionControl`; this turns that into an abort signal so
+  // provider calls and streams in flight stop instead of running to completion.
+  const abortController = new AbortController();
+  const CANCEL_POLL_MS = 50;
+  const untilSettledOrCancelled = async <T,>(work: Promise<T>): Promise<T> => {
+    const watcher = setInterval(() => {
+      if (isCancelled()) abortController.abort();
+    }, CANCEL_POLL_MS);
+    try {
+      return await work;
+    } finally {
+      clearInterval(watcher);
+      if (isCancelled()) abortController.abort();
+    }
+  };
 
   /** Ask the user what to do about a failed node. A cancel counts as abort. */
   const askForRecovery = async (
@@ -510,16 +544,17 @@ export async function runParallel(
       nodeStatsBuffer,
       nodeTokenData,
       emitter,
+      signal: abortController.signal,
     };
 
     // Execute all nodes in this wave in parallel
     const nodeStartTimes: Record<string, number> = {};
-    const results = await Promise.allSettled(
+    const results = await untilSettledOrCancelled(Promise.allSettled(
       nodesToExecute.map(async (nodeId) => {
         nodeStartTimes[nodeId] = Date.now();
         return executeNode(nodeId, context);
       })
-    );
+    ));
 
     // A cancel that arrived while nodes were running wins over anything they returned
     if (isCancelled()) {

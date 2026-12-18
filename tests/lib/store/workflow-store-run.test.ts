@@ -126,6 +126,47 @@ describe('workflow store: run', () => {
   });
 });
 
+describe('workflow store: run status in history', () => {
+  registerNodeExecutor({
+    type: 'test-always-fails',
+    async execute() { throw new Error('boom'); },
+  });
+
+  const savedStatus = () => {
+    const [, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    return JSON.parse((init as RequestInit).body as string).status;
+  };
+
+  it('a run where a failed node was skipped is saved as an error', async () => {
+    useWorkflowStore.setState({
+      nodes: [node('bad', 'test-always-fails'), node('result', 'result')],
+      edges: [edge('bad', 'result')],
+    });
+
+    const running = getStore().run();
+    await vi.waitFor(() => expect(getStore().currentError).not.toBeNull());
+    getStore().errorRecoveryAction.current = 'skip';
+    await running;
+
+    expect(stateOf('result')).toBe('completed');
+    expect(savedStatus()).toBe('error');
+  });
+
+  it('a graph with a cycle is saved as an error and its nodes are marked', async () => {
+    useWorkflowStore.setState({
+      nodes: [node('a', 'result'), node('b', 'result')],
+      edges: [edge('a', 'b'), edge('b', 'a')],
+    });
+
+    await getStore().run();
+
+    expect(stateOf('a')).toBe('error');
+    expect(stateOf('b')).toBe('error');
+    expect(getStore().executionStatus).toBe('idle');
+    expect(savedStatus()).toBe('error');
+  });
+});
+
 describe('workflow store: pause, resume, cancel', () => {
   it('cancel stops the run even while a node is busy, and a new run can start', async () => {
     useWorkflowStore.setState(slowWorkflow());
