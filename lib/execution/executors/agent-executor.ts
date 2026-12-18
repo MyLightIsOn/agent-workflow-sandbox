@@ -83,6 +83,10 @@ export const agentExecutor: NodeExecutor = {
       let tokenData: { promptTokens: number; completionTokens: number; costUsd: number } | undefined;
 
       for await (const chunk of stream) {
+        if (context.executionControl.current === 'cancelled') {
+          throw new Error('Execution cancelled');
+        }
+
         accumulatedOutput += chunk.delta;
 
         context.emitter.emit({

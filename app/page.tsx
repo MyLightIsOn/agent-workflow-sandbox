@@ -26,7 +26,6 @@ export default function App() {
     edges,
     setNodes,
     setEdges,
-    executionControl,
     errorRecoveryAction,
     compareControls,
     setCompareControls,
@@ -46,6 +45,9 @@ export default function App() {
     currentError,
     workflowName,
     run: storeRun,
+    pause: storePause,
+    resume: storeResume,
+    cancel: storeCancel,
   } = useWorkflowStore();
 
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
@@ -56,59 +58,55 @@ export default function App() {
     setLogs([]);
   };
 
-  const run = async () => {
-    setExecutionStatus('running');
-    executionControl.current = 'running';
-    errorRecoveryAction.current = null;
-
-    await storeRun();
-
-    const currentStatus = executionControl.current;
-    if (currentStatus === 'running' || currentStatus === 'paused') {
-      setExecutionStatus('idle');
-      executionControl.current = 'idle';
-    }
-  };
+  // Single runs: the store owns the status lifecycle (see `run` in workflow-store)
+  const run = () => storeRun();
 
   const runCompareFn = async () => {
-    const newControls = compareProviders.map((_, i) =>
-      compareControls[i] ?? { current: 'idle' as ExecutionStatus }
-    );
-    setCompareControls(newControls);
+    // Fresh control objects per run, so cancelling one run can never affect the next
+    const controls = compareProviders.map(() => ({ current: 'running' as ExecutionStatus }));
+    setCompareControls(controls);
     setExecutionStatus('running');
-    compareControls.forEach(ref => { ref.current = 'running'; });
     setCompareLogs(compareProviders.map(() => []));
     try {
-      const compareStats = await runCompare(compareProviders, nodes, edges, setCompareLogs, compareControls);
-      setRunStats(compareStats);
+      const compareStats = await runCompare(compareProviders, nodes, edges, setCompareLogs, controls);
+      if (controls.every(ref => ref.current !== 'cancelled')) setRunStats(compareStats);
     } finally {
-      setExecutionStatus('idle');
-      compareControls.forEach(ref => { ref.current = 'idle'; });
+      // After a cancel the toolbar is already idle (and may belong to a newer run)
+      if (controls.every(ref => ref.current !== 'cancelled')) {
+        controls.forEach(ref => { ref.current = 'idle'; });
+        setExecutionStatus('idle');
+      }
     }
   };
 
   const pause = () => {
-    executionControl.current = 'paused';
-    compareControls.forEach(ref => { ref.current = 'paused'; });
-    setExecutionStatus('paused');
+    if (compareMode) {
+      compareControls.forEach(ref => { ref.current = 'paused'; });
+      setExecutionStatus('paused');
+    } else {
+      storePause();
+    }
   };
 
   const resume = () => {
-    setExecutionStatus('running');
-    executionControl.current = 'running';
-    compareControls.forEach(ref => { ref.current = 'running'; });
+    if (compareMode) {
+      compareControls.forEach(ref => { ref.current = 'running'; });
+      setExecutionStatus('running');
+    } else {
+      storeResume();
+    }
   };
 
   const cancel = () => {
-    executionControl.current = 'cancelled';
-    compareControls.forEach(ref => { ref.current = 'cancelled'; });
-    setExecutionStatus('cancelled');
+    if (compareControls.some(ref => ref.current === 'running' || ref.current === 'paused')) {
+      // Each column stops at its next checkpoint; anything it logs after this is dropped
+      compareControls.forEach(ref => { ref.current = 'cancelled'; });
+      setCompareLogs(logs => logs.map(column => [...column, '🛑 Execution cancelled.']));
+      setExecutionStatus('idle');
+    }
+    storeCancel();
     setRunStats(null);
     setStatsOpen(false);
-    setTimeout(() => {
-      setExecutionStatus('idle');
-      executionControl.current = 'idle';
-    }, 100);
   };
 
   const handleSaveTemplate = async (name: string, description: string) => {
