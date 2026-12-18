@@ -63,7 +63,11 @@ interface WorkflowState {
   setReviewRequest: (req: import('@/lib/execution/events').ReviewRequest | null) => void;
   setReviewDecision: (decision: import('@/lib/execution/node-executor').ReviewDecisionResult | null) => void;
   updateNodeData: (nodeId: string, patch: Partial<NodeData>) => void;
+  /** Start a run. The store owns the whole status lifecycle; callers just call this. */
   run: (options?: RunOptions) => Promise<void>;
+  pause: () => void;
+  resume: () => void;
+  cancel: () => void;
 }
 
 export const initialWorkflowState = {
@@ -184,6 +188,13 @@ function createStoreBridge(
   return () => unsubs.forEach(fn => fn());
 }
 
+/**
+ * The run currently in flight, if any. Each run gets its own control object so
+ * a cancelled run can never be revived by a later status change, and `detach`
+ * stops its events reaching the store the moment it is cancelled.
+ */
+let activeRun: { control: { current: ExecutionStatus }; detach: () => void } | null = null;
+
 export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   ...initialWorkflowState,
 
@@ -222,24 +233,64 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     ),
   })),
 
-  run: async (options?: RunOptions) => {
-    const state = get();
-    const { executionControl, errorRecoveryAction, reviewDecision, setRunStats } = state;
+  pause: () => {
+    if (activeRun?.control.current !== 'running') return;
+    activeRun.control.current = 'paused';
+    set({ executionStatus: 'paused' });
+  },
 
-    // Prevent double-run
-    if (executionControl.current === 'running') return;
-
-    // Set status to running
+  resume: () => {
+    if (activeRun?.control.current !== 'paused') return;
+    activeRun.control.current = 'running';
     set({ executionStatus: 'running' });
-    executionControl.current = 'running';
-    errorRecoveryAction.current = null;
+  },
 
-    // Pre-execution: clear logs, reset node/edge states
+  cancel: () => {
+    const run = activeRun;
+    if (!run) return;
+    activeRun = null;
+
+    // The runner stops at its next checkpoint; nothing it emits from here on is shown
+    run.control.current = 'cancelled';
+    run.detach();
+
+    set(state => ({
+      executionStatus: 'idle',
+      currentError: null,
+      reviewRequest: null,
+      logs: [...state.logs, '🛑 Execution cancelled.'],
+      nodes: state.nodes.map(n => ({
+        ...n,
+        data: { ...n.data, executionState: 'idle' as const },
+      })),
+    }));
+  },
+
+  run: async (options?: RunOptions) => {
+    // Prevent double-run
+    if (activeRun) return;
+
+    // Every run gets a fresh control object (see activeRun)
+    const executionControl: { current: ExecutionStatus } = { current: 'running' };
+    const { errorRecoveryAction, reviewDecision, setRunStats } = get();
+    errorRecoveryAction.current = null;
+    reviewDecision.current = null;
+    set({
+      executionControl,
+      executionStatus: 'running',
+      currentError: null,
+      reviewRequest: null,
+    });
+
+    // Pre-execution: clear logs, reset node/edge states left by the previous run
     get().setLogs([]);
     get().setNodes(get().nodes.map(node => {
       const base = { ...node, data: { ...node.data, executionState: 'idle' as const, executionError: undefined } };
       if (node.type === 'loop') {
         return { ...base, data: { ...base.data, currentIteration: 0, executedExit: false } as LoopData & { executionState: 'idle'; executionError: undefined } };
+      }
+      if (node.type === 'router') {
+        return { ...base, data: { ...base.data, executedRoute: undefined } };
       }
       return base;
     }));
@@ -266,6 +317,8 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       setReviewRequest: get().setReviewRequest,
     });
 
+    activeRun = { control: executionControl, detach: () => { unsubOutputs(); cleanup(); } };
+
     const engine: ExecutionEngine = {
       emitter,
       control: executionControl,
@@ -279,19 +332,24 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
 
     try {
       const { stats } = await runParallel(get().nodes, get().edges, engine, options);
-      setRunStats([stats]);
       finalCostUsd = stats.totalCostUsd ?? null;
-      if ((executionControl.current as ExecutionStatus) === 'cancelled') finalStatus = 'cancelled';
+      if ((executionControl.current as ExecutionStatus) === 'cancelled') {
+        finalStatus = 'cancelled';
+      } else {
+        setRunStats([stats]);
+      }
     } catch {
       finalStatus = 'error';
     } finally {
       unsubOutputs();
       cleanup();
 
-      const currentStatus = executionControl.current;
-      if (currentStatus === 'running' || currentStatus === 'paused') {
-        set({ executionStatus: 'idle' });
+      // Unless it was cancelled (or aborted from the error dialog) and already
+      // cleaned up, this is still the active run: hand the toolbar back.
+      if (activeRun?.control === executionControl) {
+        activeRun = null;
         executionControl.current = 'idle';
+        set({ executionStatus: 'idle', currentError: null, reviewRequest: null });
       }
 
       // Auto-save to history (fire-and-forget)
