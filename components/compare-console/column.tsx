@@ -4,7 +4,7 @@ import React, { useRef, useState, useEffect } from 'react'
 import { formatLog } from '@/components/console/format-log'
 
 export interface ConsoleColumnProps {
-  provider: string   // e.g. "anthropic/claude-3-5-sonnet-20241022"
+  provider: string   // e.g. "anthropic/claude-sonnet-4-6"
   displayName: string
   logs: string[]
   isLocked?: boolean

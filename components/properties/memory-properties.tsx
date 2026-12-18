@@ -10,6 +10,7 @@ interface MemoryPropertiesProps {
 export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
   const scope = data.scope || 'workflow';
   const keys = data.keys || [];
+  const mode = data.mode || 'write';
 
   return (
     <div className="space-y-4">
@@ -32,6 +33,24 @@ export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
         </div>
       </div>
 
+      {/* Mode Dropdown */}
+      <div className="grid gap-2">
+        <label className="text-xs text-gray-600">Mode</label>
+        <select
+          className="px-3 py-2 border rounded-md text-sm"
+          value={mode}
+          onChange={(e) => onChange({ mode: e.target.value as 'write' | 'read' })}
+        >
+          <option value="write">Write (store incoming text)</option>
+          <option value="read">Read (output stored values)</option>
+        </select>
+        <div className="text-[11px] text-gray-500">
+          {mode === 'write'
+            ? 'Stores its input under this node\'s name. A JSON object is stored one key per field.'
+            : 'Passes the stored values to the next node.'}
+        </div>
+      </div>
+
       {/* Keys Input */}
       <div className="grid gap-2">
         <label className="text-xs text-gray-600">Keys (comma-separated)</label>
@@ -49,7 +68,9 @@ export function MemoryProperties({ data, onChange }: MemoryPropertiesProps) {
           className="text-sm"
         />
         <div className="text-[11px] text-gray-500">
-          Named slots this node reads from or writes to
+          {mode === 'read'
+            ? 'Keys to read. Leave empty to read everything.'
+            : 'Filled in with the keys stored on the last run'}
         </div>
       </div>
     </div>

@@ -4,12 +4,12 @@ import type { TypedNode } from '@/types'
 import type { RunStats } from '@/types'
 import type { ExecutionStatus, ExecutionEngine } from '@/lib/execution/parallel-runner'
 import { runParallel } from '@/lib/execution/parallel-runner'
-import { ExecutionEventEmitter } from './events'
+import { ExecutionEventEmitter, createLogReducer } from './events'
 
 export interface CompareProvider {
-  /** "provider/model-id" e.g. "anthropic/claude-3-5-sonnet-20241022" */
+  /** "provider/model-id" e.g. "anthropic/claude-sonnet-4-6" */
   model: string
-  /** Display label e.g. "Claude 3.5 Sonnet" */
+  /** Display label e.g. "Claude Sonnet 4.6" */
   displayName: string
   /** When true, this provider is locked (Shadow Test — must be Ollama) */
   isLocked: boolean
@@ -26,32 +26,19 @@ function buildCompareEngine(
 ): ExecutionEngine {
   const emitter = new ExecutionEventEmitter();
 
-  emitter.on('log:append', (e) => {
+  const logReducer = createLogReducer();
+  const updateColumn = (apply: (logs: string[]) => string[]) => {
     // A cancelled run may still be finishing a node; its output is no longer wanted
     if (executionControl.current === 'cancelled') return;
-    if (e.type === 'log:append') {
-      setCompareLogs(prev => {
-        const updated = prev.map(l => [...l]);
-        updated[index] = [...(updated[index] ?? []), e.message];
-        return updated;
-      });
-    }
+    setCompareLogs(prev => prev.map((logs, i) => (i === index ? apply(logs ?? []) : logs)));
+  };
+
+  emitter.on('log:append', (e) => {
+    updateColumn(logs => logReducer.append(logs, e.message, e.id));
   });
 
   emitter.on('log:update', (e) => {
-    if (executionControl.current === 'cancelled') return;
-    if (e.type === 'log:update') {
-      setCompareLogs(prev => {
-        const updated = prev.map(l => [...l]);
-        const logs = updated[index] ?? [];
-        const idx = e.index === 'last' ? logs.length - 1 : e.index;
-        if (idx >= 0 && idx < logs.length) {
-          logs[idx] = e.message;
-        }
-        updated[index] = logs;
-        return updated;
-      });
-    }
+    updateColumn(logs => logReducer.update(logs, e.id, e.message));
   });
 
   return {

@@ -12,24 +12,29 @@ function detectCycles(
 ): Set<Id> {
   const cycleNodes = new Set<Id>();
   const visited = new Set<Id>();
-  const recursionStack = new Set<Id>();
+  // The DFS path from the root to the current node, in order
+  const path: Id[] = [];
+  const onPath = new Set<Id>();
 
   function dfs(nodeId: Id): void {
     visited.add(nodeId);
-    recursionStack.add(nodeId);
+    path.push(nodeId);
+    onPath.add(nodeId);
 
     const neighbors = adjacencyList.get(nodeId) || [];
     for (const neighbor of neighbors) {
       if (!visited.has(neighbor)) {
         dfs(neighbor);
-      } else if (recursionStack.has(neighbor)) {
-        // Found a cycle - mark all nodes in recursion stack as cycle nodes
-        cycleNodes.add(nodeId);
-        cycleNodes.add(neighbor);
+      } else if (onPath.has(neighbor)) {
+        // Back edge: every node on the path from `neighbor` to here is in the cycle
+        for (let i = path.lastIndexOf(neighbor); i < path.length; i++) {
+          cycleNodes.add(path[i]);
+        }
       }
     }
 
-    recursionStack.delete(nodeId);
+    path.pop();
+    onPath.delete(nodeId);
   }
 
   // Run DFS from each unvisited node

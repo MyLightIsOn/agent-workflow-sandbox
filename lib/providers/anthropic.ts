@@ -62,7 +62,7 @@ class AnthropicProvider implements ModelProvider {
         temperature: params.temperature,
         system,
         messages,
-      });
+      }, { signal: params.signal });
 
       // Extract text content from the response
       const content = response.content
@@ -104,7 +104,7 @@ class AnthropicProvider implements ModelProvider {
         system,
         messages,
         stream: true,
-      });
+      }, { signal: params.signal });
 
       let inputTokens = 0;
       let outputTokens = 0;
@@ -176,9 +176,8 @@ class AnthropicProvider implements ModelProvider {
    */
   calculateCost(modelId: string, tokens: TokenUsage): number {
     const modelConfig = getModelConfig(modelId);
-    if (!modelConfig) {
-      throw new Error(`Unknown model: ${modelId}`);
-    }
+    // Unknown models (e.g. newly released ids) cost "unknown", not an error
+    if (!modelConfig) return 0;
 
     const inputCost =
       (tokens.inputTokens / 1_000_000) * modelConfig.inputPricePerMillion;

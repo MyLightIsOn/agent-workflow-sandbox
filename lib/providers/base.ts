@@ -41,6 +41,8 @@ export interface CompletionParams {
   temperature?: number;
   maxTokens?: number;
   apiKey: string;
+  /** Aborts the request (and any stream in flight) when the run is cancelled */
+  signal?: AbortSignal;
 }
 
 /**

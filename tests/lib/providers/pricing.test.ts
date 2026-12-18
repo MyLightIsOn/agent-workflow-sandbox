@@ -30,4 +30,21 @@ describe('pricing table', () => {
       expect(typeof model.outputPricePerMillion).toBe('number')
     })
   })
+
+  it('compare-mode defaults and built-in templates only use models in the table', async () => {
+    const { initialWorkflowState } = await import('@/lib/store/workflow-store')
+    const { BUILT_IN_TEMPLATES } = await import('@/lib/templates/built-in')
+    const used = new Set<string>(initialWorkflowState.compareProviders.map(p => p.model))
+    for (const template of BUILT_IN_TEMPLATES) {
+      for (const node of template.buildWorkflow().nodes) {
+        const data = node.data as { model?: string; judgeModel?: string }
+        if (data.model) used.add(data.model)
+        if (data.judgeModel) used.add(data.judgeModel)
+      }
+    }
+    for (const model of used) {
+      const [provider, id] = model.split('/')
+      expect(getModelConfig(id)?.provider, model).toBe(provider)
+    }
+  })
 })

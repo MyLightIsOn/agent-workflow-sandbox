@@ -1,0 +1,422 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { Edge } from '@xyflow/react';
+import '@/lib/execution/executors/index';
+import { runParallel, type ExecutionEngine } from '@/lib/execution/parallel-runner';
+import { runCompare } from '@/lib/execution/compare-runner';
+import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
+import { registerNodeExecutor } from '@/lib/execution/node-executor';
+import { registerProvider } from '@/lib/providers/registry';
+import type { CompletionParams, ModelProvider, StreamChunk } from '@/lib/providers/base';
+import { buildMessages } from '@/lib/execution/executors/agent-executor';
+import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
+import type { TypedNode } from '@/types';
+
+// End-to-end checks of the path the Run button uses: runParallel with the real
+// executors, a fake LLM provider, and the same log handling as the store.
+
+type Engine = ExecutionEngine;
+
+const makeEngine = (overrides?: Partial<Engine>): Engine => ({
+  emitter: new ExecutionEventEmitter(),
+  control: { current: 'running' },
+  errorRecovery: { current: null },
+  reviewDecision: { current: null },
+  ...overrides,
+});
+
+const node = (id: string, type: string, data: Record<string, unknown> = {}): TypedNode =>
+  ({ id, type, position: { x: 0, y: 0 }, data: { name: id, ...data } } as unknown as TypedNode);
+
+const edge = (source: string, target: string, sourceHandle?: string): Edge =>
+  ({ id: `${source}-${target}`, source, target, sourceHandle });
+
+/** Collects what a run does, applying log events the way the console does. */
+function track(engine: Engine) {
+  const reducer = createLogReducer();
+  const t = {
+    started: [] as string[],
+    errored: [] as string[],
+    outputs: {} as Record<string, string>,
+    logs: [] as string[],
+  };
+  engine.emitter.on('node:start', e => { t.started.push(e.nodeId); });
+  engine.emitter.on('node:error', e => { t.errored.push(e.nodeId); });
+  engine.emitter.on('node:complete', e => { t.outputs[e.nodeId] = e.output; });
+  engine.emitter.on('log:append', e => { t.logs = reducer.append(t.logs, e.message, e.id); });
+  engine.emitter.on('log:update', e => { t.logs = reducer.update(t.logs, e.id, e.message); });
+  return t;
+}
+
+// --- Fake provider -------------------------------------------------------
+
+const calls: CompletionParams[] = [];
+/** Per-model behaviour: reply text, optional delay, optional failure */
+const behaviour: Record<string, { reply?: string; delayMs?: number; fail?: string; hang?: boolean }> = {};
+
+const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  const timer = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('aborted')); });
+});
+
+const fakeProvider: ModelProvider = {
+  name: 'fake',
+  models: [],
+  supportsStreaming: true,
+  async complete(params) {
+    calls.push(params);
+    const b = behaviour[params.model] ?? {};
+    if (b.hang) await wait(60_000, params.signal);
+    if (b.delayMs) await wait(b.delayMs, params.signal);
+    if (b.fail) throw new Error(b.fail);
+    return {
+      content: b.reply ?? `reply from ${params.model}`,
+      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      model: params.model,
+    };
+  },
+  stream(params) {
+    calls.push(params);
+    const b = behaviour[params.model] ?? {};
+    const words = (b.reply ?? `reply from ${params.model}`).split(' ');
+    async function* generate(): AsyncGenerator<StreamChunk> {
+      for (const [i, word] of words.entries()) {
+        await wait(b.delayMs ?? 1, params.signal);
+        yield { delta: (i ? ' ' : '') + word, done: false };
+      }
+      yield { delta: '', done: true, usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } };
+    }
+    return generate();
+  },
+  async validateApiKey() { return true; },
+  // Like a real provider meeting a model id it has no price for
+  calculateCost() { throw new Error('Unknown model'); },
+};
+registerProvider(fakeProvider);
+
+const liveAgent = (id: string, model: string, data: Record<string, unknown> = {}) =>
+  node(id, 'agent', { mode: 'live', model: `fake/${model}`, prompt: 'Do the thing', ...data });
+
+beforeEach(() => {
+  calls.length = 0;
+  for (const key of Object.keys(behaviour)) delete behaviour[key];
+  // getApiKey reads localStorage in the browser
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: () => 'test-key', setItem: () => {}, removeItem: () => {} });
+});
+
+// --- Console output ------------------------------------------------------
+
+describe('console output', () => {
+  it('shows a non-streaming agent reply in place of "Waiting for response"', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    behaviour.plain = { reply: 'the final answer' };
+
+    await runParallel([liveAgent('a', 'plain')], [], engine);
+
+    const line = t.logs.find(l => l.includes('🤖 a'))!;
+    expect(line).toContain('the final answer');
+    expect(line).not.toContain('Waiting for response');
+    expect(t.outputs.a).toBe('the final answer');
+  });
+
+  it('a model with no known price still succeeds, at zero cost', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+
+    const { stats } = await runParallel([liveAgent('a', 'unpriced')], [], engine);
+
+    expect(t.errored).toEqual([]);
+    expect(stats.nodes[0]).toMatchObject({ status: 'completed', costUsd: 0, promptTokens: 10 });
+  });
+
+  it('keeps each agent on its own line when two stream at the same time', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    behaviour.one = { reply: 'alpha alpha alpha alpha', delayMs: 3 };
+    behaviour.two = { reply: 'beta beta beta beta', delayMs: 2 };
+
+    await runParallel(
+      [liveAgent('first', 'one', { streaming: true }), liveAgent('second', 'two', { streaming: true })],
+      [],
+      engine,
+    );
+
+    const first = t.logs.find(l => l.includes('🤖 first'))!;
+    const second = t.logs.find(l => l.includes('🤖 second'))!;
+    expect(first).toContain('alpha alpha alpha alpha');
+    expect(first).not.toContain('beta');
+    expect(second).toContain('beta beta beta beta');
+    expect(second).not.toContain('alpha');
+    expect(first).not.toContain('▌');
+    expect(second).not.toContain('▌');
+  });
+});
+
+// --- Prompt building -----------------------------------------------------
+
+describe('agent prompt', () => {
+  it('replaces {{input}} with the upstream output and sends no separate context', () => {
+    const messages = buildMessages({ prompt: 'Summarise: {{input}} — briefly. Again: {{ input }}' }, ['A', 'B']);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].content).toBe('Summarise: A\n\n---\n\nB — briefly. Again: A\n\n---\n\nB');
+  });
+
+  it('sends upstream output as context when the prompt has no placeholder', () => {
+    const messages = buildMessages({ prompt: 'Summarise the above' }, ['A']);
+    expect(messages.map(m => m.content)).toEqual(['Context:\n\nA', 'Summarise the above']);
+  });
+
+  it('leaves `$` sequences in the input untouched', () => {
+    const messages = buildMessages({ prompt: 'Price: {{input}}' }, ["$& and $1 and $'"]);
+    expect(messages[0].content).toBe("Price: $& and $1 and $'");
+  });
+
+  it('a live agent receives the substituted prompt', async () => {
+    const engine = makeEngine();
+    await runParallel(
+      [node('p', 'prompt', { text: 'quantum computing' }), liveAgent('a', 'm', { prompt: 'Research {{input}} now' })],
+      [edge('p', 'a')],
+      engine,
+    );
+    expect(calls[0].messages).toEqual([{ role: 'user', content: 'Research quantum computing now' }]);
+  });
+});
+
+// --- Memory --------------------------------------------------------------
+
+describe('memory', () => {
+  it('an agent writes its output to its write key and a later agent reads it', async () => {
+    const engine = makeEngine();
+    behaviour.writer = { reply: 'the plan is X' };
+
+    const { memory, auditLog } = await runParallel(
+      [
+        liveAgent('writer', 'writer', { memoryWrite: 'plan' }),
+        liveAgent('reader', 'reader', { memoryRead: ['plan', 'missing'] }),
+      ],
+      [edge('writer', 'reader')],
+      engine,
+    );
+
+    expect(memory.get('plan')).toBe('the plan is X');
+    expect(auditLog.getEntries().some(e => e.type === 'memory-write' && e.nodeId === 'writer')).toBe(true);
+    const readerMessages = calls.find(c => c.model === 'reader')!.messages.map(m => m.content);
+    expect(readerMessages[0]).toBe('Memory:\n\nplan: the plan is X');
+  });
+
+  it('a Memory node in read mode outputs stored values', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+
+    await runParallel(
+      [
+        node('p', 'prompt', { text: 'remember me' }),
+        node('store', 'memory', { name: 'note', scope: 'workflow', keys: [] }),
+        node('recall', 'memory', { name: 'recall', scope: 'workflow', mode: 'read', keys: ['note'] }),
+        node('out', 'result'),
+      ],
+      [edge('p', 'store'), edge('store', 'recall'), edge('recall', 'out')],
+      engine,
+    );
+
+    expect(t.outputs.recall).toBe('remember me');
+    expect(t.outputs.out).toContain('remember me');
+  });
+});
+
+// --- Cancel --------------------------------------------------------------
+
+describe('cancel', () => {
+  it('aborts an LLM call in flight instead of waiting for it', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    behaviour.slow = { hang: true };
+
+    const running = runParallel(
+      [liveAgent('a', 'slow'), node('out', 'result')],
+      [edge('a', 'out')],
+      engine,
+    );
+    await wait(30);
+    expect(calls[0].signal?.aborted).toBe(false);
+
+    const cancelledAt = Date.now();
+    engine.control.current = 'cancelled';
+    await running;
+
+    expect(Date.now() - cancelledAt).toBeLessThan(1000);
+    expect(calls[0].signal?.aborted).toBe(true);
+    expect(t.started).toEqual(['a']);
+  });
+
+  it('stops a stream part-way through', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    behaviour.long = { reply: Array(200).fill('word').join(' '), delayMs: 10 };
+
+    const running = runParallel([liveAgent('a', 'long', { streaming: true })], [], engine);
+    await wait(60);
+    engine.control.current = 'cancelled';
+    await running;
+
+    expect(t.outputs.a).toBeUndefined();
+    expect(calls[0].signal?.aborted).toBe(true);
+  });
+});
+
+// --- Graph validation ----------------------------------------------------
+
+describe('graph validation', () => {
+  it('ignores edges that point at nodes which do not exist', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+
+    await runParallel(
+      [node('p', 'prompt', { text: 'hi' }), node('out', 'result')],
+      [edge('p', 'out'), edge('p', 'ghost'), edge('ghost', 'out')],
+      engine,
+    );
+
+    expect(t.outputs.out).toContain('hi');
+    expect(t.logs.some(l => l.includes('missing nodes'))).toBe(true);
+  });
+
+  it('refuses to run a graph with a non-loop cycle and marks every node in it', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+
+    const { stats } = await runParallel(
+      [node('p', 'prompt', { text: 'hi' }), node('a', 'result'), node('b', 'result'), node('c', 'result')],
+      [edge('p', 'a'), edge('a', 'b'), edge('b', 'c'), edge('c', 'a')],
+      engine,
+    );
+
+    expect(t.started).toEqual([]);
+    expect(t.errored.sort()).toEqual(['a', 'b', 'c']);
+    expect(t.logs.some(l => l.includes('form a cycle'))).toBe(true);
+    expect(stats.nodes.filter(n => n.status === 'error')).toHaveLength(3);
+  });
+});
+
+// --- Error recovery ------------------------------------------------------
+
+describe('error recovery', () => {
+  it('retry runs the failed node again and the run carries on', async () => {
+    let attempts = 0;
+    registerNodeExecutor({
+      type: 'test-fails-once',
+      async execute() {
+        attempts++;
+        if (attempts === 1) throw new Error('first attempt fails');
+        return { output: 'recovered' };
+      },
+    });
+
+    const engine = makeEngine();
+    const t = track(engine);
+    engine.emitter.on('error-recovery:request', () => { engine.errorRecovery.current = 'retry'; });
+
+    const { stats } = await runParallel(
+      [node('flaky', 'test-fails-once'), node('out', 'result')],
+      [edge('flaky', 'out')],
+      engine,
+    );
+
+    expect(attempts).toBe(2);
+    expect(t.outputs.out).toContain('recovered');
+    expect(stats.nodes.filter(n => n.nodeId === 'flaky').map(n => n.status)).toEqual(['error', 'completed']);
+  });
+});
+
+// --- Compare mode --------------------------------------------------------
+
+describe('compare mode', () => {
+  it('a failing provider does not hold up the others, and each column keeps its own log', async () => {
+    behaviour.good = { reply: 'good answer' };
+    behaviour.bad = { fail: 'model exploded' };
+
+    let columns: string[][] = [[], []];
+    const setCompareLogs = (updater: string[][] | ((prev: string[][]) => string[][])) => {
+      columns = typeof updater === 'function' ? updater(columns) : updater;
+    };
+
+    const stats = await runCompare(
+      [
+        { model: 'fake/good', displayName: 'Good', isLocked: false },
+        { model: 'fake/bad', displayName: 'Bad', isLocked: false },
+      ],
+      [node('p', 'prompt', { text: 'q' }), node('a', 'agent', { mode: 'live', prompt: 'answer' }), node('out', 'result')],
+      [edge('p', 'a'), edge('a', 'out')],
+      setCompareLogs,
+      [{ current: 'running' }, { current: 'running' }],
+    );
+
+    expect(columns[0].some(l => l.includes('good answer'))).toBe(true);
+    expect(columns[0].some(l => l.includes('Waiting for response'))).toBe(false);
+    expect(columns[1].some(l => l.includes('model exploded'))).toBe(true);
+    expect(columns[1].at(-1)).toContain('Done');
+    expect(stats[0].nodes.every(n => n.status === 'completed')).toBe(true);
+    expect(stats[1].nodes.find(n => n.nodeId === 'a')?.status).toBe('error');
+  });
+});
+
+// --- Built-in templates --------------------------------------------------
+
+describe('built-in templates', () => {
+  // Mock mode with canned tools: no network, no keys
+  const mockable = (nodes: TypedNode[]) => nodes.map(n => {
+    if (n.type === 'agent') return { ...n, data: { ...n.data, mode: 'mock' } } as TypedNode;
+    if (n.type === 'tool') return { ...n, type: 'test-tool' } as unknown as TypedNode;
+    if (n.type === 'document') return { ...n, data: { ...n.data, content: 'Some document text. More text.' } } as TypedNode;
+    if (n.type === 'router') {
+      const data = n.data as { strategy?: string; routes: Array<{ id: string; label: string }> };
+      if (data.strategy !== 'llm-judge') return n;
+      // LLM-judge needs a live model; keyword routing exercises the same scheduling
+      const routes = data.routes.map((route, i) => ({
+        ...route,
+        condition: { type: 'keyword', keywords: [i === 0 ? 'urgent' : 'never-matches'], matchMode: 'any' },
+      }));
+      return { ...n, data: { ...n.data, strategy: 'keyword', routes } } as TypedNode;
+    }
+    return n;
+  });
+
+  registerNodeExecutor({
+    type: 'test-tool',
+    async execute({ inputs }) { return { output: `tool(${inputs.join('|').slice(0, 20)})` }; },
+  });
+
+  it.each(BUILT_IN_TEMPLATES.map(t => [t.name, t] as const))('%s runs to completion in mock mode', async (_name, template) => {
+    const { nodes, edges } = template.buildWorkflow();
+    const engine = makeEngine({ errorPolicy: 'skip', reviewDecision: undefined });
+    const t = track(engine);
+
+    const { stats } = await runParallel(mockable(nodes), edges, engine);
+
+    expect(t.errored).toEqual([]);
+    expect(t.logs.at(-1)).toContain('Done');
+    expect(stats.nodes.every(n => n.status === 'completed')).toBe(true);
+
+    // At least one Result node is reached
+    const results = nodes.filter(n => n.type === 'result').map(n => n.id);
+    expect(results.some(id => t.outputs[id] !== undefined)).toBe(true);
+
+    // A router runs exactly one of its branches
+    for (const router of nodes.filter(n => n.type === 'router')) {
+      const targets = edges.filter(e => e.source === router.id).map(e => e.target);
+      expect(targets.filter(id => t.started.includes(id))).toHaveLength(1);
+    }
+
+    // A loop runs its body once per iteration
+    for (const loop of nodes.filter(n => n.type === 'loop')) {
+      const max = (loop.data as { maxIterations: number }).maxIterations;
+      const body = edges.filter(e => e.source === loop.id && e.sourceHandle === 'continue').map(e => e.target);
+      for (const id of body) {
+        const runs = t.started.filter(s => s === id).length;
+        expect(runs).toBeGreaterThanOrEqual(1);
+        expect(runs).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+});

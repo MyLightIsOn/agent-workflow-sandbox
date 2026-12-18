@@ -14,6 +14,25 @@ export const memoryExecutor: NodeExecutor = {
     // Determine correct manager based on scope
     const manager = data.scope === 'global' ? globalMemoryInstance : context.workflowMemory;
 
+    if (data.mode === 'read') {
+      // Output the requested keys (or everything) so downstream nodes can use them
+      const all = manager.getAll();
+      const wanted = (data.keys ?? []).filter(key => key.trim() !== '');
+      const keys = wanted.length > 0 ? wanted : Object.keys(all);
+      const found = keys.filter(key => all[key] !== undefined);
+      const format = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
+      // A single value is passed through as-is; several are labelled by key
+      const output = found.length === 1
+        ? format(all[found[0]])
+        : found.map(key => `${key}: ${format(all[key])}`).join('\n\n');
+
+      context.emitter.emit({
+        type: 'log:append',
+        message: `🧠 Memory [${data.name || 'Memory'}]: read ${found.length} of ${keys.length} key(s)`,
+      });
+      return { output };
+    }
+
     // Try to parse input as JSON; store each key-value pair, otherwise store under node name
     let storedCount = 0;
     try {

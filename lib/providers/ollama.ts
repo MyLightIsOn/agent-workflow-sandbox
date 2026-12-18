@@ -199,6 +199,7 @@ export class OllamaProvider implements ModelProvider {
           num_predict: params.maxTokens,
         },
       }),
+      signal: params.signal,
     });
 
     if (!response.ok) {
@@ -244,6 +245,7 @@ export class OllamaProvider implements ModelProvider {
           num_predict: params.maxTokens,
         },
       }),
+      signal: params.signal,
     });
 
     if (!response.ok) {

@@ -3,6 +3,7 @@ import { registerNodeExecutor } from '../node-executor';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
 import type { ToolData } from '@/types/tool';
 import { getTool } from '@/lib/tools/registry';
+import { createLogId } from '../events';
 
 export const toolExecutor: NodeExecutor = {
   type: 'tool',
@@ -13,8 +14,10 @@ export const toolExecutor: NodeExecutor = {
     const kind = (data.kind ?? 'web-search') as string;
     const tool = getTool(kind);
 
+    const logId = createLogId(input.nodeId);
     context.emitter.emit({
       type: 'log:append',
+      id: logId,
       message: `🔧 ${data.name || 'Tool'} [${kind}] — running…`,
     });
 
@@ -32,7 +35,7 @@ export const toolExecutor: NodeExecutor = {
 
     context.emitter.emit({
       type: 'log:update',
-      index: 'last',
+      id: logId,
       message: `🔧 ${data.name || 'Tool'} [${kind}]\n${output.slice(0, 200)}${output.length > 200 ? '…' : ''}`,
     });
 

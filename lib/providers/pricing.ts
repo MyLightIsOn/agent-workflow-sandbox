@@ -1,6 +1,12 @@
 /**
  * Pricing table for LLM models across all providers.
- * Prices are per million tokens in USD as of January 2025.
+ * Prices are per million tokens in USD, last checked December 2026:
+ * - Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+ * - OpenAI: https://developers.openai.com/api/docs/pricing
+ * - Google: https://ai.google.dev/gemini-api/docs/pricing
+ *
+ * Only list model ids that are still served. A model missing from this table
+ * still runs (see `calculateCost` in each provider) but its cost shows as $0.
  */
 
 import type { ModelConfig } from "./base";
@@ -25,22 +31,6 @@ export const openaiModels: ModelConfig[] = [
     inputPricePerMillion: 0.15,
     outputPricePerMillion: 0.60,
   },
-  {
-    id: "gpt-4-turbo",
-    displayName: "GPT-4 Turbo",
-    provider: "openai",
-    contextWindow: 128000,
-    inputPricePerMillion: 10.00,
-    outputPricePerMillion: 30.00,
-  },
-  {
-    id: "gpt-3.5-turbo",
-    displayName: "GPT-3.5 Turbo",
-    provider: "openai",
-    contextWindow: 16385,
-    inputPricePerMillion: 0.50,
-    outputPricePerMillion: 1.50,
-  },
 ];
 
 /**
@@ -51,15 +41,15 @@ export const anthropicModels: ModelConfig[] = [
     id: "claude-opus-4-6",
     displayName: "Claude Opus 4.6",
     provider: "anthropic",
-    contextWindow: 200000,
-    inputPricePerMillion: 15.00,
-    outputPricePerMillion: 75.00,
+    contextWindow: 1000000,
+    inputPricePerMillion: 5.00,
+    outputPricePerMillion: 25.00,
   },
   {
     id: "claude-sonnet-4-6",
     displayName: "Claude Sonnet 4.6",
     provider: "anthropic",
-    contextWindow: 200000,
+    contextWindow: 1000000,
     inputPricePerMillion: 3.00,
     outputPricePerMillion: 15.00,
   },
@@ -68,8 +58,8 @@ export const anthropicModels: ModelConfig[] = [
     displayName: "Claude Haiku 4.5",
     provider: "anthropic",
     contextWindow: 200000,
-    inputPricePerMillion: 0.80,
-    outputPricePerMillion: 4.00,
+    inputPricePerMillion: 1.00,
+    outputPricePerMillion: 5.00,
   },
 ];
 
@@ -78,28 +68,21 @@ export const anthropicModels: ModelConfig[] = [
  */
 export const googleModels: ModelConfig[] = [
   {
-    id: "gemini-2.0-flash-exp",
-    displayName: "Gemini 2.0 Flash (Exp)",
+    id: "gemini-2.5-pro",
+    displayName: "Gemini 2.5 Pro",
     provider: "google",
     contextWindow: 1000000,
-    inputPricePerMillion: 0.00,
-    outputPricePerMillion: 0.00,
-  },
-  {
-    id: "gemini-1.5-pro",
-    displayName: "Gemini 1.5 Pro",
-    provider: "google",
-    contextWindow: 2000000,
+    // Prompts over 200k tokens are billed at a higher rate, not modelled here
     inputPricePerMillion: 1.25,
-    outputPricePerMillion: 5.00,
+    outputPricePerMillion: 10.00,
   },
   {
-    id: "gemini-1.5-flash",
-    displayName: "Gemini 1.5 Flash",
+    id: "gemini-2.5-flash",
+    displayName: "Gemini 2.5 Flash",
     provider: "google",
     contextWindow: 1000000,
-    inputPricePerMillion: 0.075,
-    outputPricePerMillion: 0.30,
+    inputPricePerMillion: 0.30,
+    outputPricePerMillion: 2.50,
   },
 ];
 

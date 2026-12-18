@@ -1,6 +1,6 @@
 /**
  * OpenAI provider implementation.
- * Supports GPT-4o, GPT-4o-mini, GPT-4-turbo, and GPT-3.5-turbo models.
+ * Supports the models listed in `openaiModels` (see pricing.ts).
  */
 
 import OpenAI from "openai";
@@ -48,7 +48,7 @@ class OpenAIProvider implements ModelProvider {
         temperature: params.temperature,
         max_tokens: params.maxTokens,
         stream: false,
-      });
+      }, { signal: params.signal });
 
       const content = response.choices[0]?.message?.content || "";
       const usage: TokenUsage = {
@@ -82,7 +82,7 @@ class OpenAIProvider implements ModelProvider {
         max_tokens: params.maxTokens,
         stream: true,
         stream_options: { include_usage: true },
-      });
+      }, { signal: params.signal });
 
       let totalUsage: TokenUsage | undefined;
 
@@ -144,9 +144,8 @@ class OpenAIProvider implements ModelProvider {
   calculateCost(modelId: string, tokens: TokenUsage): number {
     const modelConfig = this.models.find((m) => m.id === modelId);
 
-    if (!modelConfig) {
-      throw new Error(`Unknown model: ${modelId}`);
-    }
+    // Unknown models (e.g. newly released ids) cost "unknown", not an error
+    if (!modelConfig) return 0;
 
     const inputCost =
       (tokens.inputTokens * modelConfig.inputPricePerMillion) / 1_000_000;
