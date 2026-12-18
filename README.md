@@ -19,7 +19,6 @@ Build workflows by connecting nodes on a canvas — Prompt, Agent, Tool, Router,
 - [Node types reference](#node-types-reference)
 - [Sample workflows](#sample-workflows)
 - [Compare Mode](#compare-mode)
-- [Self-hosting with Supabase](#self-hosting-with-supabase-optional)
 - [Tech stack](#tech-stack)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -91,7 +90,7 @@ To use live mode, open any Agent node's properties panel and switch **Mode** fro
 
 The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance. Nodes can be repositioned by dragging them.
 
-To connect two nodes, hover over a node until connection handles appear. Each node has handles on all four sides — **blue handles are sources** (drag from these to start a connection) and **green handles are targets** (drag to these to complete a connection). You can connect from any side. A visible arrow confirms the connection. Data flows in the direction of the arrow.
+To connect two nodes, drag from the **blue output handle on a node's right edge** to the **green input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
 
 To delete a connection, click on the edge arrow and press Backspace or Delete.
 
@@ -132,9 +131,13 @@ When a node fails, an **error dialog** appears with three options:
 - **Skip** — leave the node in an error state and continue with downstream nodes
 - **Abort** — cancel the entire run and reset all nodes to idle
 
+A run in which a node failed and was skipped is recorded in History as `error`, not `completed`.
+
+A workflow whose connections form a cycle (other than through a Loop node) does not run: the nodes in the cycle are marked with an error that says so.
+
 ### Importing and exporting
 
-Use the **Export** button in the header to download the current workflow as a JSON file. Use **Import** to load a previously saved workflow. Workflows are not persisted automatically — export before closing the tab if you want to keep them.
+Use the **Export** button in the header to download the current workflow as a JSON file named after the workflow. Use **Import** to load a previously saved workflow. The file holds the workflow only: results and node states from the last run are left out. Workflows are not persisted automatically — export or save as a template before closing the tab if you want to keep them.
 
 ---
 
@@ -175,10 +178,14 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 
 | Provider | Models |
 |---|---|
-| OpenAI | gpt-4o, gpt-4o-mini, gpt-4-turbo, gpt-3.5-turbo |
-| Anthropic | claude-opus-4, claude-sonnet-4, claude-haiku-4 |
-| Google AI | gemini-2.0-flash, gemini-1.5-pro, gemini-1.5-flash |
+| OpenAI | gpt-4o, gpt-4o-mini |
+| Anthropic | claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5 |
+| Google AI | gemini-2.5-pro, gemini-2.5-flash |
 | Ollama | Dynamically discovered from your local Ollama installation |
+
+The list and its prices live in `lib/providers/pricing.ts`. A model that is not in the table still runs; its cost is shown as $0.
+
+Write `{{input}}` in a prompt to place the upstream output at that spot. A prompt without the placeholder receives the upstream output as a separate context message before it.
 
 ---
 
@@ -279,9 +286,12 @@ The Memory node provides a named key-value store for passing data between nodes 
 |---|---|
 | Name | Label shown on canvas |
 | Scope | **Workflow** — resets at the start of each run. **Global** — persists across runs within the same browser session. |
-| Keys | Comma-separated list of key names this node manages |
+| Mode | **Write** — stores the incoming text under the node's name (a JSON object is stored one key per field). **Read** — outputs stored values to the next node. |
+| Keys | In read mode, the keys to output (empty reads everything). In write mode, filled in with the keys stored on the last run. |
 
-To use memory in a workflow: add a Memory node, define your key names on it, then reference those keys in any Agent node's **Read Keys** (to inject stored values as context) or **Write Key** (to store the agent's output).
+Agents use memory directly: **Read Keys** are looked up before the model is called and passed to it as a `Memory:` message, and the agent's output is stored under its **Write Key**. Agent keys live in workflow memory, with global memory as a fallback when reading.
+
+The **Memory** tab next to the console shows the values and change history of the current run; the **Audit trail** tab lists router decisions, human reviews and memory writes, and can export them as JSON.
 
 ---
 
@@ -495,14 +505,6 @@ Click **Flip** to swap which lane is treated as the baseline for diff calculatio
 
 ---
 
-## Self-hosting with Supabase (optional)
-
-Supabase adds persistent run history, annotations, and shareable snapshots. Without it, the app runs fully in-browser with no backend required.
-
-Copy `.env.local.example` to `.env.local`, fill in your Supabase project URL and anon key, then run `docker-compose up`. The app auto-detects the Supabase backend at startup and enables history features when a connection is found.
-
----
-
 ## Tech stack
 
 | Layer | Technology |
@@ -512,7 +514,7 @@ Copy `.env.local.example` to `.env.local`, fill in your Supabase project URL and
 | Styling | Tailwind CSS 4, shadcn/ui |
 | LLM SDKs | `openai`, `@anthropic-ai/sdk`, `@google/generative-ai` |
 | Document parsing | `pdfjs-dist` |
-| Backend (optional) | Supabase (Postgres + auth + storage) |
+| Run history and templates | SQLite via `better-sqlite3` (`data/runs.db`, created on first use) |
 | Tests | Vitest |
 | Package manager | pnpm |
 | Deployment | Vercel |
@@ -525,12 +527,12 @@ Copy `.env.local.example` to `.env.local`, fill in your Supabase project URL and
 |---|---|---|
 | 1 | Compare Mode — run N providers simultaneously | Shipped |
 | 1 | Shadow Test Mode — diff local vs frontier models | Shipped |
-| 2 | Qualitative Annotation — rate and annotate outputs | Planned |
-| 2 | Run Observability — latency, tokens, cost per node | Planned |
-| 3 | Run History — persistent log with filters and trends | Planned |
+| 2 | Qualitative Annotation — rate and annotate runs from the History drawer | Shipped |
+| 2 | Run Observability — latency, tokens, cost per node | Shipped |
+| 3 | Run History — persistent log with filters and trends | Shipped |
 | 3 | Shareable Snapshots — export runs as HTML or URL | Planned |
 | 4 | Prompt Versioning — track prompt changes across runs | Planned |
-| 4 | Template Library — curated community workflow templates | Planned |
+| 4 | Template Library — built-in and user-saved workflow templates | Shipped |
 
 ---
 

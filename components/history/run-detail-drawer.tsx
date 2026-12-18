@@ -4,8 +4,6 @@ import { parseWorkflowJSON } from '@/lib/parseWorkflow';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
-import type { TypedNode } from '@/types';
-import type { Edge } from '@xyflow/react';
 
 interface RunOutput {
   id: string;

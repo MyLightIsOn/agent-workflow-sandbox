@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 inference-sandbox is a visual, node-based editor for designing, executing, and evaluating multi-agent AI workflows. Built with Next.js, React Flow, and TypeScript.
 
-Previously named `dnd-ai-prototype`. See `docs/superpowers/specs/` for design specs.
+The project was previously named `dnd-ai-prototype`; a local checkout directory may still carry that name, but the package, repository and app are `inference-sandbox`. See `docs/superpowers/specs/` for design specs.
 
 ## Common Commands
 
@@ -30,15 +30,29 @@ pnpm typecheck     # TypeScript type check
 
 Unit tests live in `tests/`. Manual test scenarios are in `docs/TESTING_GUIDE.md`.
 
+`tests/lib/execution/run-path.test.ts` and `tests/lib/store/workflow-store-run.test.ts` drive the same path as the Run button (real executors, a fake LLM provider, every built-in template in mock mode). Extend them when changing the runner, the store's run lifecycle, or an executor.
+
+### Environment
+
+Copy `.env.example` to `.env.local`. All values are optional; without keys, agents run in mock mode. The app reads exactly these names:
+
+- `NEXT_PUBLIC_OPENAI_API_KEY`, `NEXT_PUBLIC_ANTHROPIC_API_KEY`, `NEXT_PUBLIC_GOOGLE_API_KEY`: LLM keys, read in the browser (the `NEXT_PUBLIC_` prefix is required; they are inlined into the client bundle)
+- `NEXT_PUBLIC_OLLAMA_BASE_URL`: optional, defaults to `http://localhost:11434`
+- `BRAVE_API_KEY`: server-side only, used by the web-search tool route
+
+A key from the environment takes priority over one saved in Settings. Placeholder values from the template are ignored.
+
+`better-sqlite3` is a native module; it is listed under `pnpm.onlyBuiltDependencies` in `package.json` so pnpm builds it on install.
+
 ## Architecture
 
 ### Core Execution Model
 
 The application uses a **DAG (Directed Acyclic Graph) execution model**:
 
-1. **Topological Sorting** (`lib/topoSort.ts`): Before execution, nodes are sorted topologically to ensure dependencies execute before dependents. The system detects cycles and prevents execution if found.
+1. **Topological Sorting** (`lib/topoSort.ts`): Before execution, nodes are sorted topologically to ensure dependencies execute before dependents. Loop back-edges (body → loop) are set aside first. Any other cycle stops the run before it starts: every node in the cycle is marked `error` and the console names them. Edges that point at missing nodes are ignored with a warning.
 
-2. **Parallel Execution** (`lib/execution/parallel-runner.ts`): Nodes are grouped into levels by `lib/execution/levels.ts`. All nodes within the same level execute concurrently; levels execute in sequence. Each node:
+2. **Parallel Execution** (`lib/execution/parallel-runner.ts`): The runner executes in waves. Each wave runs every node whose dependencies are satisfied, concurrently; for a plain DAG the waves are the levels from `lib/execution/levels.ts`. Router decisions and loop iterations are resolved wave by wave, so only the selected branch is scheduled and loop bodies re-run. Each node:
    - Gathers outputs from all incoming edges (dependencies)
    - Processes its logic (agent, tool, router, loop, etc.)
    - Stores its output for downstream nodes
@@ -69,12 +83,12 @@ Each node type has its own data structure in `types/`:
 - `types/tool.ts` - ToolData (name, kind, config)
 - `types/router.ts` - RouterData (name, strategy, routes, executionState)
 - `types/loop.ts` - LoopData (name, maxIterations, breakCondition, executionState)
-- `types/memory.ts` - MemoryData (name, scope, keys)
+- `types/memory.ts` - MemoryData (name, scope, mode, keys)
 - `types/human-review.ts` - HumanReviewData (name, instructions, mode, multiReview settings)
 - `types/output.ts` - OutputData (name, preview)
 - `types/run.ts` - StoredRun, StoredRunOutput (run history persistence)
 - `types/annotation.ts` - Annotation (thumbs, rating, notes, runId, provider)
-- `types/run-metrics.ts` - NodeMetric, ProviderMetrics, RunStats (observability)
+- `types/stats.ts` - NodeStats, RunStats (observability)
 
 All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling.
 
@@ -86,11 +100,12 @@ Global state is managed by a **Zustand store** at `lib/store/workflow-store.ts` 
 - `logs`: Console output
 - `compareMode` / `compareProviders` / `compareLogs`: Compare mode state
 - `runStats` / `statsOpen`: Observability panel
+- `runMemory` / `runAuditLog`: Memory and audit log of the current (or last) single run, shown in the Memory and Audit trail tabs
 - `workflowName`: Editable name displayed in the header
 - `currentError`: Error dialog state
 - `settingsOpen`: Settings modal visibility
 
-Components read from the store with selectors; `app/page.tsx` calls store actions directly for execution control. The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
+Components read from the store with selectors; `app/page.tsx` calls store actions directly for execution control. The store's `run` / `pause` / `resume` / `cancel` actions own the whole run lifecycle: each run gets its own control object, and `cancel` detaches the run's event bridge immediately. The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
 
 ### Component Organization
 
@@ -109,19 +124,29 @@ components/
   palette/              # Left sidebar with draggable node templates
   properties/           # Right sidebar for editing selected node (per-type panels)
   console/              # Execution log panel with auto-scroll
+  run-panel/            # Bottom panel tabs: Console | Memory | Audit trail
+  memory-inspector/     # Values and change history of the run's memory
+  audit-trail/          # Router decisions, human reviews, memory writes (JSON export)
   compare-console/      # N-column compare log panel with word/sentence diff overlay
   toolbar/              # Top toolbar + CompareControls
   header.tsx            # Workflow name input + Toolbar
   settings/             # API key management modal
   error-dialog.tsx      # Error recovery dialog (Retry, Skip, Abort)
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
-  annotation/           # Rating bar (👍/👎, stars, notes) + CSV export
+  annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer
+  history/              # StatsBar, TrendCharts, RunTable, RunDetailDrawer
+  nav/                  # Top nav bar (Editor | History | Templates)
   templates/            # TemplateCard, SaveTemplateModal
   ui/                   # shadcn/ui components
 
 lib/
   execution/
-    parallel-runner.ts  # DAG execution engine — levels, pause/resume/cancel, metrics
+    parallel-runner.ts  # DAG execution engine — waves, branching, pause/resume/cancel, metrics
+    node-executor.ts    # NodeExecutor interface + registry; shared ExecutionStatus/RunOptions types
+    executors/          # One executor per node type
+    events.ts           # ExecutionEventEmitter, log line ids (createLogId, createLogReducer)
+    memory-manager.ts   # MemoryManager class (workflow + global scopes)
+    audit-log.ts        # AuditLog class
     levels.ts           # Groups nodes into parallel execution levels
     compare-runner.ts   # N-provider parallel compare runs
     route-evaluator.ts  # Router strategy evaluation (keyword, sentiment, LLM-judge, JSON)
@@ -138,20 +163,20 @@ lib/
   templates/
     built-in.ts         # BUILT_IN_TEMPLATES static array (11 entries)
   storage/              # API key management (localStorage)
-  memory/               # MemoryManager class
-  audit/                # AuditLog class
-  supabase/             # Optional Supabase client
+  annotation/           # Annotation storage (localStorage) and CSV/JSON export
+  node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
   topoSort.ts           # Topological sort + cycle detection
-  exportJSON.ts         # Workflow download
-  importJSON.ts         # Workflow file import
-  parseWorkflow.ts      # Pure workflow JSON parsing (testable)
+  exportJSON.ts         # Workflow download (named after the workflow, without run state)
+  importJSON.ts         # Reads a workflow file; returns a result instead of alerting
+  parseWorkflow.ts      # Pure workflow JSON parsing, stripRunState, workflowFileName
 ```
 
 ### JSON Flow Format
 
-Workflows are saved/loaded as JSON with this structure:
+Workflows are saved/loaded as JSON with this structure (`name` is optional; last-run fields such as `executionState` are stripped on export and on import):
 ```json
 {
+  "name": "My workflow",
   "nodes": [
     {
       "id": "unique-id",
@@ -175,8 +200,8 @@ Workflows are saved/loaded as JSON with this structure:
 
 1. User drags PaletteItem from left sidebar (`components/palette-item/`)
 2. Palette item encodes node type + metadata in `dataTransfer`
-3. ViewPort's `onDrop` handler (`components/viewport/index.tsx:62-94`):
-   - Converts screen coordinates to flow position
+3. ViewPort's `onDrop` handler (`components/viewport/index.tsx`):
+   - Passes `event.clientX/clientY` straight to `screenToFlowPosition` (it already accounts for the canvas offset) and centres the card header under the cursor
    - Generates unique ID
    - Creates new node with default data
    - Adds to nodes array
@@ -191,9 +216,9 @@ Workflows are saved/loaded as JSON with this structure:
 When implementing streaming LLM calls:
 1. Use `AsyncIterableIterator<string>` for the stream
 2. Accumulate tokens in a buffer for complete response storage
-3. Update logs incrementally with `setLogs(logs => [...logs.slice(0, -1), updatedLine])`
+3. Append the line once with `log:append` and an `id` from `createLogId(nodeId)`, then replace it with `log:update` using the same id. Never update "the last line": nodes in the same wave run concurrently
 4. Add streaming cursor (`▌`) to show active streaming
-5. Check `executionControl.current` for cancellation during streaming
+5. Pass `context.signal` to the provider call and check it (and `executionControl.current`) inside the streaming loop. The runner aborts the signal when the run is cancelled
 6. Handle errors by catching and showing error dialog
 
 ### Console Auto-Scroll Behavior
@@ -201,15 +226,15 @@ The console (`components/console/index.tsx`) implements smart auto-scrolling:
 - Auto-scrolls during streaming to show latest output
 - Detects manual user scrolling and disables auto-scroll
 - Re-enables auto-scroll when user scrolls to bottom
-- Uses `scrollHeight - scrollTop - clientHeight < 10` threshold
+- Uses `scrollHeight - scrollTop - clientHeight < 1` threshold (4 px in compare columns)
 
 ### Error Recovery Flow
 1. When node execution throws error, set `executionState: 'error'` and `executionError: message`
 2. Call `setCurrentError({ nodeId, nodeName, message })` to show error dialog
-3. Set `executionControl.current = 'paused'` to halt execution
-4. Wait for user action via `errorRecoveryAction.current`
+3. The runner emits `error-recovery:request` and waits on `errorRecoveryAction.current` (compare mode uses `errorPolicy: 'skip'` and never asks)
+4. The error dialog sets `errorRecoveryAction.current`
 5. Handle action:
-   - **retry**: Reset node to 'idle', re-execute from same node
+   - **retry**: The node is left un-executed and the next wave runs it again
    - **skip**: Leave node in 'error', continue to next node
    - **abort**: Reset all nodes, exit execution loop
 
@@ -232,17 +257,12 @@ Always use functional updates for React state to ensure latest state is used.
    - Include `executionState?: 'idle' | 'executing' | 'completed' | 'error'`
    - Include `executionError?: string` for error messages
 2. Export from `types/index.ts` and add to `NodeData` union in `types/graph.ts`
-3. Create node component in `components/nodes/index.tsx` using `NodeChrome` wrapper
-   - Pass `executionState` to NodeChrome for visual state display
-4. Add to `nodeTypes` export in same file
-5. Create properties panel in `components/properties/your-type-properties.tsx`
-6. Add to properties router in `components/properties/index.tsx`
-7. Add palette item in `components/palette/index.tsx` with appropriate icon
-8. Update `lib/execution/parallel-runner.ts` execution logic to handle new type
-   - Add case to the main node dispatch switch
-   - Update node state to 'executing' before processing
-   - Update node state to 'completed' or 'error' after processing
-   - Handle errors with try/catch and error recovery flow
+3. Create the canvas component in `components/nodes/your-type-node.tsx` using the `NodeChrome` wrapper
+   - Pass `executionState` and `executionError` to NodeChrome for visual state display
+4. Create the properties panel in `components/properties/your-type-properties.tsx`
+5. Write an executor in `lib/execution/executors/your-type-executor.ts` implementing `NodeExecutor` (`execute()` returns `{ output, dataPatch? }`; throw to fail the node) and import it from `lib/execution/executors/index.ts`
+6. Register the type in `lib/node-types/built-in/your-type.tsx` with `registerNodeType({ type, palette, executor, canvasComponent, propertiesComponent })` and import it from `lib/node-types/built-in/index.ts`. The palette, the canvas `nodeTypes` map and the properties router all read from this registry
+7. The runner sets `executing` / `completed` / `error` states and handles error recovery for every executor; only branching nodes (router, loop) need changes in `parallel-runner.ts`
 
 ### Execution Flow Walkthrough
 
@@ -256,7 +276,7 @@ When user clicks "Run":
      - **Prompt**: Returns text directly
      - **Document**: Returns file content (PDF extraction if needed)
      - **Chunker**: Splits input into chunks using chosen strategy
-     - **Agent** (Mock): Returns random string
+     - **Agent** (Mock): Returns a canned response that echoes the prompt
      - **Agent** (Live): Calls real LLM provider API — streaming, cost tracking, error recovery
      - **Tool**: Dispatches to real integration (web-search, http, code-exec, database)
      - **Router**: Evaluates routes, executes only the matching branch
@@ -272,12 +292,12 @@ When user clicks "Run":
 **Execution Controls:**
 - **Pause**: Sets status to 'paused', completes current node, waits for resume
 - **Resume**: Changes status back to 'running', continues with next node
-- **Cancel**: Sets status to 'cancelled', resets all nodes to 'idle', stops execution
+- **Cancel**: Sets status to 'cancelled', aborts LLM requests in flight, resets all nodes to 'idle', stops execution
 
 **Error Recovery:**
 - On error: Pause execution, show error dialog with node name and message
 - **Retry**: Re-execute the failed node after user fixes the issue
-- **Skip**: Continue to next nodes, leave failed node in error state
+- **Skip**: Continue to next nodes, leave failed node in error state (the run is saved to History as `error`)
 - **Abort**: Cancel entire workflow, reset all nodes to idle
 
 ### React Flow Integration
@@ -286,7 +306,8 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - `ReactFlowProvider` wraps entire app in `app/page.tsx`
 - `useReactFlow` hook in ViewPort provides `screenToFlowPosition` for drop handling
 - Node positions are absolute coordinates, managed by React Flow
-- Edges automatically route between node handles (top = source, bottom = target)
+- Handle convention: input (green, target) on the left edge, output (blue, source) on the right edge. Router routes leave from the right, with the default route at the bottom; Loop has `continue` on the right and `exit` at the bottom. `NodeChrome` keeps the older handle ids (`top-source`, `bottom-target`, …) as invisible, non-connectable handles so saved workflows still render
+- Node cards have a fixed width of 240px (`NODE_CARD_CLASS`); template positions assume it
 
 ## Technology Stack
 
@@ -358,24 +379,26 @@ The application supports multiple LLM providers through a unified abstraction la
 ### Provider Architecture
 - **Base Interface** (`lib/providers/base.ts`): Defines common methods for all providers
   - `complete()`: Non-streaming completion
-  - `completeStream()`: Streaming completion (returns AsyncIterableIterator)
-  - `testConnection()`: Validates API key
+  - `stream()`: Streaming completion (returns `AsyncIterator<StreamChunk>`)
+  - `validateApiKey()`: Validates API key
+  - `calculateCost()`: Cost from token usage; returns 0 for a model that is not in the pricing table
+  - `CompletionParams.signal`: `AbortSignal` that every provider passes to its SDK or `fetch` call
 - **Registry** (`lib/providers/registry.ts`): Centralized provider lookup by ID
 - **Pricing** (`lib/providers/pricing.ts`): Cost calculation for all models
 
 ### Supported Providers
-1. **OpenAI** (4 models): gpt-4o, gpt-4o-mini, gpt-4-turbo, gpt-3.5-turbo
-2. **Anthropic** (3 models): claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5
-3. **Google AI** (3 models): gemini-2.0-flash-exp, gemini-1.5-pro, gemini-1.5-flash
+1. **OpenAI** (2 models): gpt-4o, gpt-4o-mini
+2. **Anthropic** (3 models): claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5-20251001
+3. **Google AI** (2 models): gemini-2.5-pro, gemini-2.5-flash
 4. **Ollama** (local models): Dynamic model discovery, no API key required
 
 ### Agent Execution Modes
-- **Mock Mode**: Returns random strings, no API calls, free
+- **Mock Mode**: Returns a canned response, no API calls, free
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 
 ### Adding a New Provider
-1. Create provider class implementing `LLMProvider` interface in `lib/providers/your-provider.ts`
-2. Implement `complete()`, `completeStream()`, and `testConnection()` methods
+1. Create provider class implementing the `ModelProvider` interface in `lib/providers/your-provider.ts`
+2. Implement `complete()`, `stream()`, `validateApiKey()` and `calculateCost()`, passing `params.signal` through
 3. Add pricing info to `lib/providers/pricing.ts`
 4. Register in `lib/providers/index.ts` with `registerProvider()`
 5. Add to model selector in agent properties UI
@@ -413,7 +436,7 @@ Multi-model LLM support, document processing, streaming, error recovery, and exe
 
 Key features:
 - 4 LLM providers (OpenAI, Anthropic, Google AI, Ollama)
-- 14 models supported
+- 7 hosted models plus any local Ollama model
 - Document upload with PDF extraction
 - Document chunking (fixed and semantic)
 - Streaming token display
@@ -436,9 +459,9 @@ Advanced router and loop features. Key features:
 
 ### Phase 2C - Complete ✅
 Memory, human oversight, and audit trail. Key features:
-- **Memory system**: `MemoryManager` class with global and workflow-scoped namespaces; Memory node type for read/write operations; Memory Inspector panel in the properties sidebar; Memory visualization overlay on the canvas
+- **Memory system**: `MemoryManager` class with global and workflow-scoped namespaces; Memory node with write and read modes; agent Read Keys / Write Key; Memory Inspector in the Memory tab next to the console; Memory visualization overlay on the canvas
 - **Human Review node**: Single and multi-reviewer support; approval rules (1-of-N, all-must-approve, M-of-N); edit-and-approve mode allowing reviewers to modify content before passing it downstream
-- **Audit Trail**: `AuditLog` class capturing every node execution event; Audit viewer UI with filtering and search; JSON export of the full audit log
+- **Audit Trail**: `AuditLog` class recording router decisions, human reviews and memory writes; Audit trail tab next to the console with search; JSON export of the full audit log
 
 ### Phase 3 (Run History) - Complete ✅
 SQLite-backed run history and observability. Key features:
@@ -446,7 +469,7 @@ SQLite-backed run history and observability. Key features:
 - **History page** (`/history`): StatsBar, TrendCharts (recharts), RunTable with search/filter/pagination, RunDetailDrawer
 - **Run export/import**: JSON round-trip for sharing runs
 - **ObservabilityPanel**: Per-node timing, token counts, cost per provider (shown via Stats toolbar button)
-- **AnnotationBar**: 👍/👎, 1–5 stars, freetext notes — persisted to localStorage, CSV export
+- **AnnotationBar**: 👍/👎, 1–5 stars, freetext notes on a run, in the History drawer — persisted to localStorage, CSV export
 
 ### Phase 4 (Templates) - Complete ✅
 Workflow template system. Key features:
@@ -457,7 +480,7 @@ Workflow template system. Key features:
 - **Fresh IDs on load**: Node/edge IDs regenerated on each load to prevent collisions
 
 ### Future Phases
-- **Phase 5**: Collaboration — shareable run URLs, multi-user annotations, Supabase-backed persistence
+- **Phase 5**: Collaboration — shareable run URLs, multi-user annotations, hosted persistence (see issue #37 for the open deployment decision)
 - **Phase 6**: E2E testing infrastructure (Playwright) — deferred until product stabilised
 
 ## Development Notes

@@ -7,6 +7,7 @@ import { MemoryManager } from "./memory-manager";
 import { AuditLog } from "./audit-log";
 import '@/lib/execution/executors/index'; // register all executors
 import { getNodeExecutor } from './node-executor';
+import type { ExecutionStatus, ReviewDecisionResult, RunOptions } from './node-executor';
 import { ExecutionEventEmitter } from './events';
 
 /**
@@ -62,26 +63,7 @@ function getEdgeSelection(
   return 'selected';
 }
 
-export type ExecutionStatus = 'idle' | 'running' | 'paused' | 'cancelled';
-
-type ReviewDecisionResult = {
-  decision: 'approved' | 'rejected';
-  editedContent?: string;
-};
-
-/**
- * Per-invocation options for runParallel.
- * Intended for compare-mode runs where all agent nodes should use a single provider override.
- * Non-agent nodes (prompt, document, chunker, result, tool, loop) are unaffected by these options.
- */
-export interface RunOptions {
-  /**
-   * When set, all agent nodes use this model string instead of their configured agentData.model.
-   * Format: "provider/model-id" (e.g. "anthropic/claude-sonnet-4-6").
-   * Must be a non-empty string with a "/" separator or an error will be thrown.
-   */
-  providerOverride?: string
-}
+export type { ExecutionStatus, RunOptions };
 
 /**
  * Execution engine: decoupled control objects and event emitter.
