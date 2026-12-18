@@ -1,10 +1,15 @@
 // app/api/search/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { cleanEnvValue } from "@/lib/storage/api-keys";
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.BRAVE_API_KEY;
+  // A placeholder left over from .env.example counts as not configured
+  const apiKey = cleanEnvValue(process.env.BRAVE_API_KEY);
   if (!apiKey) {
-    return NextResponse.json({ error: "BRAVE_API_KEY not configured" }, { status: 500 });
+    return NextResponse.json(
+      { error: "BRAVE_API_KEY not configured. Set it in .env.local and restart the dev server." },
+      { status: 500 },
+    );
   }
 
   let body: { query: string; maxResults?: number; includeDomains?: string; excludeDomains?: string };
