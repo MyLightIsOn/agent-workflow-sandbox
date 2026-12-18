@@ -27,6 +27,8 @@ function buildCompareEngine(
   const emitter = new ExecutionEventEmitter();
 
   emitter.on('log:append', (e) => {
+    // A cancelled run may still be finishing a node; its output is no longer wanted
+    if (executionControl.current === 'cancelled') return;
     if (e.type === 'log:append') {
       setCompareLogs(prev => {
         const updated = prev.map(l => [...l]);
@@ -37,6 +39,7 @@ function buildCompareEngine(
   });
 
   emitter.on('log:update', (e) => {
+    if (executionControl.current === 'cancelled') return;
     if (e.type === 'log:update') {
       setCompareLogs(prev => {
         const updated = prev.map(l => [...l]);
@@ -55,7 +58,9 @@ function buildCompareEngine(
     emitter,
     control: executionControl,
     errorRecovery: { current: null },
-    reviewDecision: { current: null },
+    // Nobody is watching N columns at once: skip failed nodes instead of
+    // waiting on a dialog, and auto-approve Human Review nodes.
+    errorPolicy: 'skip',
   };
 }
 
