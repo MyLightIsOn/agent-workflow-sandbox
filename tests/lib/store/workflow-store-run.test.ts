@@ -1,0 +1,193 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { useWorkflowStore, initialWorkflowState } from '@/lib/store/workflow-store';
+import { registerNodeExecutor } from '@/lib/execution/node-executor';
+import type { TypedNode } from '@/types';
+import type { Edge } from '@xyflow/react';
+
+// Drives the store's `run` action exactly as the editor's Run button does:
+// the page calls `run()` and nothing else.
+
+const getStore = () => useWorkflowStore.getState();
+
+// A node that stays busy until the test releases it
+let releaseSlowNode: () => void = () => {};
+registerNodeExecutor({
+  type: 'test-slow',
+  async execute() {
+    await new Promise<void>(resolve => { releaseSlowNode = resolve; });
+    return { output: 'slow done' };
+  },
+});
+
+const node = (id: string, type: string, data: Record<string, unknown> = {}): TypedNode =>
+  ({ id, type, position: { x: 0, y: 0 }, data: { name: id, ...data } } as unknown as TypedNode);
+
+const edge = (source: string, target: string, sourceHandle?: string): Edge =>
+  ({ id: `${source}-${target}`, source, target, sourceHandle });
+
+const simpleWorkflow = () => ({
+  nodes: [node('prompt', 'prompt', { text: 'hello' }), node('result', 'result')],
+  edges: [edge('prompt', 'result')],
+});
+
+const slowWorkflow = () => ({
+  nodes: [node('slow', 'test-slow'), node('result', 'result')],
+  edges: [edge('slow', 'result')],
+});
+
+const stateOf = (id: string) =>
+  getStore().nodes.find(n => n.id === id)?.data.executionState;
+
+beforeEach(async () => {
+  // Make sure nothing from a previous test is still in flight
+  getStore().cancel();
+  releaseSlowNode();
+  useWorkflowStore.setState({ ...initialWorkflowState });
+  // History auto-save is fire-and-forget; there is no server in unit tests
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
+});
+
+describe('workflow store: run', () => {
+  it('runs the workflow from an idle store and returns to idle', async () => {
+    useWorkflowStore.setState(simpleWorkflow());
+
+    const running = getStore().run();
+    expect(getStore().executionStatus).toBe('running');
+    await running;
+
+    expect(getStore().executionStatus).toBe('idle');
+    expect(stateOf('prompt')).toBe('completed');
+    expect(stateOf('result')).toBe('completed');
+    expect(getStore().logs.some(l => l.includes('hello'))).toBe(true);
+    expect(getStore().logs.at(-1)).toContain('Done');
+    expect(getStore().runStats).toHaveLength(1);
+  });
+
+  it('saves the run to history', async () => {
+    useWorkflowStore.setState(simpleWorkflow());
+    await getStore().run();
+
+    const fetchMock = vi.mocked(fetch);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/runs');
+    const body = JSON.parse((init as RequestInit).body as string);
+    expect(body.status).toBe('completed');
+    expect(body.outputs).toHaveLength(2);
+  });
+
+  it('can run again after a run finishes', async () => {
+    useWorkflowStore.setState(simpleWorkflow());
+    await getStore().run();
+    await getStore().run();
+
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    expect(stateOf('result')).toBe('completed');
+  });
+
+  it('ignores a second run while one is in flight', async () => {
+    useWorkflowStore.setState(slowWorkflow());
+
+    const first = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+
+    await getStore().run(); // returns immediately
+    expect(getStore().executionStatus).toBe('running');
+    expect(getStore().logs.filter(l => l.includes('Executing')).length).toBe(1);
+
+    releaseSlowNode();
+    await first;
+    expect(getStore().executionStatus).toBe('idle');
+    expect(stateOf('result')).toBe('completed');
+  });
+
+  it('clears the route a router took on the previous run', async () => {
+    const router = node('router', 'router', {
+      strategy: 'keyword',
+      routes: [
+        { id: 'a', label: 'A', condition: { type: 'keyword', keywords: ['alpha'], matchMode: 'any' } },
+        { id: 'b', label: 'B', condition: { type: 'keyword', keywords: ['beta'], matchMode: 'any' } },
+      ],
+    });
+    useWorkflowStore.setState({
+      nodes: [node('prompt', 'prompt', { text: 'alpha' }), router, node('on-a', 'result'), node('on-b', 'result')],
+      edges: [edge('prompt', 'router'), edge('router', 'on-a', 'a'), edge('router', 'on-b', 'b')],
+    });
+
+    await getStore().run();
+    expect(stateOf('on-a')).toBe('completed');
+    expect(stateOf('on-b')).toBe('idle');
+
+    getStore().updateNodeData('prompt', { text: 'beta' });
+    await getStore().run();
+    expect(stateOf('on-a')).toBe('idle');
+    expect(stateOf('on-b')).toBe('completed');
+    expect((getStore().nodes.find(n => n.id === 'router')?.data as { executedRoute?: string }).executedRoute).toBe('b');
+  });
+});
+
+describe('workflow store: pause, resume, cancel', () => {
+  it('cancel stops the run even while a node is busy, and a new run can start', async () => {
+    useWorkflowStore.setState(slowWorkflow());
+
+    const first = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+
+    getStore().cancel();
+    expect(getStore().executionStatus).toBe('idle');
+    expect(stateOf('slow')).toBe('idle');
+
+    // The busy node finishing later must not leak into the UI or run downstream nodes
+    releaseSlowNode();
+    await first;
+    expect(stateOf('slow')).toBe('idle');
+    expect(stateOf('result')).toBe('idle');
+    expect(getStore().executionStatus).toBe('idle');
+
+    useWorkflowStore.setState(simpleWorkflow());
+    await getStore().run();
+    expect(stateOf('result')).toBe('completed');
+  });
+
+  it('pause holds the run before the next node; resume continues it', async () => {
+    useWorkflowStore.setState(slowWorkflow());
+
+    const running = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+
+    getStore().pause();
+    expect(getStore().executionStatus).toBe('paused');
+    releaseSlowNode();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('completed'));
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(stateOf('result')).toBe('idle');
+
+    getStore().resume();
+    expect(getStore().executionStatus).toBe('running');
+    await running;
+    expect(stateOf('result')).toBe('completed');
+  });
+
+  it('a human review request is answered through setReviewDecision', async () => {
+    useWorkflowStore.setState({
+      nodes: [
+        node('prompt', 'prompt', { text: 'draft' }),
+        node('review', 'human-review', { reviewMode: 'approve-reject' }),
+        node('result', 'result'),
+      ],
+      edges: [edge('prompt', 'review'), edge('review', 'result')],
+    });
+
+    const running = getStore().run();
+    await vi.waitFor(() => expect(getStore().reviewRequest).not.toBeNull());
+    expect(getStore().reviewRequest?.content).toBe('draft');
+
+    // What the modal does on Approve
+    getStore().setReviewDecision({ decision: 'approved' });
+    getStore().setReviewRequest(null);
+
+    await running;
+    expect(stateOf('result')).toBe('completed');
+    expect(getStore().reviewRequest).toBeNull();
+  });
+});
