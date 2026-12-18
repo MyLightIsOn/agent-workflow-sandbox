@@ -19,7 +19,7 @@ function Header({
   onCancel: () => void;
   onClear: () => void;
   onExport: () => void;
-  onImport: React.ChangeEventHandler<HTMLInputElement>;
+  onImport: (file: File) => void;
   onSaveAsTemplate: () => void;
 }) {
   const executionStatus = useWorkflowStore(s => s.executionStatus);
