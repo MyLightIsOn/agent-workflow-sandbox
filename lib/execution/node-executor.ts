@@ -40,6 +40,8 @@ export interface ExecutorContext {
   loopExited: Record<string, boolean>;
   options?: RunOptions;
   reviewDecision?: { current: ReviewDecisionResult | null };
+  /** Aborted when the run is cancelled; pass it to anything that can be interrupted */
+  signal?: AbortSignal;
 }
 
 export interface NodeExecutionResult {

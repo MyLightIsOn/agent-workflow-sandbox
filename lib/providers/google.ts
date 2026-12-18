@@ -81,7 +81,7 @@ class GoogleProvider implements ModelProvider {
       const result = await modelToUse.generateContent({
         contents,
         generationConfig,
-      });
+      }, { signal: params.signal });
 
       const response = result.response;
       const text = response.text();
@@ -138,7 +138,7 @@ class GoogleProvider implements ModelProvider {
       const result = await model.generateContentStream({
         contents,
         generationConfig,
-      });
+      }, { signal: params.signal });
 
       // Stream the response
       for await (const chunk of result.stream) {
@@ -175,7 +175,7 @@ class GoogleProvider implements ModelProvider {
   async validateApiKey(apiKey: string): Promise<boolean> {
     try {
       const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+      const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
       // Make a minimal test call
       await model.generateContent({
@@ -206,9 +206,8 @@ class GoogleProvider implements ModelProvider {
    */
   calculateCost(modelId: string, tokens: TokenUsage): number {
     const modelConfig = getModelConfig(modelId);
-    if (!modelConfig) {
-      throw new Error(`Unknown model ID: ${modelId}`);
-    }
+    // Unknown models (e.g. newly released ids) cost "unknown", not an error
+    if (!modelConfig) return 0;
 
     const inputCost =
       (tokens.inputTokens / 1_000_000) * modelConfig.inputPricePerMillion;

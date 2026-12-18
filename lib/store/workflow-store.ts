@@ -4,7 +4,7 @@ import type { Edge } from '@xyflow/react';
 import type { TypedNode, NodeData, RunStats } from '@/types';
 import type { ExecutionStatus, RunOptions, ExecutionEngine } from '@/lib/execution/parallel-runner';
 import { runParallel } from '@/lib/execution/parallel-runner';
-import { ExecutionEventEmitter } from '@/lib/execution/events';
+import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
 import type { CompareProvider } from '@/lib/execution/compare-runner';
 import type { LoopData } from '@/types';
 
@@ -80,7 +80,7 @@ export const initialWorkflowState = {
   compareMode: false,
   compareProviders: [
     { model: 'openai/gpt-4o', displayName: 'GPT-4o', isLocked: false },
-    { model: 'anthropic/claude-3-5-sonnet-20241022', displayName: 'Claude 3.5 Sonnet', isLocked: false },
+    { model: 'anthropic/claude-sonnet-4-6', displayName: 'Claude Sonnet 4.6', isLocked: false },
   ] as CompareProvider[],
   compareLogs: [[], []] as string[][],
   runStats: null as RunStats[] | null,
@@ -110,17 +110,14 @@ function createStoreBridge(
 ): () => void {
   const unsubs: Array<() => void> = [];
 
+  const logReducer = createLogReducer();
+
   unsubs.push(emitter.on('log:append', (e) => {
-    if (e.type === 'log:append') store.setLogs(logs => [...logs, e.message]);
+    store.setLogs(logs => logReducer.append(logs, e.message, e.id));
   }));
 
   unsubs.push(emitter.on('log:update', (e) => {
-    if (e.type === 'log:update') store.setLogs(logs => {
-      const updated = [...logs];
-      const idx = e.index === 'last' ? updated.length - 1 : e.index;
-      if (idx >= 0 && idx < updated.length) updated[idx] = e.message;
-      return updated;
-    });
+    store.setLogs(logs => logReducer.update(logs, e.id, e.message));
   }));
 
   unsubs.push(emitter.on('node:start', (e) => {
@@ -186,6 +183,17 @@ function createStoreBridge(
   }));
 
   return () => unsubs.forEach(fn => fn());
+}
+
+/**
+ * True when a node ended the run in an error state — failed and skipped, or
+ * unable to run at all. A node that failed and then succeeded on retry does
+ * not count: only its last attempt matters.
+ */
+export function hasFailedNodes(stats: RunStats): boolean {
+  const lastStatus = new Map<string, string>();
+  for (const node of stats.nodes) lastStatus.set(node.nodeId, node.status);
+  return Array.from(lastStatus.values()).includes('error');
 }
 
 /**
@@ -309,6 +317,10 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       if (e.type === 'node:complete') collectedOutputs.set(e.nodeId, e.output);
     });
 
+    // The runner gave up (e.g. runaway loop) without throwing
+    let runnerReportedError = false;
+    const unsubError = emitter.on('execution:error', () => { runnerReportedError = true; });
+
     const cleanup = createStoreBridge(emitter, {
       setLogs: get().setLogs,
       setNodes: get().setNodes,
@@ -317,7 +329,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       setReviewRequest: get().setReviewRequest,
     });
 
-    activeRun = { control: executionControl, detach: () => { unsubOutputs(); cleanup(); } };
+    activeRun = { control: executionControl, detach: () => { unsubOutputs(); unsubError(); cleanup(); } };
 
     const engine: ExecutionEngine = {
       emitter,
@@ -337,11 +349,13 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
         finalStatus = 'cancelled';
       } else {
         setRunStats([stats]);
+        if (runnerReportedError || hasFailedNodes(stats)) finalStatus = 'error';
       }
     } catch {
       finalStatus = 'error';
     } finally {
       unsubOutputs();
+      unsubError();
       cleanup();
 
       // Unless it was cancelled (or aborted from the error dialog) and already
