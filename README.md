@@ -72,7 +72,12 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 ## Roadmap
 
-Planned, in no fixed order: shareable run snapshots, prompt versioning across runs, a hosted setup, and end-to-end tests.
+The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). In rough order:
+
+- **First ten minutes:** save the canvas between sessions, undo and redo, a hosted read-only demo, custom model IDs and OpenAI-compatible endpoints.
+- **Evaluation:** run a workflow over a set of inputs, save and rate Compare Mode runs, a scoring node, prompt versioning.
+- **More realistic workflows:** agents that call tools, a retrieval node, a separate system prompt, real database connections.
+- **Trust:** send provider calls through the server so keys stay out of the browser.
 
 ## Contributing
 
