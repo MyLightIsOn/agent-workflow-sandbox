@@ -80,7 +80,7 @@ export function ChunkerProperties({ data, onChange }: ChunkerPropertiesProps) {
 
       {/* Chunk Count Display */}
       {data.chunks && data.chunks.length > 0 && (
-        <div className="border rounded-lg p-3 bg-purple-50 space-y-2">
+        <div className="border rounded-lg p-3 bg-accent space-y-2">
           <div className="text-xs text-muted-foreground font-medium">Processing Result</div>
           <div className="space-y-1 text-[11px]">
             <div className="flex justify-between">
