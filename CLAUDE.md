@@ -30,6 +30,8 @@ pnpm typecheck     # TypeScript type check
 
 Unit tests live in `tests/`. Manual test scenarios are in `docs/TESTING_GUIDE.md`.
 
+The user guide lives in `docs/guide/*.md` and is shown in the app at `/docs`. `README.md` is the short landing page and links to it. To add a guide page, add the file and an entry in `GUIDES` (`lib/docs/guides.ts`); link between pages by file name (`nodes.md#memory`) so the links work on GitHub and in the app. `tests/lib/docs/guides.test.ts` checks the list and the links.
+
 `tests/lib/execution/run-path.test.ts` and `tests/lib/store/workflow-store-run.test.ts` drive the same path as the Run button (real executors, a fake LLM provider, every built-in template in mock mode). Extend them when changing the runner, the store's run lifecycle, or an executor.
 
 ### Environment
@@ -111,10 +113,11 @@ Components read from the store with selectors; `app/page.tsx` calls store action
 
 ```
 app/
-  layout.tsx            # Root layout with nav bar (Editor | History | Templates)
+  layout.tsx            # Root layout with nav bar (Editor | History | Templates | Docs)
   page.tsx              # Main editor — wires store to execution and UI
   history/page.tsx      # Run history page (StatsBar, TrendCharts, RunTable, RunDetailDrawer)
   templates/page.tsx    # Template gallery (built-in + user-saved templates)
+  docs/[slug]/page.tsx  # User guide, rendered from the markdown files in docs/guide/
   api/runs/             # Run CRUD + stats + export/import API routes
   api/templates/        # Template CRUD API routes
 
@@ -135,7 +138,8 @@ components/
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
   annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer
   history/              # StatsBar, TrendCharts, RunTable, RunDetailDrawer
-  nav/                  # Top nav bar (Editor | History | Templates)
+  nav/                  # Top nav bar (Editor | History | Templates | Docs)
+  docs/                 # Markdown renderer for the user guide
   templates/            # TemplateCard, SaveTemplateModal
   ui/                   # shadcn/ui components
 
@@ -163,6 +167,7 @@ lib/
   templates/
     built-in.ts         # BUILT_IN_TEMPLATES static array (11 entries)
   storage/              # API key management (localStorage)
+  docs/                 # GUIDES list, guide file loader, link and heading-id helpers
   annotation/           # Annotation storage (localStorage) and CSV/JSON export
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
   topoSort.ts           # Topological sort + cycle detection
