@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-inference-sandbox is a visual, node-based editor for designing, executing, and evaluating multi-agent AI workflows. Built with Next.js, React Flow, and TypeScript.
+agent-workflow-sandbox is a visual, node-based editor for designing, executing, and evaluating multi-agent AI workflows. Built with Next.js, React Flow, and TypeScript.
 
-The project was previously named `dnd-ai-prototype`; a local checkout directory may still carry that name, but the package, repository and app are `inference-sandbox`. See `docs/superpowers/specs/` for design specs.
+The project was previously named `dnd-ai-prototype` and then `inference-sandbox`; a local checkout directory may still carry one of those names, but the package, repository and app are `agent-workflow-sandbox`. See `docs/superpowers/specs/` for design specs.
 
 ## Common Commands
 
@@ -493,7 +493,7 @@ Workflow template system. Key features:
 - **Fresh IDs on load**: Node/edge IDs regenerated on each load to prevent collisions
 
 ### Future Phases
-- **Phase 5**: Collaboration — shareable run URLs, multi-user annotations, hosted persistence (see issue #37 for the open deployment decision)
+- **Phase 5**: Collaboration — shareable run URLs, multi-user annotations, hosted persistence (the hosted deployment setup is undecided)
 - **Phase 6**: E2E testing infrastructure (Playwright) — deferred until product stabilised
 
 ## Development Notes

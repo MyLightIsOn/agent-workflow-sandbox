@@ -1,4 +1,4 @@
-# Contributing to inference-sandbox
+# Contributing to agent-workflow-sandbox
 
 Thank you for your interest in contributing.
 
@@ -7,8 +7,8 @@ Thank you for your interest in contributing.
 **Prerequisites:** Node.js 20+, pnpm 9+
 
 ```bash
-git clone https://github.com/MyLightIsOn/inference-sandbox.git
-cd inference-sandbox
+git clone https://github.com/MyLightIsOn/agent-workflow-sandbox.git
+cd agent-workflow-sandbox
 pnpm install
 pnpm dev        # starts dev server on localhost:3000
 ```

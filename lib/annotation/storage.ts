@@ -2,7 +2,7 @@
 
 import type { Annotation } from '@/types'
 
-const STORAGE_KEY = 'inference-sandbox:annotations'
+const STORAGE_KEY = 'agent-workflow-sandbox:annotations'
 
 let _lastNow = ''
 function nowIso(): string {
