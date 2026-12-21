@@ -1,70 +1,55 @@
-# Contributing to agent-workflow-sandbox
+# Contributing
 
-Thank you for your interest in contributing.
+This is a personal project that I maintain in my spare time.
 
-## Local development setup
+- **Bug reports and ideas** are welcome. Open an issue.
+- **Pull requests:** please open an issue first and wait for a reply before you write code. I may not have time to review a change I was not expecting, and I would not want you to waste the work.
+- Small fixes to typos and docs can go straight to a pull request.
 
-**Prerequisites:** Node.js 20+, pnpm 9+
+Replies can take a while.
+
+## Setup
+
+You need Node.js 20 or later and pnpm.
 
 ```bash
 git clone https://github.com/MyLightIsOn/agent-workflow-sandbox.git
 cd agent-workflow-sandbox
 pnpm install
-pnpm dev        # starts dev server on localhost:3000
+pnpm dev        # http://localhost:3000
 ```
 
-**Optional:** copy `.env.example` to `.env.local` and fill in API keys to run live models.
-Without keys, agents run in mock mode. Run history and templates are stored in a local SQLite file (`data/runs.db`).
+No API keys are needed. Agents run in mock mode without them. To run live models, copy `.env.example` to `.env.local` and fill in the keys you want.
 
-`better-sqlite3` is a native module. pnpm builds it on install because it is listed under `pnpm.onlyBuiltDependencies` in `package.json`; if you see "Could not locate the bindings file", run `pnpm rebuild better-sqlite3`.
+`better-sqlite3` is a native module that pnpm builds on install. If you see "Could not locate the bindings file", run `pnpm rebuild better-sqlite3`.
 
-## Running tests
+## Before you open a pull request
 
 ```bash
-pnpm test          # run all unit tests once
-pnpm test:watch    # run in watch mode during development
-pnpm typecheck     # TypeScript type checking
-pnpm lint          # ESLint
+pnpm test
+pnpm typecheck
+pnpm lint
 ```
 
-## Project structure
+All three run in CI on every pull request.
+
+- Add or update tests in `tests/` for changes to `lib/`.
+- Use the theme colours from `app/globals.css`, not raw Tailwind palette classes.
+- Start commit messages with `feat:`, `fix:`, `docs:`, `test:`, `refactor:` or `chore:`.
+
+## Where things are
 
 ```
-app/             Next.js App Router pages and layouts
-components/      React UI components
-lib/             Business logic (execution engine, providers, utilities)
-types/           TypeScript type definitions
-docs/            Documentation and planning specs
+app/          pages and API routes
+components/   React components
+lib/          execution engine, providers, tools, storage
+types/        node data types
+tests/        unit tests (Vitest)
+docs/guide/   the user guide, also shown in the app under Docs
 ```
 
-Key files to understand before contributing:
-- `lib/execution/parallel-runner.ts` — DAG execution engine
-- `lib/providers/base.ts` — LLM provider interface
-- `types/graph.ts` — node and edge types
-- `CLAUDE.md` — developer guidance (AI-assisted context)
+[`CLAUDE.md`](CLAUDE.md) explains the architecture, including how to add a node type or a provider. Built-in templates are in `lib/templates/built-in.ts`.
 
-## Making changes
+## Licence
 
-1. Fork the repo and create a branch: `git checkout -b feat/your-feature`
-2. Write tests for new logic in `lib/` (see existing tests in `tests/`)
-3. Keep components small and focused — if a component file exceeds ~150 lines, consider splitting
-4. Run `pnpm test && pnpm typecheck && pnpm lint` before opening a PR
-5. Open a PR against `main` with a clear description of what and why
-
-## Commit style
-
-Use conventional commit prefixes:
-- `feat:` new feature
-- `fix:` bug fix
-- `chore:` tooling, deps, config
-- `docs:` documentation
-- `test:` tests only
-- `refactor:` code change with no behavior change
-
-## Adding a workflow template
-
-Templates live in `templates/`. Each template is a JSON file following the workflow format documented in `docs/flow-format.md`. A full submission guide will be added in Phase 4.
-
-## Code of conduct
-
-See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+By contributing you agree that your work is released under the [MIT licence](LICENSE).

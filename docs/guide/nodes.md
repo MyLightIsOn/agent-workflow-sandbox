@@ -1,0 +1,224 @@
+# Node types
+
+## Prompt
+
+The Prompt node is an input node. It provides a block of text, a user query, a set of instructions, or any starting content, to whatever nodes are connected downstream. Every workflow that does not start with a Document upload typically starts with a Prompt.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Optional label shown on the canvas |
+| Text | The prompt text (freeform, any length) |
+
+## Agent
+
+The Agent node runs an LLM call. It receives text from all connected upstream nodes, combines that context with its own prompt, and sends the result to the configured model. The response is passed to any downstream nodes.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Model | Provider and model, e.g. `openai/gpt-4o-mini`. Grouped dropdown by provider. |
+| Mode | **Mock** (free, no API key needed, returns a placeholder) or **Live** (calls real API) |
+| Streaming | When enabled, tokens appear in the console one by one as they arrive |
+| Prompt | Instructions for the model. Combined with any upstream context. |
+| Temperature | 0–2. 0 = deterministic, 2 = highly creative. Default: 0.7 |
+| Max Tokens | Maximum response length. Range 1–100,000. Default: 1000 |
+| Read Keys | Comma-separated memory keys to read before execution (see [Memory](#memory)) |
+| Write Key | Memory key to write the agent's output to after execution |
+
+**Supported models:**
+
+| Provider | Models |
+|---|---|
+| OpenAI | gpt-4o, gpt-4o-mini |
+| Anthropic | claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5 |
+| Google AI | gemini-2.5-pro, gemini-2.5-flash |
+| Ollama | Dynamically discovered from your local Ollama installation |
+
+The list and its prices live in `lib/providers/pricing.ts`. A model that is not in the table still runs; its cost is shown as $0.
+
+Write `{{input}}` in a prompt to place the upstream output at that spot. A prompt without the placeholder receives the upstream output as a separate context message before it.
+
+## Document
+
+The Document node uploads a file and extracts its text content, passing it to downstream nodes. It supports PDFs (including multi-page documents), plain text, Markdown, and common code file types.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| File | Upload button, accepts .pdf, .txt, .md, .js, .ts, .py, .jsx, .tsx, .json, .csv |
+| Preview | First 1,000 characters of extracted content (read-only) |
+| File info | Shows filename, type, size, and character count (populated after upload) |
+
+File size limit is 10MB. PDF text extraction uses `pdfjs-dist` and works on most text-based PDFs. Image-only (scanned) PDFs are not supported.
+
+## Chunker
+
+The Chunker node splits large text into smaller, overlapping chunks. This is useful when document content exceeds a model's context window, or when you want to process segments of a document independently before aggregating results.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Strategy | **Fixed**: splits at exact character count. **Semantic**: splits at sentence boundaries. |
+| Chunk Size | Target size in characters. Range 10–10,000. Default: 500 |
+| Overlap | Characters shared between adjacent chunks (provides continuity). Range 0–Chunk Size. Default: 50 |
+
+Output chunks are joined with a `---CHUNK---` delimiter. The canvas node badge shows the number of chunks produced after execution.
+
+## Router
+
+The Router node evaluates incoming text against configurable conditions and routes execution to exactly one downstream path. Connect each route's output handle to a different branch of your workflow.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Strategy | How routes are evaluated (see below) |
+| Routes | List of named routes, each with a condition |
+| Default Route | Optional fallback if no condition matches |
+
+**Strategy: Keyword**
+
+Each route defines a list of keywords, a match mode (Any = any one keyword matches, All = all must match), and optional case sensitivity. Fast and free, no API call required.
+
+**Strategy: Sentiment**
+
+Each route defines a target sentiment (positive, negative, or neutral) and a confidence threshold between 0 and 1. Routes to the path whose sentiment most closely matches at or above the threshold.
+
+**Strategy: LLM Judge**
+
+Each route provides a custom prompt that asks an LLM whether the input matches the route's intent. Set a judge model on the router (format: `provider/model-id`). More flexible than keywords but costs tokens on every evaluation.
+
+**Strategy: JSON Field**
+
+Each route extracts a specific field from a JSON input using dot-notation (e.g. `user.role`) and compares it to a target value using an operator: equals, contains, gt (greater than), or lt (less than).
+
+## Loop
+
+The Loop node repeats a section of the workflow up to a maximum number of iterations. It has two output handles: **continue** on the right (feeds the loop body on each iteration; connect the end of the body back to the loop's input) and **exit** at the bottom (routes to downstream nodes when the loop finishes or a break condition is met).
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Max Iterations | Maximum loop count. Range 1–100. Default: 10 |
+| Break Condition | When to exit early (see below) |
+
+**Break conditions:**
+
+| Condition | Behavior |
+|---|---|
+| Always | Loop runs exactly Max Iterations times with no early exit |
+| Keyword | Exits early if the loop body's output contains any of the specified keywords |
+| LLM Judge | Exits early if an LLM evaluates a custom prompt as true (requires model + provider) |
+
+## Memory
+
+The Memory node provides a named key-value store for passing data between nodes that are not directly connected, or for persisting values across loop iterations. Agents read from and write to memory using the **Read Keys** and **Write Key** properties on their properties panel.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Scope | **Workflow**: resets at the start of each run. **Global**: persists across runs within the same browser session. |
+| Mode | **Write**: stores the incoming text under the node's name (a JSON object is stored one key per field). **Read**: outputs stored values to the next node. |
+| Keys | In read mode, the keys to output (empty reads everything). In write mode, filled in with the keys stored on the last run. |
+
+Agents use memory directly: **Read Keys** are looked up before the model is called and passed to it as a `Memory:` message, and the agent's output is stored under its **Write Key**. Agent keys live in workflow memory, with global memory as a fallback when reading.
+
+**Show Memory** on the canvas draws which nodes read and write the same keys. Stored values are listed in the **Memory** tab next to the console.
+
+## Human Review
+
+The Human Review node pauses workflow execution and presents the incoming content to a human reviewer. Execution does not continue until the reviewer takes action. Use this for quality gates, safety reviews, or any step that requires human judgment before proceeding.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Instructions | Optional guidance shown to the reviewer explaining what to look for |
+| Review Mode | **Approve/Reject**: reviewer approves or rejects the content as-is. **Edit & Approve**: reviewer can modify the content before approving. |
+| Multi-Reviewer | Enable to require sign-off from multiple reviewers (2–10 reviewers) |
+
+When Multi-Reviewer is enabled, you also configure the approval rule:
+
+| Rule | Meaning |
+|---|---|
+| any (1-of-n) | Any single reviewer's approval is sufficient |
+| all-required | Every reviewer must approve |
+| m-of-n | At least M out of N reviewers must approve |
+
+## Tool
+
+The Tool node performs external actions, web searches, HTTP requests, JavaScript execution, or database queries. It receives upstream text as context and passes its output downstream.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas |
+| Kind | The type of tool action (see below) |
+
+**Kind: Web Search**
+
+Searches the web using Brave Search.
+
+| Option | Description |
+|---|---|
+| Max Results | Number of results to return. Range 1–10. Default: 5 |
+| Include Domains | Optional comma-separated list of domains to restrict results to |
+| Exclude Domains | Optional comma-separated list of domains to omit from results |
+
+Requires a `BRAVE_API_KEY` environment variable set in your `.env.local` file (see [API keys](api-keys.md)).
+
+**Kind: HTTP**
+
+Makes an HTTP request to any URL and returns the response body.
+
+| Option | Description |
+|---|---|
+| Method | GET, POST, PUT, or DELETE |
+| URL | The endpoint to call |
+| Headers | Key/value pairs (add or remove as needed) |
+| Body | Optional request body (for POST/PUT) |
+| Auth | Optional Bearer token or API key header |
+
+**Kind: Code Execution**
+
+Runs JavaScript in a browser-side Node.js environment powered by WebContainers. The sandbox boots on first use, which can take a few seconds.
+
+| Option | Description |
+|---|---|
+| Code | The JavaScript to execute (textarea) |
+| Timeout | Maximum execution time in seconds. Range 1–60. Default: 10 |
+
+**Kind: Database** *(mock only)*
+
+Accepts a SQL query and returns simulated data. No real database connection is made.
+
+| Option | Description |
+|---|---|
+| Connection String | Display only (no connection is established) |
+| Query | SQL query to run against the mock dataset |
+
+## Result
+
+The Result node is a terminal node that displays the final output of the workflow. Every workflow should end with at least one Result node.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Optional label shown on canvas |
+| Output | Read-only display of execution output (populated after the workflow runs) |

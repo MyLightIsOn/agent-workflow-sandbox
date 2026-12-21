@@ -1,0 +1,54 @@
+# Using the canvas
+
+## Building a workflow
+
+The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance; it lands where you drop it. Nodes can be repositioned by dragging them. **Clear** in the toolbar empties the canvas.
+
+To connect two nodes, drag from the **output handle on a node's right edge** to the **input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
+
+To delete a connection, click on the edge arrow and press Backspace or Delete.
+
+## Editing node properties
+
+Click any node to open its **properties panel** on the right sidebar. Changes take effect immediately, there is no save button.
+
+## Running a workflow
+
+Click **Run** in the toolbar. The executor sorts the graph, then runs nodes in dependency order. Nodes that do not depend on each other run at the same time:
+
+1. A node's outline turns into slow-moving **purple stripes** while it executes.
+2. Nodes turn **green** when complete.
+3. Nodes turn **red** if an error occurs, and show the error message on the card.
+
+## Execution controls
+
+| Button | Behavior |
+|---|---|
+| Run | Start or restart workflow execution |
+| Pause | Finish the nodes that are running, then hold |
+| Resume | Continue from where execution paused |
+| Cancel | Stop immediately, abort LLM requests in flight, and reset all nodes to idle |
+
+## The console
+
+The panel at the bottom has three tabs: **Console**, **Memory** and **Audit trail**. The console displays real-time output from every node. During streaming, tokens appear one by one as they arrive from the API.
+
+The console auto-scrolls to follow new output. If you manually scroll up while a workflow is running, auto-scroll pauses. Scroll back to the bottom to re-enable it.
+
+The **Memory** tab shows the values a run stored and how they changed. The **Audit trail** tab lists router decisions, human reviews and memory writes, and can export them as JSON. Both cover the current page session only.
+
+## Error recovery
+
+When a node fails, an **error dialog** appears with three options:
+
+- **Retry**: re-execute the failed node (useful after fixing a prompt or API key)
+- **Skip**: leave the node in an error state and continue with downstream nodes
+- **Abort**: cancel the entire run and reset all nodes to idle
+
+A run in which a node failed and was skipped is recorded in History as `error`, not `completed`.
+
+A workflow whose connections form a cycle (other than through a Loop node) does not run: the nodes in the cycle are marked with an error that says so.
+
+## Importing and exporting
+
+Use **Export JSON** in the toolbar to download the current workflow as a JSON file named after the workflow. Use **Import JSON** to load a previously saved workflow; a file that is not a valid workflow is reported in the console and leaves the canvas unchanged. The file holds the workflow only: results and node states from the last run are left out. Workflows are not persisted automatically, export or save as a template before closing the tab if you want to keep them.

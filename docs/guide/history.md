@@ -1,0 +1,15 @@
+# Run history and stats
+
+After a run, **Stats** in the toolbar opens a panel with latency, token counts and cost per node.
+
+Every single (non-compare) run is saved automatically. The **History** page shows:
+
+- Totals: number of runs, success rate, total cost, average duration
+- Charts of cost over time, status breakdown and most-used models
+- A table of runs with search by name and a status filter
+
+A run is `completed`, `error` (a node failed, even if it was skipped) or `cancelled`.
+
+**View** opens a run's details: its node outputs, the workflow JSON, a rating bar (thumbs, 1–5 stars, a note, CSV download), **Export JSON**, and **Restore Workflow**, which puts the run's workflow back on the canvas. **Import Run** loads a run exported from another machine.
+
+Runs and templates live in `data/runs.db` on the machine running the app. Ratings are kept in the browser's `localStorage`.
