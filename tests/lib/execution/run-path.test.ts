@@ -421,6 +421,102 @@ describe('built-in templates', () => {
   });
 });
 
+// --- Mock replies and the audit trail ------------------------------------
+
+describe('scripted mock replies', () => {
+  const loopWorkflow = (agentData: Record<string, unknown>) => ({
+    nodes: [
+      node('p', 'prompt', { text: 'draft' }),
+      node('loop', 'loop', {
+        maxIterations: 5,
+        breakCondition: { type: 'keyword', keywords: ['APPROVED'], caseSensitive: true },
+      }),
+      node('body', 'agent', { mode: 'mock', prompt: 'Improve it. End with APPROVED when done.', ...agentData }),
+      node('out', 'result'),
+    ],
+    edges: [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')],
+  });
+
+  it('a mock agent in a loop gives its next scripted reply on each pass', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const { nodes, edges } = loopWorkflow({ mockResponses: ['needs work', 'better', 'done. APPROVED'] });
+
+    await runParallel(nodes, edges, engine);
+
+    expect(t.started.filter(id => id === 'body')).toHaveLength(3);
+    expect(t.outputs.out).toContain('done. APPROVED');
+    expect(t.logs.some(l => l.includes('Exiting after 3 iterations (break condition met)'))).toBe(true);
+  });
+
+  it('the Refine Loop template runs more than one pass in mock mode and stops on its keyword', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const { nodes, edges } = BUILT_IN_TEMPLATES.find(tpl => tpl.id === 'refine-loop')!.buildWorkflow();
+
+    await runParallel(nodes, edges, engine);
+
+    const refiner = nodes.find(n => n.type === 'agent')!.id;
+    expect(t.started.filter(id => id === refiner)).toHaveLength(2);
+    expect(t.logs.some(l => l.includes('Exiting after 2 iterations (break condition met)'))).toBe(true);
+  });
+});
+
+describe('audit trail', () => {
+  it('records a router decision', async () => {
+    const router = node('router', 'router', {
+      strategy: 'keyword',
+      routes: [
+        { id: 'r-bug', label: 'Bug', condition: { type: 'keyword', keywords: ['crash'], matchMode: 'any' } },
+        { id: 'r-other', label: 'Other', condition: { type: 'keyword', keywords: ['hello'], matchMode: 'any' } },
+      ],
+    });
+    const { auditLog } = await runParallel(
+      [node('p', 'prompt', { text: 'the app will crash' }), router],
+      [edge('p', 'router')],
+      makeEngine(),
+    );
+
+    const entries = auditLog.getEntries();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      nodeId: 'router',
+      nodeName: 'router',
+      type: 'router-decision',
+      beforeContent: 'the app will crash',
+      metadata: { strategy: 'keyword', route: 'Bug', routeId: 'r-bug' },
+    });
+  });
+
+  it('records the default route, and the judge model and reply for an LLM judge', async () => {
+    behaviour.judge = { reply: 'none' };
+    const cost = vi.spyOn(fakeProvider, 'calculateCost').mockReturnValue(0);
+    try {
+      const router = node('router', 'router', {
+        strategy: 'llm-judge',
+        judgeModel: 'fake/judge',
+        defaultRoute: true,
+        routes: [{ id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Urgent?' } }],
+      });
+      const { auditLog } = await runParallel(
+        [node('p', 'prompt', { text: 'hello' }), router],
+        [edge('p', 'router')],
+        makeEngine(),
+      );
+
+      expect(auditLog.getEntries()[0].metadata).toMatchObject({
+        strategy: 'llm-judge',
+        route: 'Default',
+        routeId: 'default',
+        judgeModel: 'fake/judge',
+        judgeDecision: 'none',
+      });
+    } finally {
+      cost.mockRestore();
+    }
+  });
+});
+
 // --- Run stats -----------------------------------------------------------
 
 describe('run stats', () => {

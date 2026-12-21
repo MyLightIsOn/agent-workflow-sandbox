@@ -81,7 +81,7 @@ Each node type has its own data structure in `types/`:
 - `types/prompt.ts` - PromptData (name, text)
 - `types/document.ts` - DocumentData (name, content, fileName, fileType, fileSize)
 - `types/chunker.ts` - ChunkerData (name, strategy, chunkSize, overlap)
-- `types/agent.ts` - AgentData (name, model, prompt, mode, streaming, temperature, maxTokens)
+- `types/agent.ts` - AgentData (name, model, prompt, mode, mockResponses, streaming, temperature, maxTokens)
 - `types/tool.ts` - ToolData (name, kind, config)
 - `types/router.ts` - RouterData (name, strategy, routes, executionState)
 - `types/loop.ts` - LoopData (name, maxIterations, breakCondition, executionState)
@@ -281,7 +281,7 @@ When user clicks "Run":
      - **Prompt**: Returns text directly
      - **Document**: Returns file content (PDF extraction if needed)
      - **Chunker**: Splits input into chunks using chosen strategy
-     - **Agent** (Mock): Returns a canned response that echoes the prompt
+     - **Agent** (Mock): Returns its next scripted reply (`mockResponses`, one per call in a run, last one repeats), or a canned response that echoes the prompt
      - **Agent** (Live): Calls real LLM provider API — streaming, cost tracking, error recovery
      - **Tool**: Dispatches to real integration (web-search, http, code-exec, database)
      - **Router**: Evaluates routes, executes only the matching branch
@@ -398,7 +398,7 @@ The application supports multiple LLM providers through a unified abstraction la
 4. **Ollama** (local models): Dynamic model discovery, no API key required
 
 ### Agent Execution Modes
-- **Mock Mode**: Returns a canned response, no API calls, free
+- **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply quotes the prompt, so a prompt that names a loop's stop word or a router keyword needs scripted replies to take a realistic path
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 
 ### Adding a New Provider
