@@ -34,15 +34,7 @@ function Pallette() {
 
       {/* How to connect nodes */}
       <div className="shrink-0 border-t border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-        Drag onto the canvas, then connect an{" "}
-        <span className="whitespace-nowrap">
-          <span className="inline-block size-2 rounded-full align-middle" style={{ background: 'var(--handle-out)' }} /> output
-        </span>{" "}
-        to an{" "}
-        <span className="whitespace-nowrap">
-          <span className="inline-block size-2 rounded-full align-middle" style={{ background: 'var(--handle-in)' }} /> input
-        </span>
-        .
+        Drag onto the canvas, then connect nodes from a handle on the right to one on the left.
       </div>
     </aside>
   );

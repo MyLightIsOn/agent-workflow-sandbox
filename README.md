@@ -99,7 +99,7 @@ To use live mode, open any Agent node's properties panel and switch **Mode** fro
 
 The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance; it lands where you drop it. Nodes can be repositioned by dragging them. **Clear** in the toolbar empties the canvas.
 
-To connect two nodes, drag from the **blue output handle on a node's right edge** to the **green input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
+To connect two nodes, drag from the **output handle on a node's right edge** to the **input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
 
 To delete a connection, click on the edge arrow and press Backspace or Delete.
 
@@ -111,7 +111,7 @@ Click any node to open its **properties panel** on the right sidebar. Changes ta
 
 Click **Run** in the toolbar. The executor sorts the graph, then runs nodes in dependency order. Nodes that do not depend on each other run at the same time:
 
-1. Nodes glow **amber** (pulsing) while executing.
+1. A node's outline turns into slow-moving **purple stripes** while it executes.
 2. Nodes turn **green** when complete.
 3. Nodes turn **red** if an error occurs, and show the error message on the card.
 

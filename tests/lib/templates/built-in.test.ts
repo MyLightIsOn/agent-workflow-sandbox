@@ -51,9 +51,11 @@ describe('BUILT_IN_TEMPLATES', () => {
     }
   });
 
-  it('lays nodes out without overlaps (node cards are 240px wide)', () => {
-    const NODE_WIDTH = 240;
-    const MIN_ROW_GAP = 150;
+  it('lays nodes out without overlaps (captions are 150px wide)', () => {
+    // Positions are node centres. A node is at most 88px wide with a 150px caption,
+    // and at most 76px tall with up to three caption lines under it.
+    const NODE_WIDTH = 150;
+    const MIN_ROW_GAP = 110;
     for (const template of BUILT_IN_TEMPLATES) {
       const { nodes } = template.buildWorkflow();
       for (const a of nodes) {
