@@ -35,7 +35,7 @@ export function WelcomeDialog() {
           <Workflow className="size-5" />
         </div>
         <DialogTitle className="text-lg font-semibold tracking-tight">
-          Welcome to inference-sandbox
+          Welcome to agent-workflow-sandbox
         </DialogTitle>
 
         <p className="mt-1.5 text-[13px] text-muted-foreground leading-relaxed">

@@ -5,7 +5,7 @@
 
 ## Overview
 
-Add persistent run history to inference-sandbox. Every workflow execution is automatically saved to a local SQLite database. A `/history` page lets users browse past runs, view details, and export/import runs for sharing.
+Add persistent run history to agent-workflow-sandbox. Every workflow execution is automatically saved to a local SQLite database. A `/history` page lets users browse past runs, view details, and export/import runs for sharing.
 
 ## Decisions Made
 

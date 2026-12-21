@@ -1,4 +1,4 @@
-# Testing Guide — Inference Sandbox
+# Testing Guide — Agent Workflow Sandbox
 
 **Covers all phases through Phase 4 (Templates)**
 **Last updated:** 2026-04-25

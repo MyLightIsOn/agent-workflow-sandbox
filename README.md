@@ -1,4 +1,4 @@
-# inference-sandbox
+# agent-workflow-sandbox
 
 A visual, node-based editor for designing, executing, and evaluating multi-agent AI workflows across multiple LLM providers.
 
@@ -6,7 +6,7 @@ Build workflows by connecting nodes on a canvas — Prompt, Agent, Tool, Router,
 
 **Supported providers:** OpenAI, Anthropic (Claude), Google AI (Gemini), Ollama (local/custom models)
 
-**GitHub:** https://github.com/MyLightIsOn/inference-sandbox
+**GitHub:** https://github.com/MyLightIsOn/agent-workflow-sandbox
 
 ---
 
@@ -50,8 +50,8 @@ Build workflows by connecting nodes on a canvas — Prompt, Agent, Tool, Router,
 **Prerequisites:** Node.js 20+, pnpm
 
 ```bash
-git clone https://github.com/MyLightIsOn/inference-sandbox.git
-cd inference-sandbox
+git clone https://github.com/MyLightIsOn/agent-workflow-sandbox.git
+cd agent-workflow-sandbox
 pnpm install
 pnpm dev
 ```
@@ -561,7 +561,7 @@ pnpm build       # production build
 | Run history and templates | SQLite via `better-sqlite3` (`data/runs.db`, created on first use) |
 | Tests | Vitest |
 | Package manager | pnpm |
-| Deployment | Local for now. A hosted setup is undecided: env keys are built into the browser bundle and the SQLite file needs a persistent disk ([#37](https://github.com/MyLightIsOn/inference-sandbox/issues/37)) |
+| Deployment | Local for now. A hosted setup is undecided: env keys are built into the browser bundle and the SQLite file needs a persistent disk |
 
 ---
 

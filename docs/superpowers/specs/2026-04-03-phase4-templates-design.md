@@ -5,7 +5,7 @@
 
 ## Overview
 
-Add a templates system to inference-sandbox. Users can browse 11 built-in workflow templates and save their own workflows as reusable templates. A dedicated `/templates` page replaces the existing "Samples" toolbar dropdown as the single entry point for loading templates.
+Add a templates system to agent-workflow-sandbox. Users can browse 11 built-in workflow templates and save their own workflows as reusable templates. A dedicated `/templates` page replaces the existing "Samples" toolbar dropdown as the single entry point for loading templates.
 
 ## Decisions Made
 
