@@ -1,6 +1,7 @@
 "use client"
 
 import type { RunStats } from '@/types'
+import { groupNodeStats } from '@/lib/stats/group-node-stats'
 
 interface ProviderStatsProps {
   stats: RunStats
@@ -53,7 +54,7 @@ export function ProviderStats({ stats, showHeader }: ProviderStatsProps) {
       {/* Per-node breakdown */}
       {stats.nodes.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-6 gap-y-1 border-t border-border pt-2.5">
-          {stats.nodes.map((node) => (
+          {groupNodeStats(stats.nodes).map((node) => (
             <div key={node.nodeId} className="flex items-center gap-2 text-xs">
               <span
                 className={`size-1.5 shrink-0 rounded-full ${
@@ -66,6 +67,11 @@ export function ProviderStats({ stats, showHeader }: ProviderStatsProps) {
                 title={node.status}
               />
               <span className="truncate text-foreground/80 flex-1">{node.nodeName}</span>
+              {node.runs > 1 && (
+                <span className="font-mono text-muted-foreground shrink-0" title={`Ran ${node.runs} times; latency and cost are totals`}>
+                  ×{node.runs}
+                </span>
+              )}
               <span className="font-mono text-muted-foreground shrink-0">{formatMs(node.latencyMs)}</span>
               {node.costUsd > 0 && (
                 <span className="font-mono text-muted-foreground shrink-0">{formatCost(node.costUsd)}</span>
