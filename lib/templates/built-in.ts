@@ -241,7 +241,13 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const refiner: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 132 },
-        data: { name: 'Copy Refiner', model: 'openai/gpt-4o-mini', prompt: 'Review the product description above and improve it to be more compelling and professional. Add specific benefits, emotional appeal, and a clear value proposition. Keep it under 100 words. If this draft is already excellent and no further improvement is needed, end your response with the word APPROVED.', mode: 'mock', streaming: false, temperature: 0.7 },
+        data: { name: 'Copy Refiner', model: 'openai/gpt-4o-mini', prompt: 'Review the product description above and improve it to be more compelling and professional. Add specific benefits, emotional appeal, and a clear value proposition. Keep it under 100 words. If this draft is already excellent and no further improvement is needed, end your response with the word APPROVED.', mode: 'mock', streaming: false, temperature: 0.7,
+          // In mock mode: one pass that leaves room to improve, then one the loop accepts
+          mockResponses: [
+            'Meet the phone that keeps up with you. A 5000mAh battery lasts through a full day of calls, maps and video, and the triple camera system handles wide shots, portraits and close-ups. (Mock draft 1: the benefits are there, but the opening is generic.)',
+            'Stop watching your battery. With 5000mAh of power you can stream, navigate and shoot from breakfast to bedtime, and the triple camera system makes every wide shot, portrait and close-up look its best. One phone, a whole day, no compromises. (Mock draft 2.)\n\nAPPROVED',
+          ],
+        },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 276 },

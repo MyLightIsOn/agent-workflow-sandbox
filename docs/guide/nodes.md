@@ -22,6 +22,7 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 | Name | Label shown on canvas |
 | Model | Provider and model, e.g. `openai/gpt-4o-mini`. Grouped dropdown by provider. |
 | Mode | **Mock** (free, no API key needed, returns a placeholder) or **Live** (calls real API) |
+| Mock responses | Mock mode only, optional. What the agent replies instead of the placeholder. Put a line with only `---` between replies to give a different one on each call in a run (each pass of a loop); the last one repeats. |
 | Streaming | When enabled, tokens appear in the console one by one as they arrive |
 | Prompt | Instructions for the model. Combined with any upstream context. |
 | Temperature | 0–2. 0 = deterministic, 2 = highly creative. Default: 0.7 |

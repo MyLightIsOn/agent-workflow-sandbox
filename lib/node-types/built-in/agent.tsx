@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
 import { getAllModels } from '@/lib/providers';
+import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
 import { agentExecutor } from '@/lib/execution/executors/agent-executor';
 import { registerNodeType } from '../registry';
 
@@ -103,6 +104,27 @@ function AgentPropertiesInner({
           placeholder="Enter your prompt here..."
         />
       </div>
+
+      {mode === 'mock' && (
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Mock responses</label>
+          <Textarea
+            // Remount when another agent is selected or the script changes elsewhere
+            key={formatMockResponses(data.mockResponses)}
+            rows={4}
+            defaultValue={formatMockResponses(data.mockResponses)}
+            onBlur={(e) => {
+              const responses = parseMockResponses(e.target.value);
+              onChange({ mockResponses: responses.length > 0 ? responses : undefined });
+            }}
+            placeholder="Optional. What this agent replies in mock mode."
+          />
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Put a line with only <code>{MOCK_RESPONSE_SEPARATOR}</code> between replies to give a different one on each
+            pass of a loop; the last one repeats. Leave empty for a stock reply that quotes the prompt.
+          </p>
+        </div>
+      )}
 
       <div className="border-t pt-3">
         <button
