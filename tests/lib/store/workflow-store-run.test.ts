@@ -232,3 +232,59 @@ describe('workflow store: pause, resume, cancel', () => {
     expect(getStore().reviewRequest).toBeNull();
   });
 });
+
+describe('workflow store: stale run output', () => {
+  it('clears the previous run stats when a new run starts', async () => {
+    useWorkflowStore.setState(slowWorkflow());
+    const first = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+    releaseSlowNode();
+    await first;
+    expect(getStore().runStats).not.toBeNull();
+
+    const second = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+    expect(getStore().runStats).toBeNull();
+
+    releaseSlowNode();
+    await second;
+    expect(getStore().runStats).not.toBeNull();
+  });
+
+  it('replaceWorkflow clears the console, stats, memory and audit trail', async () => {
+    useWorkflowStore.setState({ ...simpleWorkflow(), workflowName: 'Old', selectedId: 'prompt' });
+    await getStore().run();
+    expect(getStore().logs.length).toBeGreaterThan(0);
+    expect(getStore().runMemory).not.toBeNull();
+
+    getStore().replaceWorkflow({ nodes: [node('other', 'prompt', { text: 'x' })], edges: [], name: 'New' });
+
+    const s = getStore();
+    expect(s.nodes.map(n => n.id)).toEqual(['other']);
+    expect(s.workflowName).toBe('New');
+    expect(s.selectedId).toBeNull();
+    expect(s.logs).toEqual([]);
+    expect(s.runStats).toBeNull();
+    expect(s.runMemory).toBeNull();
+    expect(s.runAuditLog).toBeNull();
+  });
+
+  it('replaceWorkflow stops a run in flight', async () => {
+    useWorkflowStore.setState(slowWorkflow());
+    const running = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+
+    getStore().replaceWorkflow(simpleWorkflow());
+    expect(getStore().executionStatus).toBe('idle');
+    expect(getStore().logs).toEqual([]);
+
+    releaseSlowNode();
+    await running;
+    expect(getStore().runStats).toBeNull();
+    expect(getStore().nodes.map(n => n.id)).toEqual(['prompt', 'result']);
+    expect(stateOf('result')).not.toBe('completed');
+
+    await getStore().run();
+    expect(stateOf('result')).toBe('completed');
+  });
+});

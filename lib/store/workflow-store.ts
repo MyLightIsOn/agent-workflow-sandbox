@@ -68,6 +68,12 @@ interface WorkflowState {
   setReviewRequest: (req: import('@/lib/execution/events').ReviewRequest | null) => void;
   setReviewDecision: (decision: import('@/lib/execution/node-executor').ReviewDecisionResult | null) => void;
   updateNodeData: (nodeId: string, patch: Partial<NodeData>) => void;
+  /**
+   * Swap the canvas for another workflow (template, import, restore, clear).
+   * Stops a run in flight and clears everything the previous workflow's runs
+   * left behind: console, compare columns, stats, memory and audit trail.
+   */
+  replaceWorkflow: (workflow: { nodes: TypedNode[]; edges: Edge[]; name?: string }) => void;
   /** Start a run. The store owns the whole status lifecycle; callers just call this. */
   run: (options?: RunOptions) => Promise<void>;
   pause: () => void;
@@ -248,6 +254,28 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     ),
   })),
 
+  replaceWorkflow: ({ nodes, edges, name }) => {
+    get().cancel();
+    // Compare columns stop at their next checkpoint, as they do on Cancel
+    get().compareControls.forEach(ref => {
+      if (ref.current === 'running' || ref.current === 'paused') ref.current = 'cancelled';
+    });
+    set(state => ({
+      nodes,
+      edges,
+      workflowName: name ?? state.workflowName,
+      selectedId: null,
+      executionStatus: 'idle',
+      logs: [],
+      compareLogs: state.compareLogs.map(() => []),
+      runStats: null,
+      runMemory: null,
+      runAuditLog: null,
+      currentError: null,
+      reviewRequest: null,
+    }));
+  },
+
   pause: () => {
     if (activeRun?.control.current !== 'running') return;
     activeRun.control.current = 'paused';
@@ -295,6 +323,8 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       executionStatus: 'running',
       currentError: null,
       reviewRequest: null,
+      // The previous run's stats would otherwise stay up until this one finishes
+      runStats: null,
     });
 
     // Pre-execution: clear logs, reset node/edge states left by the previous run

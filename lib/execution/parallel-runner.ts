@@ -182,9 +182,10 @@ async function executeNode(
 
 /**
  * Build a RunStats summary from per-node stats collected during execution.
+ * `totalLatencyMs` is the elapsed time of the run: nodes in a wave run
+ * concurrently, so their latencies do not add up to it.
  */
-function buildRunStats(buffer: NodeStats[], provider?: string): RunStats {
-  const totalLatencyMs = buffer.reduce((sum, n) => sum + n.latencyMs, 0);
+function buildRunStats(buffer: NodeStats[], totalLatencyMs: number, provider?: string): RunStats {
   const promptTokens = buffer.reduce((sum, n) => sum + n.promptTokens, 0);
   const completionTokens = buffer.reduce((sum, n) => sum + n.completionTokens, 0);
   const totalCostUsd = buffer.reduce((sum, n) => sum + n.costUsd, 0);
@@ -219,6 +220,7 @@ export async function runParallel(
   options?: RunOptions,
 ): Promise<{ memory: MemoryManager; auditLog: AuditLog; stats: RunStats }> {
   const { emitter, control: executionControl, errorRecovery: errorRecoveryAction, reviewDecision: reviewDecisionRef } = engine;
+  const runStartedAt = Date.now();
   const errorPolicy = engine.errorPolicy ?? 'ask';
 
   // Create a workflow-scoped MemoryManager for this execution run
@@ -293,7 +295,7 @@ export async function runParallel(
   const finish = () => ({
     memory: workflowMemory,
     auditLog,
-    stats: buildRunStats(nodeStatsBuffer, options?.providerOverride),
+    stats: buildRunStats(nodeStatsBuffer, Date.now() - runStartedAt, options?.providerOverride),
   });
 
   if (hasCycle) {
@@ -536,12 +538,17 @@ export async function runParallel(
       signal: abortController.signal,
     };
 
-    // Execute all nodes in this wave in parallel
-    const nodeStartTimes: Record<string, number> = {};
+    // Execute all nodes in this wave in parallel. Each node is timed on its own:
+    // the wave only settles when its slowest node does.
+    const nodeLatencies: Record<string, number> = {};
     const results = await untilSettledOrCancelled(Promise.allSettled(
       nodesToExecute.map(async (nodeId) => {
-        nodeStartTimes[nodeId] = Date.now();
-        return executeNode(nodeId, context);
+        const startedAt = Date.now();
+        try {
+          return await executeNode(nodeId, context);
+        } finally {
+          nodeLatencies[nodeId] = Date.now() - startedAt;
+        }
       })
     ));
 
@@ -561,8 +568,11 @@ export async function runParallel(
       const node = nodesById[nodeId];
 
       // Capture per-node stats
-      const latencyMs = Date.now() - (nodeStartTimes[nodeId] ?? Date.now());
+      const latencyMs = nodeLatencies[nodeId] ?? 0;
+      // Taken, not just read: a node can run again (loop pass, retry) and must
+      // not be charged for an earlier attempt's tokens
       const tokenData = context.nodeTokenData[nodeId];
+      delete context.nodeTokenData[nodeId];
       context.nodeStatsBuffer.push({
         nodeId,
         nodeName: (node?.data as { name?: string })?.name ?? nodeId,

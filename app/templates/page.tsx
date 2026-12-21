@@ -34,9 +34,7 @@ export default function TemplatesPage() {
   const [pendingWorkflow, setPendingWorkflow] = useState<{ nodes: TypedNode[]; edges: Edge[]; name: string } | null>(null);
 
   const nodes = useWorkflowStore((s) => s.nodes);
-  const setNodes = useWorkflowStore((s) => s.setNodes);
-  const setEdges = useWorkflowStore((s) => s.setEdges);
-  const setWorkflowName = useWorkflowStore((s) => s.setWorkflowName);
+  const replaceWorkflow = useWorkflowStore((s) => s.replaceWorkflow);
   const workflowName = useWorkflowStore((s) => s.workflowName);
   const router = useRouter();
 
@@ -65,9 +63,7 @@ export default function TemplatesPage() {
   };
 
   const applyWorkflow = (workflow: { nodes: TypedNode[]; edges: Edge[] }, name: string) => {
-    setNodes(workflow.nodes);
-    setEdges(workflow.edges);
-    setWorkflowName(name);
+    replaceWorkflow({ ...workflow, name });
     router.push('/');
   };
 

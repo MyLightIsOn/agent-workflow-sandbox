@@ -2,6 +2,7 @@ import { registerNodeExecutor } from '../node-executor';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
 import type { LoopData } from '@/types/loop';
 import { shouldBreakLoop } from '../loop-evaluator';
+import type { LLMBreakUsage } from '../loop-evaluator';
 
 export const loopExecutor: NodeExecutor = {
   type: 'loop',
@@ -18,8 +19,15 @@ export const loopExecutor: NodeExecutor = {
     const reachedMaxIterations = completedPasses >= maxIterations;
 
     // The break condition is checked before every pass, including the first
+    let judgeUsage: LLMBreakUsage | undefined;
     const shouldBreak = reachedMaxIterations ||
-      await shouldBreakLoop(data.breakCondition, loopInput, completedPasses + 1);
+      await shouldBreakLoop(data.breakCondition, loopInput, completedPasses + 1, (usage) => {
+        judgeUsage = usage;
+      });
+
+    // tokenData is keyed by node id: the runner lifts it out of the patch for
+    // run stats, so the judge's cost counts towards the run total
+    const tokenPatch = judgeUsage ? { tokenData: { [nodeId]: judgeUsage } } : {};
 
     // Record in local map so the runner's scheduling can use fresh state
     context.loopExited[nodeId] = shouldBreak;
@@ -36,7 +44,7 @@ export const loopExecutor: NodeExecutor = {
       });
       return {
         output: loopInput,
-        dataPatch: { currentIteration: completedPasses, executedExit: true },
+        dataPatch: { currentIteration: completedPasses, executedExit: true, ...tokenPatch },
       };
     }
 
@@ -49,7 +57,7 @@ export const loopExecutor: NodeExecutor = {
 
     return {
       output: loopInput,
-      dataPatch: { currentIteration: iteration, executedExit: false },
+      dataPatch: { currentIteration: iteration, executedExit: false, ...tokenPatch },
     };
   },
 };
