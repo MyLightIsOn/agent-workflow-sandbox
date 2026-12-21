@@ -6,6 +6,7 @@ const LINKS = [
   { href: '/', label: 'Editor' },
   { href: '/history', label: 'History' },
   { href: '/templates', label: 'Templates' },
+  { href: '/docs', label: 'Docs' },
 ]
 
 /** Three connected nodes: the app in one glyph */
@@ -29,7 +30,7 @@ export function Nav() {
       <Link href="/" className="flex items-center gap-2.5">
         <LogoMark />
         <span className="text-[14px] font-semibold tracking-tight text-foreground">
-          inference<span className="text-muted-foreground font-normal">-sandbox</span>
+          agent-workflow<span className="text-muted-foreground font-normal">-sandbox</span>
         </span>
       </Link>
       <div className="flex h-full items-center gap-1">
