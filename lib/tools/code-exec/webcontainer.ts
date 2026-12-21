@@ -1,6 +1,7 @@
 // lib/tools/code-exec/webcontainer.ts
 import type { Tool, ToolResult } from "../base";
 import type { CodeExecConfig } from "@/types/tool";
+import { cleanProcessOutput, formatExitError, stripCodeFence } from "./prepare";
 
 // Singleton instance - WebContainer can only be booted once per page
 let wcInstance: import("@webcontainer/api").WebContainer | null = null;
@@ -24,7 +25,8 @@ export const codeExecTool: Tool = {
   async execute(input: string, config: unknown): Promise<ToolResult> {
     const cfg = config as CodeExecConfig;
 
-    const code = cfg.code?.trim() || input.trim();
+    // Models often wrap code in a markdown fence; Node cannot run that
+    const code = stripCodeFence(cfg.code?.trim() || input);
     if (!code) {
       return { success: false, output: "", error: "No code to execute" };
     }
@@ -61,15 +63,14 @@ export const codeExecTool: Tool = {
       // Wait for stream to finish flushing after process exits
       await collectStream.catch(() => {}); // ignore stream errors
 
-      const raw = chunks.join("");
-      // Strip ANSI escape codes (color/formatting) from Node.js stdout
-      const stdout = raw.replace(/\x1B\[[0-9;]*m/g, "");
+      // The process output is terminal-style: ANSI colours and \r\n line endings
+      const stdout = cleanProcessOutput(chunks.join(""));
 
       if (exitCode !== 0) {
         return {
           success: false,
           output: stdout,
-          error: `Process exited with code ${exitCode}`,
+          error: formatExitError(exitCode, stdout),
           metadata: { exitCode },
         };
       }
