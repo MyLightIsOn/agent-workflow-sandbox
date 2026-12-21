@@ -25,8 +25,7 @@ export default function App() {
   const {
     nodes,
     edges,
-    setNodes,
-    setEdges,
+    replaceWorkflow,
     errorRecoveryAction,
     compareControls,
     setCompareControls,
@@ -45,8 +44,6 @@ export default function App() {
     setSettingsOpen,
     currentError,
     workflowName,
-    setWorkflowName,
-    setSelectedId,
     reviewRequest,
     setReviewRequest,
     setReviewDecision,
@@ -59,9 +56,7 @@ export default function App() {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
 
   const clearAll = () => {
-    setNodes([]);
-    setEdges([]);
-    setLogs([]);
+    replaceWorkflow({ nodes: [], edges: [] });
   };
 
   // Single runs: the store owns the status lifecycle (see `run` in workflow-store)
@@ -73,6 +68,7 @@ export default function App() {
     setCompareControls(controls);
     setExecutionStatus('running');
     setCompareLogs(compareProviders.map(() => []));
+    setRunStats(null);
     try {
       const compareStats = await runCompare(compareProviders, nodes, edges, setCompareLogs, controls);
       if (controls.every(ref => ref.current !== 'cancelled')) setRunStats(compareStats);
@@ -127,10 +123,7 @@ export default function App() {
       return;
     }
     const { nodes: importedNodes, edges: importedEdges, name } = result.workflow;
-    setNodes(importedNodes);
-    setEdges(importedEdges);
-    setSelectedId(null);
-    if (name) setWorkflowName(name);
+    replaceWorkflow({ nodes: importedNodes, edges: importedEdges, name });
     setLogs([`📂 Imported ${result.fileName} (${importedNodes.length} nodes, ${importedEdges.length} connections).`]);
   };
 

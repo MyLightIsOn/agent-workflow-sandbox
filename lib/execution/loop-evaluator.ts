@@ -10,18 +10,27 @@ import { isAlwaysBreakCondition, isKeywordBreakCondition, isLLMJudgeBreakConditi
 import { getProvider } from "@/lib/providers/registry";
 import { getApiKey } from "@/lib/storage/api-keys";
 
+/** Tokens and cost of one LLM judge call */
+export interface LLMBreakUsage {
+  promptTokens: number;
+  completionTokens: number;
+  costUsd: number;
+}
+
 /**
  * Evaluates whether a loop should break based on the current break condition.
  *
  * @param breakCondition - The break condition configuration
  * @param input - The current loop output to evaluate
  * @param iteration - The current iteration number (1-indexed)
+ * @param onLLMUsage - Optional callback with the tokens and cost of an LLM judge call
  * @returns Promise<boolean> - true if loop should break, false to continue
  */
 export async function shouldBreakLoop(
   breakCondition: LoopBreakCondition | undefined,
   input: string,
-  iteration: number
+  iteration: number,
+  onLLMUsage?: (usage: LLMBreakUsage) => void
 ): Promise<boolean> {
   // No break condition or 'always' type means never break early
   if (!breakCondition || isAlwaysBreakCondition(breakCondition)) {
@@ -35,7 +44,7 @@ export async function shouldBreakLoop(
 
   // LLM judge break condition
   if (isLLMJudgeBreakCondition(breakCondition)) {
-    return await evaluateLLMBreak(input, breakCondition, iteration);
+    return await evaluateLLMBreak(input, breakCondition, iteration, onLLMUsage);
   }
 
   // Unknown condition type
@@ -77,12 +86,14 @@ export function evaluateKeywordBreak(
  * @param input - The current loop output
  * @param condition - The LLM judge configuration
  * @param iteration - The current iteration number
+ * @param onLLMUsage - Optional callback with the tokens and cost of the call
  * @returns Promise<boolean> - true if LLM says "BREAK", false if "CONTINUE"
  */
 export async function evaluateLLMBreak(
   input: string,
   condition: LLMJudgeBreakCondition,
-  iteration: number
+  iteration: number,
+  onLLMUsage?: (usage: LLMBreakUsage) => void
 ): Promise<boolean> {
   try {
     // Get provider
@@ -121,6 +132,21 @@ Should we break the loop? Respond with only "BREAK" or "CONTINUE".`;
       maxTokens: 10, // Only need one word
       apiKey
     });
+
+    if (onLLMUsage) {
+      // A model without a price must not change the loop's decision
+      let costUsd = 0;
+      try {
+        costUsd = provider.calculateCost(condition.model, response.usage);
+      } catch {
+        // unknown model: tokens are still counted, at zero cost
+      }
+      onLLMUsage({
+        promptTokens: response.usage.inputTokens,
+        completionTokens: response.usage.outputTokens,
+        costUsd,
+      });
+    }
 
     // Parse response - check if it contains "BREAK"
     const shouldBreak = response.content.toUpperCase().includes("BREAK");

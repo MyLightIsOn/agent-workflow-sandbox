@@ -90,7 +90,7 @@ Each node type has its own data structure in `types/`:
 - `types/output.ts` - OutputData (name, preview)
 - `types/run.ts` - StoredRun, StoredRunOutput (run history persistence)
 - `types/annotation.ts` - Annotation (thumbs, rating, notes, runId, provider)
-- `types/stats.ts` - NodeStats, RunStats (observability)
+- `types/stats.ts` - NodeStats, RunStats (observability). `RunStats.nodes` has one entry per execution, so a node in a loop appears once per pass; `groupNodeStats` (`lib/stats/group-node-stats.ts`) folds them into one row per node for display. `totalLatencyMs` is the elapsed time of the run
 
 All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling.
 
@@ -107,7 +107,7 @@ Global state is managed by a **Zustand store** at `lib/store/workflow-store.ts` 
 - `currentError`: Error dialog state
 - `settingsOpen`: Settings modal visibility
 
-Components read from the store with selectors; `app/page.tsx` calls store actions directly for execution control. The store's `run` / `pause` / `resume` / `cancel` actions own the whole run lifecycle: each run gets its own control object, and `cancel` detaches the run's event bridge immediately. The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
+Components read from the store with selectors; `app/page.tsx` calls store actions directly for execution control. The store's `run` / `pause` / `resume` / `cancel` actions own the whole run lifecycle: each run gets its own control object, and `cancel` detaches the run's event bridge immediately. Anything that swaps the canvas for another workflow (template load, import, restore from History, clear) goes through `replaceWorkflow`, which stops a run in flight and clears the console, stats, memory and audit trail. The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
 
 ### Component Organization
 
