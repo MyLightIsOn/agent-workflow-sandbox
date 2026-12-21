@@ -1,6 +1,7 @@
 // lib/tools/web-search/brave.ts
 import type { Tool, ToolResult } from "../base";
 import type { WebSearchConfig } from "@/types/tool";
+import { htmlToPlainText } from "./plain-text";
 
 interface SearchResult {
   title: string;
@@ -9,10 +10,10 @@ interface SearchResult {
   publishedDate?: string;
 }
 
-function formatResults(results: SearchResult[]): string {
+export function formatResults(results: SearchResult[]): string {
   if (results.length === 0) return "No results found.";
   return results
-    .map((r, i) => `${i + 1}. [${r.title}](${r.url})\n   ${r.snippet}${r.publishedDate ? `\n   Published: ${r.publishedDate}` : ""}`)
+    .map((r, i) => `${i + 1}. [${htmlToPlainText(r.title)}](${r.url})\n   ${htmlToPlainText(r.snippet)}${r.publishedDate ? `\n   Published: ${r.publishedDate}` : ""}`)
     .join("\n\n");
 }
 
