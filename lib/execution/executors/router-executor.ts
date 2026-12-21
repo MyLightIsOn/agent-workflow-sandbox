@@ -55,6 +55,23 @@ export const routerExecutor: NodeExecutor = {
       );
     }
 
+    const routeLabel = executedRoute === 'default'
+      ? 'Default'
+      : data.routes?.find(r => r.id === executedRoute)?.label || 'Unknown';
+    const judge: LLMJudgeResult | undefined = llmJudgeResult;
+    context.auditLog.log({
+      nodeId,
+      nodeName: data.name || 'Router',
+      type: 'router-decision',
+      beforeContent: routerInput,
+      metadata: {
+        strategy: data.strategy,
+        route: routeLabel,
+        routeId: executedRoute,
+        ...(judge ? { judgeModel: data.judgeModel, judgeDecision: judge.decision } : {}),
+      },
+    });
+
     // tokenData is keyed by node id: the runner lifts it out of the patch for
     // run stats, so the judge's cost counts towards the run total
     const dataPatch: Record<string, unknown> = { executedRoute };
