@@ -26,10 +26,28 @@ function formatTime(timestamp: number): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+const METADATA_LABELS: Record<string, string> = {
+  strategy: "Strategy",
+  route: "Route",
+  judgeModel: "Judge model",
+  judgeDecision: "Judge reply",
+  key: "Key",
+};
+
+/** The metadata worth showing a reader, as label/value pairs */
+function metadataRows(entry: AuditEntry): Array<[string, string]> {
+  return Object.entries(METADATA_LABELS)
+    .filter(([key]) => entry.metadata?.[key] != null && entry.metadata[key] !== "")
+    .map(([key, label]) => [label, String(entry.metadata![key])]);
+}
+
 function EntryRow({ entry }: { entry: AuditEntry }) {
   const [expanded, setExpanded] = useState(false);
   const Icon = TYPE_ICONS[entry.type];
-  const hasContent = entry.beforeContent !== undefined || entry.afterContent !== undefined;
+  const details = metadataRows(entry);
+  const isRouter = entry.type === "router-decision";
+  const route = isRouter && entry.metadata?.route ? String(entry.metadata.route) : null;
+  const hasContent = entry.beforeContent !== undefined || entry.afterContent !== undefined || details.length > 0;
 
   return (
     <div className="border border-border rounded-md overflow-hidden bg-card">
@@ -49,7 +67,9 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
           </span>
         )}
         {!entry.decision && (
-          <span className="text-xs text-muted-foreground shrink-0 capitalize">{entry.type.replace("-", " ")}</span>
+          <span className="text-xs text-muted-foreground shrink-0">
+            {route ? `Routed to "${route}"` : <span className="capitalize">{entry.type.replace("-", " ")}</span>}
+          </span>
         )}
         {hasContent && (
           <ChevronDown className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -58,9 +78,19 @@ function EntryRow({ entry }: { entry: AuditEntry }) {
 
       {expanded && hasContent && (
         <div className="px-3 pb-3 space-y-2 bg-muted/40 border-t border-border">
+          {details.length > 0 && (
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+              {details.map(([label, value]) => (
+                <React.Fragment key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="text-foreground/80 break-words">{value}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          )}
           {entry.beforeContent !== undefined && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wide mt-2 mb-1">Before</div>
+              <div className="text-xs text-muted-foreground uppercase tracking-wide mt-2 mb-1">{isRouter ? "Input" : "Before"}</div>
               <pre className="text-xs text-foreground/80 bg-muted rounded p-2 overflow-auto max-h-32 whitespace-pre-wrap break-words">
                 {entry.beforeContent || <span className="text-muted-foreground italic">empty</span>}
               </pre>
@@ -98,7 +128,8 @@ export function AuditTrail({ auditLog }: AuditTrailProps) {
       const q = search.toLowerCase();
       return (
         entry.nodeName.toLowerCase().includes(q) ||
-        entry.type.toLowerCase().includes(q)
+        entry.type.toLowerCase().includes(q) ||
+        String(entry.metadata?.route ?? "").toLowerCase().includes(q)
       );
     });
 

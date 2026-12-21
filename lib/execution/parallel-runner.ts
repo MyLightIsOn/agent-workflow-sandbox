@@ -97,6 +97,7 @@ interface NodeExecutionContext {
   getInputs: (nodeId: Id) => string[];
   loopIterations: Record<Id, number>;
   loopExited: Record<Id, boolean>;
+  mockCalls: Record<Id, number>;
   routerDecisions: Record<Id, string>;
   executionControl: { current: ExecutionStatus };
   workflowMemory: MemoryManager;
@@ -144,6 +145,7 @@ async function executeNode(
         executionControl,
         loopIterations,
         loopExited,
+        mockCalls: context.mockCalls,
         reviewDecision: context.reviewDecisionRef,
         options,
         signal: context.signal,
@@ -346,6 +348,10 @@ export async function runParallel(
   // Number of body passes each loop has started
   const loopIterations: Record<Id, number> = {};
 
+  // Mock replies given per agent. Not reset between loop passes: a scripted
+  // agent moves on to its next reply each time the body runs
+  const mockCalls: Record<Id, number> = {};
+
   // Branching decisions made during this run (authoritative; nodesById is a snapshot)
   const loopExited: Record<Id, boolean> = {};
   const routerDecisions: Record<Id, string> = {};
@@ -526,6 +532,7 @@ export async function runParallel(
       getInputs,
       loopIterations,
       loopExited,
+      mockCalls,
       routerDecisions,
       executionControl,
       workflowMemory,

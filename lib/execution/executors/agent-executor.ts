@@ -1,4 +1,5 @@
 import { registerNodeExecutor } from '../node-executor';
+import { pickMockResponse } from '../mock-responses';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult, ExecutorContext } from '../node-executor';
 import type { AgentData } from '@/types/agent';
 import { getProvider } from '@/lib/providers';
@@ -87,7 +88,10 @@ export const agentExecutor: NodeExecutor = {
     const modelStr = context.options?.providerOverride ?? data.model ?? 'model';
 
     if (mode === 'mock') {
-      const output = `This is a mock response from ${agentName}. In live mode, this would be the actual LLM output based on the prompt: "${data.prompt || 'no prompt'}"`;
+      const callIndex = context.mockCalls?.[nodeId] ?? 0;
+      if (context.mockCalls) context.mockCalls[nodeId] = callIndex + 1;
+      const output = pickMockResponse(data.mockResponses, callIndex)
+        ?? `This is a mock response from ${agentName}. In live mode, this would be the actual LLM output based on the prompt: "${data.prompt || 'no prompt'}"`;
       writeMemory(data, nodeId, output, context);
       context.emitter.emit({
         type: 'log:append',

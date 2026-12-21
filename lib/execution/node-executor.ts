@@ -38,6 +38,8 @@ export interface ExecutorContext {
   executionControl: { current: ExecutionStatus };
   loopIterations: Record<string, number>;
   loopExited: Record<string, boolean>;
+  /** How many mock replies each agent has given in this run (picks the next scripted reply) */
+  mockCalls?: Record<string, number>;
   options?: RunOptions;
   reviewDecision?: { current: ReviewDecisionResult | null };
   /** Aborted when the run is cancelled; pass it to anything that can be interrupted */
