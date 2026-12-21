@@ -420,3 +420,81 @@ describe('built-in templates', () => {
     }
   });
 });
+
+// --- Run stats -----------------------------------------------------------
+
+describe('run stats', () => {
+  it('times each node on its own and reports elapsed time as the total', async () => {
+    behaviour.fast = { delayMs: 10 };
+    behaviour.slow = { delayMs: 250 };
+
+    const startedAt = Date.now();
+    const { stats } = await runParallel(
+      [liveAgent('fast', 'fast', { streaming: false }), liveAgent('slow', 'slow', { streaming: false })],
+      [],
+      makeEngine(),
+    );
+    const elapsed = Date.now() - startedAt;
+
+    const latency = (id: string) => stats.nodes.find(n => n.nodeId === id)!.latencyMs;
+    expect(latency('slow')).toBeGreaterThanOrEqual(240);
+    expect(latency('fast')).toBeLessThan(150);
+    // Wall-clock time, not the sum of two nodes that ran side by side
+    expect(stats.totalLatencyMs).toBeGreaterThanOrEqual(latency('slow'));
+    expect(stats.totalLatencyMs).toBeLessThanOrEqual(elapsed);
+  });
+
+  it('counts an LLM judge router call in the router row and the run total', async () => {
+    const cost = vi.spyOn(fakeProvider, 'calculateCost').mockReturnValue(0.002);
+    behaviour.judge = { reply: 'none' };
+    try {
+      const router = node('router', 'router', {
+        strategy: 'llm-judge',
+        judgeModel: 'fake/judge',
+        defaultRoute: true,
+        routes: [
+          { id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Is it urgent?' } },
+          { id: 'r2', label: 'Billing', condition: { type: 'llm-judge', judgePrompt: 'Is it billing?' } },
+        ],
+      });
+      const { stats } = await runParallel(
+        [node('p', 'prompt', { text: 'hello' }), router],
+        [edge('p', 'router')],
+        makeEngine(),
+      );
+
+      // The judge was asked about both routes
+      expect(stats.nodes.find(n => n.nodeId === 'router')).toMatchObject({
+        promptTokens: 20,
+        completionTokens: 10,
+      });
+      expect(stats.totalTokens).toBe(30);
+      expect(stats.totalCostUsd).toBeCloseTo(0.004);
+    } finally {
+      cost.mockRestore();
+    }
+  });
+
+  it('counts an LLM judge break condition on every pass of a loop', async () => {
+    const cost = vi.spyOn(fakeProvider, 'calculateCost').mockReturnValue(0.001);
+    behaviour.judge = { reply: 'CONTINUE' };
+    try {
+      const loop = node('loop', 'loop', {
+        maxIterations: 2,
+        breakCondition: { type: 'llm-judge', prompt: 'Good enough?', provider: 'fake', model: 'judge' },
+      });
+      const { stats } = await runParallel(
+        [node('p', 'prompt', { text: 'draft' }), loop, node('body', 'agent', { mode: 'mock', prompt: 'refine' })],
+        [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop')],
+        makeEngine(),
+      );
+
+      // Judged before pass 1 and pass 2; the third visit stops on max iterations
+      const loopRows = stats.nodes.filter(n => n.nodeId === 'loop');
+      expect(loopRows.map(n => n.promptTokens)).toEqual([10, 10, 0]);
+      expect(stats.totalCostUsd).toBeCloseTo(0.002);
+    } finally {
+      cost.mockRestore();
+    }
+  });
+});

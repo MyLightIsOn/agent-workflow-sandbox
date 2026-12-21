@@ -16,6 +16,8 @@ import type { Message } from "@/lib/providers/base";
 export interface LLMJudgeResult {
   cost: number;
   tokens: number;
+  promptTokens: number;
+  completionTokens: number;
   decision: string;
 }
 
@@ -25,7 +27,8 @@ export interface LLMJudgeResult {
  *
  * @param input - The input text to evaluate
  * @param routerData - Router configuration with strategy and routes
- * @param onLLMJudgeResult - Optional callback for LLM judge results (cost, tokens, decision)
+ * @param onLLMJudgeResult - Optional callback for LLM judge results (cost, tokens, decision).
+ *   Called once per judge call: a router asks the judge about each route until one matches
  * @returns Route ID that matched, or null if no match
  */
 export async function evaluateRoutes(
@@ -293,6 +296,8 @@ Respond with ONLY the route label "${route.label}" if it matches, or "none" if i
       onLLMJudgeResult({
         cost,
         tokens: response.usage.totalTokens,
+        promptTokens: response.usage.inputTokens,
+        completionTokens: response.usage.outputTokens,
         decision: response.content.trim()
       });
     }

@@ -43,9 +43,7 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
   const [workflowExpanded, setWorkflowExpanded] = useState(false);
   const [openOutputs, setOpenOutputs] = useState<Set<string>>(new Set());
   const router = useRouter();
-  const setNodes = useWorkflowStore((s) => s.setNodes);
-  const setEdges = useWorkflowStore((s) => s.setEdges);
-  const setWorkflowName = useWorkflowStore((s) => s.setWorkflowName);
+  const replaceWorkflow = useWorkflowStore((s) => s.replaceWorkflow);
 
   useEffect(() => {
     if (!runId) {
@@ -80,9 +78,7 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
       console.error('Failed to parse workflow JSON');
       return;
     }
-    setNodes(workflow.nodes);
-    setEdges(workflow.edges);
-    setWorkflowName(run.name);
+    replaceWorkflow({ nodes: workflow.nodes, edges: workflow.edges, name: run.name });
     onClose();
     router.push('/');
   };

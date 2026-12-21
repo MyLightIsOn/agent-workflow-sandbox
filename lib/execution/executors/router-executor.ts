@@ -8,7 +8,7 @@ export const routerExecutor: NodeExecutor = {
   type: 'router',
   async execute(input: NodeExecutionInput): Promise<NodeExecutionResult> {
     const data = input.nodeData as unknown as RouterData;
-    const { context, inputs } = input;
+    const { context, inputs, nodeId } = input;
 
     if (inputs.length === 0) {
       throw new Error('No input to router');
@@ -16,10 +16,19 @@ export const routerExecutor: NodeExecutor = {
 
     const routerInput = inputs.join('\n\n');
 
+    // The judge is asked about each route until one matches, so add the calls up
     let llmJudgeResult: LLMJudgeResult | undefined;
 
     const selectedRouteId = await evaluateRoutes(routerInput, data, (result) => {
-      llmJudgeResult = result;
+      llmJudgeResult = llmJudgeResult
+        ? {
+            cost: llmJudgeResult.cost + result.cost,
+            tokens: llmJudgeResult.tokens + result.tokens,
+            promptTokens: llmJudgeResult.promptTokens + result.promptTokens,
+            completionTokens: llmJudgeResult.completionTokens + result.completionTokens,
+            decision: result.decision,
+          }
+        : result;
     });
 
     let executedRoute: string;
@@ -46,10 +55,20 @@ export const routerExecutor: NodeExecutor = {
       );
     }
 
-    return {
-      output: routerInput,
-      dataPatch: { executedRoute },
-    };
+    // tokenData is keyed by node id: the runner lifts it out of the patch for
+    // run stats, so the judge's cost counts towards the run total
+    const dataPatch: Record<string, unknown> = { executedRoute };
+    if (llmJudgeResult) {
+      dataPatch.tokenData = {
+        [nodeId]: {
+          promptTokens: llmJudgeResult.promptTokens,
+          completionTokens: llmJudgeResult.completionTokens,
+          costUsd: llmJudgeResult.cost,
+        },
+      };
+    }
+
+    return { output: routerInput, dataPatch };
   },
 };
 
