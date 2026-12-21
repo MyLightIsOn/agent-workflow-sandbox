@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "inference-sandbox",
+  title: "agent-workflow-sandbox",
   description: "Visual multi-agent workflow editor with multi-provider LLM comparison",
 };
 
