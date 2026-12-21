@@ -33,7 +33,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Summarizer', model: 'openai/gpt-4o-mini', prompt: 'Summarize the above document in 3-5 clear bullet points. Focus on the key findings and main conclusions.', mode: 'live', streaming: true, temperature: 0.3 },
+        data: { name: 'Summarizer', model: 'openai/gpt-4o-mini', prompt: 'Summarize the above document in 3-5 clear bullet points. Focus on the key findings and main conclusions.', mode: 'mock', streaming: true, temperature: 0.3 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 90 },
@@ -65,7 +65,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Analyzer', model: 'openai/gpt-4o-mini', prompt: 'Based on the document chunks above, identify the main themes and provide key insights. What are the most important concepts discussed?', mode: 'live', streaming: true, temperature: 0.5 },
+        data: { name: 'Analyzer', model: 'openai/gpt-4o-mini', prompt: 'Based on the document chunks above, identify the main themes and provide key insights. What are the most important concepts discussed?', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 90 },
@@ -94,15 +94,15 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent1: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 60 },
-        data: { name: 'Extractor', model: 'openai/gpt-4o-mini', prompt: 'Extract all key facts, statistics, and data points from the document. List them clearly.', mode: 'live', streaming: false, temperature: 0.1 },
+        data: { name: 'Extractor', model: 'openai/gpt-4o-mini', prompt: 'Extract all key facts, statistics, and data points from the document. List them clearly.', mode: 'mock', streaming: false, temperature: 0.1 },
       } as TypedNode;
       const agent2: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 180 },
-        data: { name: 'Contextualizer', model: 'openai/gpt-4o-mini', prompt: "Read the original document and identify the broader context and implications. What's the bigger picture?", mode: 'live', streaming: false, temperature: 0.7 },
+        data: { name: 'Contextualizer', model: 'openai/gpt-4o-mini', prompt: "Read the original document and identify the broader context and implications. What's the bigger picture?", mode: 'mock', streaming: false, temperature: 0.7 },
       } as TypedNode;
       const synthesizer: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 120 },
-        data: { name: 'Synthesizer', model: 'openai/gpt-4o-mini', prompt: 'Combine the factual analysis and contextual insights above into a comprehensive report. Connect the data to the bigger picture.', mode: 'live', streaming: true, temperature: 0.5 },
+        data: { name: 'Synthesizer', model: 'openai/gpt-4o-mini', prompt: 'Combine the factual analysis and contextual insights above into a comprehensive report. Connect the data to the bigger picture.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 120 },
@@ -146,11 +146,11 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const weatherAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 60 },
-        data: { name: 'Weather Agent', model: 'openai/gpt-4o-mini', prompt: 'Provide a friendly, helpful weather summary and 3 activity recommendations based on the conditions described. Be concise.', mode: 'live', streaming: true, temperature: 0.5 },
+        data: { name: 'Weather Agent', model: 'openai/gpt-4o-mini', prompt: 'Provide a friendly, helpful weather summary and 3 activity recommendations based on the conditions described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const travelAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 204 },
-        data: { name: 'Travel Agent', model: 'openai/gpt-4o-mini', prompt: 'Provide helpful travel tips and 3 destination recommendations based on the travel topic described. Be concise.', mode: 'live', streaming: true, temperature: 0.5 },
+        data: { name: 'Travel Agent', model: 'openai/gpt-4o-mini', prompt: 'Provide helpful travel tips and 3 destination recommendations based on the travel topic described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const weatherResult: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 60 },
@@ -198,11 +198,11 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const urgentAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 60 },
-        data: { name: 'Urgent Response', model: 'openai/gpt-4o-mini', prompt: 'You are an emergency support specialist. Respond to this security incident with immediate action steps. Be direct and reassuring. List 5 specific immediate actions to take.', mode: 'live', streaming: true, temperature: 0.3 },
+        data: { name: 'Urgent Response', model: 'openai/gpt-4o-mini', prompt: 'You are an emergency support specialist. Respond to this security incident with immediate action steps. Be direct and reassuring. List 5 specific immediate actions to take.', mode: 'mock', streaming: true, temperature: 0.3 },
       } as TypedNode;
       const standardAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 204 },
-        data: { name: 'Standard Response', model: 'openai/gpt-4o-mini', prompt: 'You are a helpful support agent. Provide a professional, friendly response to this support request. Include expected response time and next steps.', mode: 'live', streaming: true, temperature: 0.5 },
+        data: { name: 'Standard Response', model: 'openai/gpt-4o-mini', prompt: 'You are a helpful support agent. Provide a professional, friendly response to this support request. Include expected response time and next steps.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const urgentResult: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 60 },
@@ -241,7 +241,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const refiner: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 132 },
-        data: { name: 'Copy Refiner', model: 'openai/gpt-4o-mini', prompt: 'Review the product description above and improve it to be more compelling and professional. Add specific benefits, emotional appeal, and a clear value proposition. Keep it under 100 words. If this draft is already excellent and no further improvement is needed, end your response with the word APPROVED.', mode: 'live', streaming: false, temperature: 0.7 },
+        data: { name: 'Copy Refiner', model: 'openai/gpt-4o-mini', prompt: 'Review the product description above and improve it to be more compelling and professional. Add specific benefits, emotional appeal, and a clear value proposition. Keep it under 100 words. If this draft is already excellent and no further improvement is needed, end your response with the word APPROVED.', mode: 'mock', streaming: false, temperature: 0.7 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 276 },
@@ -275,7 +275,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const summarizer: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 132 },
-        data: { name: 'Summarizer', model: 'openai/gpt-4o-mini', prompt: 'Summarize the following search results into a concise 3-paragraph report:\n\n{{input}}', mode: 'live', streaming: true, temperature: 0.4 },
+        data: { name: 'Summarizer', model: 'openai/gpt-4o-mini', prompt: 'Summarize the following search results into a concise 3-paragraph report:\n\n{{input}}', mode: 'mock', streaming: true, temperature: 0.4 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 132 },
@@ -300,7 +300,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Code Writer', model: 'openai/gpt-4o-mini', prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'live', streaming: true },
+        data: { name: 'Code Writer', model: 'openai/gpt-4o-mini', prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 390, y: 90 },
@@ -333,7 +333,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const analyst: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Data Analyst', model: 'openai/gpt-4o-mini', prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'live', streaming: true },
+        data: { name: 'Data Analyst', model: 'openai/gpt-4o-mini', prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 90 },
@@ -358,7 +358,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const reportWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Report Writer', model: 'openai/gpt-4o-mini', prompt: 'You have queried a database and received these results:\n\n{{input}}\n\nWrite a concise professional report summarizing:\n1. What data was returned\n2. Key observations\n3. Any notable patterns', mode: 'live', streaming: true },
+        data: { name: 'Report Writer', model: 'openai/gpt-4o-mini', prompt: 'You have queried a database and received these results:\n\n{{input}}\n\nWrite a concise professional report summarizing:\n1. What data was returned\n2. Key observations\n3. Any notable patterns', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 90 },
@@ -387,7 +387,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeGenerator: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Code Generator', model: 'openai/gpt-4o-mini', prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained (no external imports)\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'live', streaming: true },
+        data: { name: 'Code Generator', model: 'openai/gpt-4o-mini', prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained (no external imports)\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 570, y: 90 },
