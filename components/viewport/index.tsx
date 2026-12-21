@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -14,6 +14,7 @@ import {
   Panel,
 } from "@xyflow/react";
 import type {
+  Edge,
   Node,
   NodeChange,
   EdgeChange,
@@ -30,14 +31,29 @@ import { getNodeTypesMap } from '@/lib/node-types/registry';
 import type { TypedNode } from "@/types";
 import { detectMemoryConnections } from "@/lib/execution/memory-connections";
 import { MemoryOverlay } from "./memory-overlay";
+import { RunningStripesDefs } from "@/components/nodes/node-shape";
+import type { RouterData } from "@/types/router";
 import { useWorkflowStore } from "@/lib/store/workflow-store";
 
 // Get the node types map from the registry (populated by built-in side-effect imports)
 const nodeTypes = getNodeTypesMap();
 
-// Node cards are 240px wide with a ~48px header (see .node-card in globals.css)
-const NODE_WIDTH = 240;
-const NODE_HEADER_HEIGHT = 48;
+// A node's position is its centre, so shapes of different sizes line up on one axis
+const NODE_ORIGIN: [number, number] = [0.5, 0.5];
+
+/** The name of the branch an edge leaves by: a router's route, or a loop's continue / exit */
+function branchLabel(edge: Edge, source: TypedNode | undefined): string | undefined {
+  if (!source || !edge.sourceHandle) return undefined;
+  if (source.type === 'loop') {
+    return edge.sourceHandle === 'continue' || edge.sourceHandle === 'exit' ? edge.sourceHandle : undefined;
+  }
+  if (source.type === 'router') {
+    if (edge.sourceHandle === 'default') return 'default';
+    const routes = (source.data as unknown as RouterData).routes ?? [];
+    return routes.find(route => route.id === edge.sourceHandle)?.label;
+  }
+  return undefined;
+}
 
 // Never zoom in past 100%: a single small workflow should not fill the canvas
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 };
@@ -51,6 +67,8 @@ function ViewPort() {
 
   const rf = useReactFlow();
   const [showMemoryConnections, setShowMemoryConnections] = useState(false);
+  // While a connection is being dragged, every input handle lights up (see .canvas--connecting)
+  const [connecting, setConnecting] = useState(false);
 
   const memoryConnections = detectMemoryConnections(nodes);
 
@@ -66,6 +84,17 @@ function ViewPort() {
     const frame = requestAnimationFrame(() => rf.fitView(FIT_VIEW_OPTIONS));
     return () => cancelAnimationFrame(frame);
   }, [nodes, rf]);
+
+  // Branch names are drawn on the edges, since the node shapes have no room for
+  // them. They are derived here, so they follow renames and are never saved.
+  const labelledEdges = useMemo(() => {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    return edges.map(edge => {
+      const label = branchLabel(edge, byId.get(edge.source));
+      // Drawn above other edges, so a loop's return edge does not strike through the label
+      return label ? { ...edge, label, labelBgPadding: [5, 3] as [number, number], labelBgBorderRadius: 4, zIndex: 1 } : edge;
+    });
+  }, [nodes, edges]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) =>
@@ -107,9 +136,8 @@ function ViewPort() {
         meta?: string | object | null | undefined;
       };
       // screenToFlowPosition takes client coordinates and accounts for the
-      // canvas offset itself. Centre the card's header under the cursor.
-      const cursor = rf.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-      const position = { x: cursor.x - NODE_WIDTH / 2, y: cursor.y - NODE_HEADER_HEIGHT / 2 };
+      // canvas offset itself. Positions are node centres, so this is the cursor.
+      const position = rf.screenToFlowPosition({ x: event.clientX, y: event.clientY });
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const label =
         type === "agent"
@@ -134,23 +162,27 @@ function ViewPort() {
   }, []);
 
   return (
-    <div className="relative w-full h-full">
+    <div className={`relative w-full h-full ${connecting ? "canvas--connecting" : ""}`}>
+      <RunningStripesDefs />
       <ReactFlow
         nodes={nodes as Node[]}
-        edges={edges}
+        edges={labelledEdges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onConnectStart={() => setConnecting(true)}
+        onConnectEnd={() => setConnecting(false)}
         onDrop={onDrop}
         onDragOver={onDragOver}
         onSelectionChange={onSelectionChange}
         nodeTypes={nodeTypes as NodeTypes}
         fitView={fitOnMount}
         fitViewOptions={FIT_VIEW_OPTIONS}
+        nodeOrigin={NODE_ORIGIN}
         colorMode="dark"
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-        <MiniMap pannable zoomable nodeBorderRadius={6} style={{ width: 132, height: 88 }} />
+        <MiniMap pannable zoomable nodeBorderRadius={20} style={{ width: 132, height: 88 }} />
         <Controls showInteractive={false} />
         <Panel position="top-right">
           <button

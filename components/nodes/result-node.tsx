@@ -10,12 +10,9 @@ export const ResultNode: React.FC<NodeProps> = ({ data }) => {
     <NodeChrome
       type="result"
       title={d.name || 'Result'}
+      meta={d.preview ? <span title={d.preview}>{d.preview}</span> : undefined}
       executionState={d.executionState}
       executionError={d.executionError}
-    >
-      <div className={`whitespace-pre-wrap break-words line-clamp-5 ${d.preview ? 'text-foreground/80' : 'text-muted-foreground/70 italic'}`}>
-        {d.preview || 'Will show the final result.'}
-      </div>
-    </NodeChrome>
+    />
   );
 };

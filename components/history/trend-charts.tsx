@@ -38,7 +38,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 // Recharts needs literal colours: these mirror --primary and --muted-foreground
-const ACCENT = '#f7a94a';
+const ACCENT = '#6b9dfc';
 const MUTED = '#9aa0b0';
 const AXIS_TICK = { fontSize: 10, fill: MUTED };
 const AXIS_LINE = { stroke: 'rgba(255,255,255,0.1)' };

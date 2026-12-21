@@ -17,10 +17,7 @@ function NodeTypeBadge({ type, count }: { type: string; count: number }) {
   const visual = getNodeVisual(type);
   const Icon = visual.icon;
   return (
-    <span
-      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium"
-      style={{ color: visual.color, background: `color-mix(in oklch, ${visual.color} 14%, transparent)` }}
-    >
+    <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
       <Icon className="size-3" />
       {visual.label}
       {count > 1 && <span className="opacity-70">×{count}</span>}

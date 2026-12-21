@@ -24,9 +24,8 @@ export function MemoryOverlay({ connections, visible }: MemoryOverlayProps) {
   function getCenter(nodeId: string) {
     const n = nodeMap[nodeId];
     if (!n) return null;
-    const w = (n.measured?.width ?? 200);
-    const h = (n.measured?.height ?? 100);
-    return toScreen(n.position.x + w / 2, n.position.y + h / 2);
+    // The canvas positions nodes by their centre (nodeOrigin)
+    return toScreen(n.position.x, n.position.y);
   }
 
   return (

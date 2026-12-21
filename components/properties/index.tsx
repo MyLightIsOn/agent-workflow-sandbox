@@ -42,7 +42,7 @@ function PropertiesPanel() {
   return (
     <>
       <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
-        <Icon className="size-3.5 shrink-0" style={{ color: visual.color }} />
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="eyebrow text-foreground/90!">{visual.label}</span>
         <span className="ml-auto truncate font-mono text-[10px] text-muted-foreground/60" title={`Node id: ${id}`}>
           {id.slice(0, 8)}

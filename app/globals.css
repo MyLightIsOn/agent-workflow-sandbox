@@ -48,7 +48,7 @@
 
 /*
  * One dark theme. Surfaces step up in lightness: canvas (background) < panels
- * (card) < popovers < hover (accent). A single warm accent (primary) marks the
+ * (card) < popovers < hover (accent). A single blue accent (primary) marks the
  * main action, selection and "running"; status colours are separate tokens.
  */
 :root {
@@ -60,8 +60,8 @@
   --card-foreground: oklch(0.95 0.005 265);
   --popover: oklch(0.22 0.012 265);
   --popover-foreground: oklch(0.95 0.005 265);
-  --primary: oklch(0.8 0.15 68);
-  --primary-foreground: oklch(0.2 0.04 68);
+  --primary: oklch(0.7 0.16 258);
+  --primary-foreground: oklch(0.16 0.04 258);
   --secondary: oklch(0.26 0.012 265);
   --secondary-foreground: oklch(0.95 0.005 265);
   --muted: oklch(0.245 0.012 265);
@@ -74,8 +74,8 @@
   --info: oklch(0.76 0.12 240);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.8 0.15 68 / 60%);
-  --chart-1: oklch(0.8 0.15 68);
+  --ring: oklch(0.7 0.16 258 / 60%);
+  --chart-1: oklch(0.7 0.16 258);
   --chart-2: oklch(0.78 0.15 158);
   --chart-3: oklch(0.76 0.12 240);
   --chart-4: oklch(0.74 0.15 300);
@@ -89,21 +89,11 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* One hue per node type: icon chips on the canvas, palette and template cards */
-  --node-prompt: oklch(0.8 0.14 160);
-  --node-document: oklch(0.78 0.12 235);
-  --node-chunker: oklch(0.8 0.11 200);
-  --node-agent: oklch(0.76 0.15 295);
-  --node-tool: oklch(0.8 0.15 68);
-  --node-router: oklch(0.76 0.17 330);
-  --node-loop: oklch(0.78 0.15 45);
-  --node-memory: oklch(0.78 0.13 265);
-  --node-human-review: oklch(0.86 0.14 95);
-  --node-result: oklch(0.82 0.02 265);
+  /* The outline of a node while it runs */
+  --running: oklch(0.68 0.2 300);
 
-  /* Connection handles: drag from an output to an input */
-  --handle-in: oklch(0.78 0.15 158);
-  --handle-out: oklch(0.76 0.12 240);
+  /* Connection handles are neutral; they turn to the accent on hover and while connecting */
+  --handle: oklch(0.74 0.01 265);
 }
 
 @layer base {
@@ -117,7 +107,7 @@
     font-feature-settings: "ss01", "cv11";
   }
   ::selection {
-    background: oklch(0.8 0.15 68 / 30%);
+    background: oklch(0.7 0.16 258 / 30%);
   }
   select option,
   select optgroup {
@@ -158,6 +148,8 @@ input[type='radio'] {
   --xy-background-pattern-color: oklch(1 0 0 / 11%);
   --xy-edge-stroke: oklch(0.55 0.02 265);
   --xy-edge-stroke-selected: var(--primary);
+  --xy-edge-label-color: var(--muted-foreground);
+  --xy-edge-label-background-color: var(--background);
   --xy-connectionline-stroke: var(--primary);
   --xy-attribution-background-color: transparent;
   --xy-minimap-background-color: var(--card);
@@ -189,43 +181,83 @@ input[type='radio'] {
   stroke-width: 1.5;
 }
 .react-flow__handle {
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  background: var(--handle);
+  transition: background-color 120ms ease, box-shadow 120ms ease;
 }
-.react-flow__handle.connectionindicator:hover {
-  box-shadow: 0 0 0 4px oklch(1 0 0 / 12%);
+/* Inputs sit on the left and outputs on the right or bottom, so handles need no colour of their own */
+.react-flow__handle.connectionindicator:hover,
+.react-flow__handle.connectingfrom,
+.react-flow__handle.connectingto,
+.canvas--connecting .react-flow__handle.target.connectionindicator {
+  background: var(--primary) !important;
+}
+.react-flow__handle.connectionindicator:hover,
+.react-flow__handle.connectingto {
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 28%, transparent) !important;
 }
 
-/* Node cards */
-.node-card {
-  width: 240px;
-  border-radius: 12px;
-  background: var(--card);
-  border: 1px solid oklch(1 0 0 / 12%);
-  box-shadow: 0 1px 0 oklch(1 0 0 / 4%) inset, 0 8px 24px -8px oklch(0 0 0 / 55%);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+/*
+ * Nodes: an icon inside its group's shape (see components/nodes/node-shape.tsx),
+ * captioned with the node's name. Monochrome; colour only reports state.
+ */
+.node-glyph {
+  position: relative;
 }
-.react-flow__node:hover .node-card {
-  border-color: oklch(1 0 0 / 22%);
+.node-shape {
+  filter: drop-shadow(0 6px 10px oklch(0 0 0 / 45%));
 }
-.react-flow__node.selected .node-card {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary), 0 8px 24px -8px oklch(0 0 0 / 55%);
+.node-shape__outline {
+  fill: var(--card);
+  stroke: oklch(1 0 0 / 18%);
+  stroke-width: 1.5;
+  transition: stroke 150ms ease;
 }
-.node-card[data-state='executing'] {
-  border-color: var(--primary);
-  animation: node-running 1.4s ease-in-out infinite;
+.node-shape__running {
+  /* The stroke is the stripe pattern, set on the element */
+  fill: none;
+  stroke-width: 3;
 }
-.node-card[data-state='completed'] {
-  border-color: oklch(0.78 0.15 158 / 65%);
+.node-glyph__icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  color: oklch(1 0 0 / 82%);
+  stroke-width: 1.6;
+  pointer-events: none;
 }
-.node-card[data-state='error'] {
-  border-color: var(--destructive);
-  box-shadow: 0 0 0 1px var(--destructive), 0 0 24px -4px oklch(0.7 0.18 22 / 45%);
+.node-glyph__caption {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  width: 150px;
+  transform: translateX(-50%);
+  text-align: center;
 }
-@keyframes node-running {
-  0%, 100% { box-shadow: 0 0 0 1px var(--primary), 0 0 0 0 oklch(0.8 0.15 68 / 0%); }
-  50% { box-shadow: 0 0 0 1px var(--primary), 0 0 28px 2px oklch(0.8 0.15 68 / 40%); }
+.node-glyph__caption--above {
+  top: auto;
+  bottom: calc(100% + 7px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .node-card[data-state='executing'] { animation: none; }
+.react-flow__node:hover .node-shape__outline {
+  stroke: oklch(1 0 0 / 34%);
+}
+.node-glyph[data-state='completed'] .node-shape__outline {
+  stroke: var(--success);
+}
+.node-glyph[data-state='error'] .node-shape__outline {
+  stroke: var(--destructive);
+  stroke-width: 2;
+}
+.node-glyph[data-state='executing'] .node-shape__outline {
+  stroke: transparent;
+}
+.react-flow__node.selected .node-shape__outline {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+/* Branch names on router and loop edges */
+.react-flow__edge-text {
+  font-size: 10.5px;
 }
