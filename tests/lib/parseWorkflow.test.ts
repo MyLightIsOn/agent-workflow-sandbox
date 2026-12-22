@@ -71,6 +71,16 @@ describe('export / import round trip', () => {
     expect((ranWorkflow.nodes[0].data as { executedRoute?: string }).executedRoute).toBe('route-a')
   })
 
+  it('removes the chunks a chunker produced in its last run', () => {
+    const chunker = {
+      id: 'c', type: 'chunker', position: { x: 0, y: 0 },
+      data: { name: 'Chunker', strategy: 'fixed', chunkSize: 500, overlap: 50, chunks: ['one', 'two'] },
+    } as unknown as TypedNode
+    const { nodes } = stripRunState({ nodes: [chunker], edges: [] })
+    expect(nodes[0].data).not.toHaveProperty('chunks')
+    expect((nodes[0].data as { chunkSize: number }).chunkSize).toBe(500)
+  })
+
   it('import resets run state in files exported by older versions', () => {
     const result = parseWorkflowJSON(JSON.stringify(ranWorkflow))!
     expect(result.nodes.every(n => (n.data as { executionState?: string }).executionState === undefined)).toBe(true)
