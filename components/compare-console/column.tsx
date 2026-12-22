@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from 'react'
 import { formatLog } from '@/components/console/format-log'
+import { useWorkflowStore } from '@/lib/store/workflow-store'
 
 export interface ConsoleColumnProps {
   provider: string   // e.g. "anthropic/claude-sonnet-4-6"
@@ -13,6 +14,7 @@ export interface ConsoleColumnProps {
 export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [autoScroll, setAutoScroll] = useState(true)
+  const markdown = useWorkflowStore(s => s.consoleMarkdown)
 
   useEffect(() => {
     if (autoScroll && scrollRef.current) {
@@ -49,7 +51,7 @@ export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProp
         ) : (
           <div className="whitespace-pre-wrap leading-relaxed space-y-1">
             {logs.map((log, i) => (
-              <div key={i}>{formatLog(log)}</div>
+              <div key={i}>{formatLog(log, markdown)}</div>
             ))}
           </div>
         )}

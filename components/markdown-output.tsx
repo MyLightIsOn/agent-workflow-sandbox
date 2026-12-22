@@ -8,7 +8,8 @@ const components: Components = {
   h1: ({ children }) => <h1 className="mt-3 text-[15px] font-semibold text-foreground first:mt-0">{children}</h1>,
   h2: ({ children }) => <h2 className="mt-3 text-sm font-semibold text-foreground first:mt-0">{children}</h2>,
   h3: ({ children }) => <h3 className="mt-3 text-[13px] font-semibold text-foreground first:mt-0">{children}</h3>,
-  p: ({ children }) => <p className="mt-2 first:mt-0">{children}</p>,
+  // pre-wrap: a single line break in the text stays a line break
+  p: ({ children }) => <p className="mt-2 whitespace-pre-wrap first:mt-0">{children}</p>,
   ul: ({ children }) => <ul className="mt-2 list-disc space-y-1 pl-4">{children}</ul>,
   ol: ({ children }) => <ol className="mt-2 list-decimal space-y-1 pl-4">{children}</ol>,
   strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
@@ -30,9 +31,17 @@ const components: Components = {
   td: ({ children }) => <td className="border-t border-border px-2 py-1.5 align-top">{children}</td>,
 };
 
-export function MarkdownOutput({ source }: { source: string }) {
+/**
+ * `variant="console"` keeps the console's own font, size and line colour, and
+ * resets the pre-wrap it inherits there (it would turn the gaps between blocks
+ * into blank lines).
+ */
+export function MarkdownOutput({ source, variant = 'panel' }: { source: string; variant?: 'panel' | 'console' }) {
   return (
-    <div className="text-[13px] leading-relaxed text-foreground/85 break-words">
+    <div className={variant === 'console'
+      ? 'whitespace-normal break-words py-0.5'
+      : 'text-[13px] leading-relaxed text-foreground/85 break-words'}
+    >
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {source}
       </ReactMarkdown>

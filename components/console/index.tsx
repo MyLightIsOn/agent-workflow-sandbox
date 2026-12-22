@@ -5,6 +5,7 @@ import { useWorkflowStore } from '@/lib/store/workflow-store';
 
 function Console() {
   const logs = useWorkflowStore(s => s.logs);
+  const markdown = useWorkflowStore(s => s.consoleMarkdown);
   const consoleRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
 
@@ -33,7 +34,7 @@ function Console() {
       ) : (
         <div className="whitespace-pre-wrap leading-relaxed space-y-1">
           {logs.map((log, index) => (
-            <div key={index}>{formatLog(log)}</div>
+            <div key={index}>{formatLog(log, markdown)}</div>
           ))}
         </div>
       )}

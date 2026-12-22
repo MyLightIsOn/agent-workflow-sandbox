@@ -226,6 +226,9 @@ When implementing streaming LLM calls:
 5. Pass `context.signal` to the provider call and check it (and `executionControl.current`) inside the streaming loop. The runner aborts the signal when the run is cancelled
 6. Handle errors by catching and showing error dialog
 
+### Console Markdown
+`formatLog` (`components/console/format-log.tsx`) renders the model text of an agent line or the Final line as markdown when `consoleMarkdown` is on in the store and `looksLikeMarkdown` says so (`lib/console/log-parts.ts`). The check is strict on purpose: code returned as plain text must not be rendered. Everything else is shown as logged.
+
 ### Console Auto-Scroll Behavior
 The console (`components/console/index.tsx`) implements smart auto-scrolling:
 - Auto-scrolls during streaming to show latest output
