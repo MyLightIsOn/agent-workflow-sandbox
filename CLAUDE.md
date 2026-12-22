@@ -90,7 +90,7 @@ Each node type has its own data structure in `types/`:
 - `types/output.ts` - OutputData (name, preview)
 - `types/run.ts` - StoredRun, StoredRunOutput (run history persistence)
 - `types/annotation.ts` - Annotation (thumbs, rating, notes, runId, provider)
-- `types/stats.ts` - NodeStats, RunStats (observability). `RunStats.nodes` has one entry per execution, so a node in a loop appears once per pass; `groupNodeStats` (`lib/stats/group-node-stats.ts`) folds them into one row per node for display. `totalLatencyMs` is the elapsed time of the run
+- `types/stats.ts` - NodeStats, RunStats (observability). `RunStats.nodes` has one entry per execution, so a node in a loop appears once per pass; `groupNodeStats` (`lib/stats/group-node-stats.ts`) folds them into one row per node for display. `totalLatencyMs` is the elapsed time of the run, and `waitingMs` is the part of it spent paused or at the error panel (History durations leave it out)
 
 All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling.
 
@@ -292,7 +292,7 @@ When user clicks "Run":
    - Store output in `nodeOutputs` map
    - Update node state to 'completed' (green border) or 'error' (red border)
    - Append logs with color-coded prefixes (🤖 Agent, 📄 Document, 🔀 Router, etc.)
-4. Run auto-saved to SQLite history; "Done" logged with total cost
+4. Run auto-saved to SQLite history; "Done" logged with the total cost when there is one, or "Done with N skipped error(s)" when failed nodes were skipped
 
 **Execution Controls:**
 - **Pause**: Sets status to 'paused', completes current node, waits for resume
