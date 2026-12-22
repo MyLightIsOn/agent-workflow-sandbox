@@ -613,9 +613,8 @@ With 5+ runs in history, scroll down to the charts section.
 
 1. Navigate to `/templates`
 2. Find any template (e.g., "Document Summarizer") and click **Load**
-3. If the canvas has nodes, a confirmation dialog appears — confirm
 
-**Expected:** Canvas populates with the template's workflow; workflow name updates.
+**Expected:** Canvas populates with the template's workflow; workflow name updates. No confirmation is asked, even when the canvas had nodes.
 
 ---
 
@@ -667,12 +666,13 @@ On the templates page, click **Delete** on a user template.
 
 ---
 
-### Test 52: Template Load Confirmation
+### Test 52: Template Load Keeps the Current Workflow
 
-1. Build a workflow on the canvas (several nodes)
+1. Build a workflow on the canvas (several nodes) and name it
 2. Navigate to `/templates`, click **Load** on any template
+3. Open the saved workflows menu (the button next to the workflow name)
 
-**Expected:** A "Replace current workflow?" confirmation dialog appears. Cancel keeps the existing workflow; Load replaces it.
+**Expected:** The template opens without a confirmation dialog. The menu lists both the template and the workflow you built; clicking yours brings it back intact.
 
 ---
 
@@ -789,6 +789,27 @@ Navigate to `/templates` with an empty canvas.
 
 ---
 
+### Test 65: Saved Workflows
+
+1. Drop two nodes, connect them, name the workflow, and reload the page
+2. Upload a text file to a Document node and reload
+3. Run the workflow in mock mode and reload
+4. Load a template from `/templates`, then switch back to the first workflow from the menu next to the name
+5. Rename and delete workflows from the menu, including the one that is open; reload after deleting the open one
+6. Click **Clear**
+7. Restore a run from `/history`
+
+**Expected:**
+1. The same canvas and name come back
+2. The document's content preview is still there
+3. Nodes are idle after the reload: no green borders, empty console
+4. No confirmation on load; the menu lists both workflows and the first one is intact
+5. Renames show in the menu and the header; deleting asks first; after deleting the open workflow and reloading, the canvas is empty
+6. The canvas empties and the menu still lists the workflow, with 0 nodes
+7. The run's workflow opens as a new entry in the menu
+
+---
+
 ## Checklist
 
 ### Core Setup
@@ -861,7 +882,7 @@ Navigate to `/templates` with an empty canvas.
 - [ ] Test 49: Save as Template (toolbar)
 - [ ] Test 50: Save as Template (templates page)
 - [ ] Test 51: Delete User Template
-- [ ] Test 52: Load with Confirmation
+- [ ] Test 52: Load Keeps the Current Workflow
 - [ ] Test 53: Fresh IDs on Reload
 
 ### Import / Export
@@ -880,3 +901,4 @@ Navigate to `/templates` with an empty canvas.
 - [ ] Test 62: Max Tokens Truncation
 - [ ] Test 63: Multiple Sequential Runs
 - [ ] Test 64: Save Template Disabled State
+- [ ] Test 65: Saved Workflows
