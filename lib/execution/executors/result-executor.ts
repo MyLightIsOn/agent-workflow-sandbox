@@ -1,5 +1,6 @@
 import { registerNodeExecutor } from '../node-executor';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
+import { previewText } from '@/lib/console/preview';
 
 const CONSOLE_PREVIEW_CHARS = 300;
 
@@ -19,7 +20,7 @@ export const resultExecutor: NodeExecutor = {
     const logText = inputs.length === 0
       ? '⚠️ Result: nothing reached this node.'
       : finalOutput.length > CONSOLE_PREVIEW_CHARS
-        ? `📦 Final: ${finalOutput.slice(0, CONSOLE_PREVIEW_CHARS).trimEnd()}… (${finalOutput.length.toLocaleString('en-US')} characters; full text in the Result node)`
+        ? `📦 Final: ${previewText(finalOutput, CONSOLE_PREVIEW_CHARS)} (${finalOutput.length.toLocaleString('en-US')} characters; full text in the Result node)`
         : finalText;
 
     context.emitter.emit({ type: 'log:append', message: logText });
