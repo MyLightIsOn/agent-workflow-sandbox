@@ -81,6 +81,22 @@ describe('export / import round trip', () => {
     expect((nodes[0].data as { chunkSize: number }).chunkSize).toBe(500)
   })
 
+  it('removes the size React Flow measured for a node', () => {
+    const measured = { id: 'n', type: 'prompt', position: { x: 0, y: 0 }, data: {}, measured: { width: 80, height: 40 } } as unknown as TypedNode
+    expect(stripRunState({ nodes: [measured], edges: [] }).nodes[0]).not.toHaveProperty('measured')
+  })
+
+  it('importJSON names a workflow after its file when the file carries no name', async () => {
+    const unnamed = await importJSON(new File([serializeWorkflow(ranWorkflow)], 'Weekly digest.json'))
+    expect(unnamed.ok && unnamed.workflow.name).toBe('Weekly digest')
+
+    const named = await importJSON(new File([serializeWorkflow({ ...ranWorkflow, name: 'My Flow' })], 'other.json'))
+    expect(named.ok && named.workflow.name).toBe('My Flow')
+
+    const bare = await importJSON(new File([serializeWorkflow(ranWorkflow)], '.json'))
+    expect(bare.ok && bare.workflow.name).toBe('Untitled')
+  })
+
   it('import resets run state in files exported by older versions', () => {
     const result = parseWorkflowJSON(JSON.stringify(ranWorkflow))!
     expect(result.nodes.every(n => (n.data as { executionState?: string }).executionState === undefined)).toBe(true)

@@ -11,7 +11,7 @@ export function WorkflowPersistence() {
   useEffect(() => {
     const persistence = getWorkflowPersistence();
     // The last chance to write before a tab is closed or put in the background
-    const flush = () => { void persistence.flush(); };
+    const flush = () => { void persistence.hide(); };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flush();
     };

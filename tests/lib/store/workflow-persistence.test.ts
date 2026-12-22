@@ -7,6 +7,7 @@ import {
   startWorkflowPersistence,
   AUTOSAVE_DELAY_MS,
   type WorkflowPersistence,
+  type WorkflowStash,
 } from '@/lib/store/workflow-persistence';
 import type { TypedNode } from '@/types';
 
@@ -27,6 +28,16 @@ const saved = (id: string, name: string, updatedAt = 1): SavedWorkflow => ({
 
 let db: WorkflowDb;
 let p: WorkflowPersistence;
+
+/** Stands in for the localStorage stash */
+const memoryStash = (initial: SavedWorkflow | null = null) => {
+  let held = initial;
+  return {
+    read: () => held,
+    write: (workflow: SavedWorkflow) => { held = workflow; },
+    clear: () => { held = null; },
+  } satisfies WorkflowStash;
+};
 
 /** Lets the autosave delay pass and waits for the write it starts */
 const settle = async () => {
@@ -258,13 +269,13 @@ describe('swapping the canvas', () => {
     await start();
     expect(getStore().workflowId).toBe('b');
 
-    expect(await p.open('a')).toBe(true);
+    expect(await p.open('a')).toBe('opened');
     expect(getStore().workflowId).toBe('a');
     expect(getStore().nodes.map(n => n.id)).toEqual(['a-prompt']);
     await p.flush();
     expect(await db.getLastOpenId()).toBe('a');
 
-    expect(await p.open('gone')).toBe(false);
+    expect(await p.open('gone')).toBe('missing');
     expect(getStore().workflowId).toBe('a');
   });
 
@@ -418,5 +429,165 @@ describe('when saving fails', () => {
     expect(getStore().logs.filter(l => l.includes('Could not save this workflow in the browser'))).toHaveLength(1);
     expect(await p.list()).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it('does not switch away from a workflow that could not be saved', async () => {
+    await db.put(saved('b', 'Saved B'));
+    await db.setLastOpenId(null);
+    await start();
+    vi.spyOn(db, 'put').mockRejectedValue(new Error('quota'));
+    getStore().setNodes([prompt('unsaved')]);
+    const id = getStore().workflowId;
+
+    expect(await p.open('b')).toBe('unsaved');
+    expect(await p.createNew()).toBe(false);
+    expect(getStore().workflowId).toBe(id);
+    expect(getStore().nodes).toHaveLength(1);
+    expect(getStore().saveError).toBe('quota');
+
+    // ...unless the user says so
+    expect(await p.open('b', { evenIfUnsaved: true })).toBe('opened');
+    expect(getStore().workflowId).toBe('b');
+  });
+
+  it('retries a workflow that could not be saved before the canvas was swapped', async () => {
+    await start();
+    getStore().setNodes([prompt('left behind')]);
+    const oldId = getStore().workflowId!;
+    vi.spyOn(db, 'put').mockRejectedValueOnce(new Error('quota'));
+
+    getStore().replaceWorkflow({ nodes: [node('t', 'prompt')], edges: [], name: 'Template' });
+    await settle();
+    await settle();
+    expect(await savedText(oldId)).toBe('left behind');
+    expect((await db.get(getStore().workflowId!))?.name).toBe('Template');
+    expect(getStore().saveError).toBeNull();
+  });
+
+  it('opening a workflow whose save failed brings its unsaved changes back', async () => {
+    await db.put(saved('b', 'Saved B'));
+    await start();
+    const put = vi.spyOn(db, 'put').mockRejectedValue(new Error('quota'));
+    getStore().setNodes([node('b-prompt', 'prompt', { text: 'edited' })]);
+    getStore().replaceWorkflow({ nodes: [node('t', 'prompt')], edges: [], name: 'Template' });
+    await p.flush();
+    expect(await savedText('b')).toBe('from b');
+
+    expect(await p.open('b', { evenIfUnsaved: true })).toBe('opened');
+    expect((getStore().nodes[0].data as { text: string }).text).toBe('edited');
+
+    put.mockRestore();
+    await settle();
+    expect(await savedText('b')).toBe('edited');
+  });
+
+  it('removing a workflow whose save failed does not save it later', async () => {
+    await db.put(saved('b', 'Saved B'));
+    await start();
+    vi.spyOn(db, 'put').mockRejectedValueOnce(new Error('quota'));
+    getStore().setNodes([node('b-prompt', 'prompt', { text: 'edited' })]);
+    getStore().replaceWorkflow({ nodes: [node('t', 'prompt')], edges: [], name: 'Template' });
+    await p.flush();
+
+    await p.remove('b');
+    await settle();
+    await settle();
+    expect(await db.get('b')).toBeNull();
+  });
+});
+
+describe('work that costs nothing to skip', () => {
+  it('selecting a node does not serialise the workflow', async () => {
+    await start();
+    getStore().setNodes([prompt()]);
+    getStore().setEdges([{ id: 'e', source: 'prompt', target: 'x' } as Edge]);
+    await settle();
+
+    const stringify = vi.spyOn(JSON, 'stringify');
+    getStore().setNodes(nodes => nodes.map(n => ({ ...n, selected: true, measured: { width: 80, height: 40 } }) as TypedNode));
+    getStore().setEdges(edges => edges.map(e => ({ ...e, selected: true })));
+    await settle();
+    expect(stringify).not.toHaveBeenCalled();
+  });
+
+  it('moving a node is still saved', async () => {
+    await start();
+    getStore().setNodes([prompt()]);
+    await settle();
+    getStore().setNodes(nodes => nodes.map(n => ({ ...n, position: { x: 40, y: 0 } })));
+    await settle();
+    expect((await db.get(getStore().workflowId!))?.nodes[0].position).toEqual({ x: 40, y: 0 });
+  });
+});
+
+describe('closing the tab', () => {
+  const startWithStash = async (stash: WorkflowStash) => {
+    p = startWorkflowPersistence(db, useWorkflowStore, { stash });
+    await p.ready;
+  };
+
+  it('hiding the page puts unsaved changes where a closed tab cannot lose them', async () => {
+    const stash = memoryStash();
+    await startWithStash(stash);
+    getStore().setNodes([prompt('typed a moment ago')]);
+
+    const hidden = p.hide();
+    // Synchronously, before any database write can have finished
+    expect((stash.read()?.nodes[0].data as { text: string }).text).toBe('typed a moment ago');
+    expect(stash.read()?.id).toBe(getStore().workflowId);
+
+    // The tab stayed open: the write went through and the stash is not needed
+    await hidden;
+    expect(await savedText(getStore().workflowId!)).toBe('typed a moment ago');
+    expect(stash.read()).toBeNull();
+  });
+
+  it('stashes nothing when everything is saved', async () => {
+    const stash = memoryStash();
+    await startWithStash(stash);
+    getStore().setNodes([prompt()]);
+    await settle();
+
+    void p.hide();
+    expect(stash.read()).toBeNull();
+  });
+
+  it('keeps the stash when the write did not go through', async () => {
+    const stash = memoryStash();
+    await startWithStash(stash);
+    vi.spyOn(db, 'put').mockRejectedValue(new Error('quota'));
+    getStore().setNodes([prompt('unsaved')]);
+    await p.hide();
+    expect(stash.read()).not.toBeNull();
+  });
+
+  it('recovers changes that were not written before the tab closed', async () => {
+    await db.put(saved('a', 'Saved A', 1));
+    const late = { ...saved('a', 'Saved A', 10), nodes: [node('a-prompt', 'prompt', { text: 'late edit' })] };
+    const stash = memoryStash(late);
+    await startWithStash(stash);
+
+    expect(getStore().workflowId).toBe('a');
+    expect((getStore().nodes[0].data as { text: string }).text).toBe('late edit');
+    expect(await savedText('a')).toBe('late edit');
+    expect(stash.read()).toBeNull();
+  });
+
+  it('recovers a workflow that had never been written', async () => {
+    const stash = memoryStash(saved('new', 'Brand new', 10));
+    await startWithStash(stash);
+    expect(getStore().workflowId).toBe('new');
+    expect((await db.get('new'))?.name).toBe('Brand new');
+  });
+
+  it('ignores a stash older than the saved workflow', async () => {
+    await db.put(saved('a', 'Saved A', 5));
+    const stale = { ...saved('a', 'Stale', 1), nodes: [node('a-prompt', 'prompt', { text: 'stale' })] };
+    const stash = memoryStash(stale);
+    await startWithStash(stash);
+
+    expect(getStore().workflowName).toBe('Saved A');
+    expect(await savedText('a')).toBe('from a');
+    expect(stash.read()).toBeNull();
   });
 });

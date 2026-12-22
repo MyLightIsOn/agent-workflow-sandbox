@@ -24,5 +24,7 @@ export async function importJSON(file: File): Promise<ImportResult> {
   if (workflow.nodes.length === 0) {
     return { ok: false, fileName, error: 'It does not contain any nodes.' }
   }
-  return { ok: true, workflow, fileName }
+  // A file without a name is named after itself, not after whatever was open before
+  const name = workflow.name ?? (fileName.replace(/\.json$/i, '').trim() || 'Untitled')
+  return { ok: true, workflow: { ...workflow, name }, fileName }
 }
