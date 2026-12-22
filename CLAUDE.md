@@ -415,6 +415,7 @@ The application supports multiple LLM providers through a unified abstraction la
 - **PDF Extraction**: Uses `pdfjs-dist` to extract text from PDFs (multi-page support)
 - File size limit: 10MB (configurable)
 - Content preview in properties panel (first 1000 characters)
+- A Document node with no text fails, so a live agent downstream is not paid to read nothing
 - Passes full text content to downstream nodes
 
 ### Chunker Node
