@@ -13,7 +13,8 @@ const iconButton =
 export function WorkflowMenu() {
   const workflowId = useWorkflowStore(s => s.workflowId);
   const [open, setOpen] = useState(false);
-  const [workflows, setWorkflows] = useState<SavedWorkflowSummary[] | null>(null);
+  /** undefined: loading. null: the browser's storage could not be read */
+  const [workflows, setWorkflows] = useState<SavedWorkflowSummary[] | null | undefined>(undefined);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -110,8 +111,12 @@ export function WorkflowMenu() {
             <span className="eyebrow">Saved in this browser</span>
           </div>
 
-          {workflows === null ? (
+          {workflows === undefined ? (
             <p className="px-3 pb-3 pt-1 text-[12px] text-muted-foreground">Loading…</p>
+          ) : workflows === null ? (
+            <p className="px-3 pb-3 pt-1 text-[12px] text-warning">
+              Saved workflows could not be read from this browser. The console says why.
+            </p>
           ) : workflows.length === 0 ? (
             <p className="px-3 pb-3 pt-1 text-[12px] text-muted-foreground">
               No saved workflows yet. A workflow is saved once it has a node.

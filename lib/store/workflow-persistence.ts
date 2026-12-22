@@ -27,7 +27,8 @@ export interface WorkflowPersistence {
   rename(id: string, name: string): Promise<void>;
   /** Deletes a saved workflow; if it is the open one, the canvas becomes a new empty "Untitled" */
   remove(id: string): Promise<void>;
-  list(): Promise<SavedWorkflowSummary[]>;
+  /** Newest first. Null when the browser's storage could not be read */
+  list(): Promise<SavedWorkflowSummary[] | null>;
   /** Unsubscribes and drops timers. Pending changes are not written */
   stop(): void;
 }
@@ -68,20 +69,35 @@ export function startWorkflowPersistence(
   /** Database work runs one at a time, in the order it was asked for */
   let queue: Promise<void> = Promise.resolve();
 
-  const report = (error: unknown) => {
+  const log = (line: string) => store.getState().setLogs(logs => [...logs, line]);
+
+  /** The workflow on the canvas could not be written: "Not saved", and one line, not one per change */
+  const reportSaveFailure = (error: unknown) => {
     const message = messageOf(error);
     const alreadyReported = store.getState().saveError !== null;
     store.getState().setSaveError(message);
-    // One line, not one per change
-    if (!alreadyReported) {
-      store.getState().setLogs(logs => [...logs, `⚠️ Could not save this workflow in the browser: ${message}`]);
-    }
+    if (!alreadyReported) log(`⚠️ Could not save this workflow in the browser: ${message}`);
   };
 
+  const clearSaveFailure = () => {
+    if (store.getState().saveError !== null) store.getState().setSaveError(null);
+  };
+
+  /** Anything else that failed. Says nothing about whether the open workflow is saved */
+  let lastOtherFailure: string | null = null;
+  const reportFailure = (what: string) => (error: unknown) => {
+    const line = `⚠️ ${what}: ${messageOf(error)}`;
+    // Not again for every time the menu is opened
+    if (line !== lastOtherFailure) log(line);
+    lastOtherFailure = line;
+  };
+  const reportReadFailure = reportFailure('Could not read the workflows saved in this browser');
+  const reportChangeFailure = reportFailure('Could not change the workflows saved in this browser');
+
   /** Runs a database operation after the ones already queued. Never rejects */
-  const enqueue = <T>(work: () => Promise<T>, fallback: T): Promise<T> => {
+  const enqueue = <T>(work: () => Promise<T>, fallback: T, onFailure: (error: unknown) => void): Promise<T> => {
     const result = queue.then(work).catch((error) => {
-      report(error);
+      onFailure(error);
       return fallback;
     });
     queue = result.then(() => undefined);
@@ -98,10 +114,13 @@ export function startWorkflowPersistence(
     if (id === null) return;
     void enqueue(async () => {
       const { content, serialized } = toSaved(snapshot);
-      // Only run state changed (or nothing did)
-      if (known.get(id) === serialized) return;
-      // An empty canvas is not worth an entry until it has been one
-      if (content.nodes.length === 0 && !known.has(id)) return;
+      const current = store.getState().workflowId === id;
+      // Only run state changed (or nothing did), or an empty canvas, which is
+      // not worth an entry until it has been one: nothing is unsaved
+      if (known.get(id) === serialized || (content.nodes.length === 0 && !known.has(id))) {
+        if (current) clearSaveFailure();
+        return;
+      }
       try {
         await db.put({ id, updatedAt: Date.now(), ...content });
       } catch (error) {
@@ -110,8 +129,8 @@ export function startWorkflowPersistence(
         throw error;
       }
       known.set(id, serialized);
-      if (store.getState().saveError !== null) store.getState().setSaveError(null);
-    }, undefined);
+      clearSaveFailure();
+    }, undefined, reportSaveFailure);
   };
 
   const saveNow = () => {
@@ -162,7 +181,7 @@ export function startWorkflowPersistence(
       }
     } catch (error) {
       // The record is left as it is; the canvas starts as a new workflow
-      report(error);
+      reportReadFailure(error);
     }
     if (stopped) return;
     if (store.getState().workflowId === null) store.getState().setWorkflowId(crypto.randomUUID());
@@ -185,11 +204,11 @@ export function startWorkflowPersistence(
 
     async open(id) {
       await flush();
-      const record = await enqueue(() => db.get(id), null);
+      const record = await enqueue(() => db.get(id), null, reportReadFailure);
       if (!record || stopped) return false;
       known.set(record.id, toSaved(record).serialized);
       store.getState().replaceWorkflow({ nodes: record.nodes, edges: record.edges, name: record.name, id: record.id });
-      void enqueue(() => db.setLastOpenId(id), undefined);
+      void enqueue(() => db.setLastOpenId(id), undefined, reportChangeFailure);
       return true;
     },
 
@@ -197,7 +216,7 @@ export function startWorkflowPersistence(
       await flush();
       startEmpty();
       // A reload shows this empty canvas, not the workflow that was open before
-      await enqueue(() => db.setLastOpenId(null), undefined);
+      await enqueue(() => db.setLastOpenId(null), undefined, reportChangeFailure);
     },
 
     async rename(id, name) {
@@ -205,7 +224,7 @@ export function startWorkflowPersistence(
         store.getState().setWorkflowName(name);
         return;
       }
-      await enqueue(() => db.rename(id, name), undefined);
+      await enqueue(() => db.rename(id, name), undefined, reportChangeFailure);
     },
 
     async remove(id) {
@@ -218,11 +237,15 @@ export function startWorkflowPersistence(
       await enqueue(async () => {
         await db.delete(id);
         known.delete(id);
-      }, undefined);
+      }, undefined, reportChangeFailure);
     },
 
     list() {
-      return enqueue(() => db.list(), []);
+      return enqueue(async () => {
+        const workflows = await db.list();
+        lastOtherFailure = null;
+        return workflows as SavedWorkflowSummary[] | null;
+      }, null, reportReadFailure);
     },
 
     stop() {

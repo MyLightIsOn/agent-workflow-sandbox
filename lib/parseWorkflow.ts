@@ -19,6 +19,7 @@ const RUN_STATE_FIELDS = [
   'empty', // result
   'lastResult', // tool
   'lastDecision', // human review
+  'chunks', // chunker: the pieces of the last run's input
 ] as const
 
 /**

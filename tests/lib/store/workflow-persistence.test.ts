@@ -102,6 +102,17 @@ describe('autosave', () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it('does not write the output a run leaves on a chunker', async () => {
+    await start();
+    getStore().setNodes([node('c', 'chunker', { strategy: 'fixed', chunkSize: 500, overlap: 50 })]);
+    await settle();
+
+    const put = vi.spyOn(db, 'put');
+    getStore().updateNodeData('c', { chunks: ['one', 'two'] });
+    await settle();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('waits for a run to finish', async () => {
     await start();
     getStore().setNodes([prompt('before')]);
@@ -162,14 +173,37 @@ describe('restore', () => {
     expect(getStore().workflowId).toEqual(expect.any(String));
   });
 
-  it('does not write before restore has finished', async () => {
+  it('restoring a workflow does not write it again', async () => {
     await db.put(saved('a', 'Saved A'));
     const put = vi.spyOn(db, 'put');
-    p = startWorkflowPersistence(db);
-    await p.ready;
+    await start();
     await settle();
     expect(put).not.toHaveBeenCalled();
     expect((await db.get('a'))?.nodes).toHaveLength(1);
+  });
+
+  it('does not write before restore has finished', async () => {
+    await db.put(saved('a', 'Saved A'));
+    // Restore is still reading when the user drops a node
+    let release: () => void = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const getLastOpenId = db.getLastOpenId.bind(db);
+    vi.spyOn(db, 'getLastOpenId').mockImplementation(async () => { await held; return getLastOpenId(); });
+    const put = vi.spyOn(db, 'put');
+
+    p = startWorkflowPersistence(db);
+    getStore().setNodes([prompt('dropped early')]);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
+    expect(put).not.toHaveBeenCalled();
+
+    release();
+    await p.ready;
+    // The node the user dropped stays, as a workflow of its own; the saved one is untouched
+    expect(getStore().nodes.map(n => n.id)).toEqual(['prompt']);
+    await settle();
+    expect(getStore().workflowId).not.toBe('a');
+    expect(await savedText(getStore().workflowId!)).toBe('dropped early');
+    expect((await db.get('a'))?.nodes.map(n => n.id)).toEqual(['a-prompt']);
   });
 
   it('restore does not replace a workflow loaded meanwhile', async () => {
@@ -191,7 +225,10 @@ describe('restore', () => {
     vi.spyOn(db, 'get').mockRejectedValueOnce(new Error('corrupt'));
     await start();
 
-    expect(getStore().saveError).toBe('corrupt');
+    // Nothing failed to save, so no "Not saved"; the console says what happened
+    expect(getStore().saveError).toBeNull();
+    expect(getStore().logs.filter(l => l.includes('Could not read the workflows saved in this browser: corrupt'))).toHaveLength(1);
+    expect(getStore().logs.some(l => l.includes('Could not save'))).toBe(false);
     expect(getStore().nodes).toEqual([]);
     expect(getStore().workflowId).not.toBe('a');
     await settle();
@@ -288,12 +325,26 @@ describe('swapping the canvas', () => {
     expect(getStore().workflowId).not.toBe(id);
   });
 
+  it('removing the open workflow during a run does not bring it back', async () => {
+    await start();
+    getStore().setNodes([prompt('first')]);
+    await settle();
+    const id = getStore().workflowId!;
+    getStore().setExecutionStatus('running');
+    getStore().setNodes([prompt('edited during the run')]);
+
+    await p.remove(id);
+    await settle();
+    expect(await db.get(id)).toBeNull();
+    expect(await db.list()).toEqual([]);
+  });
+
   it('removing another workflow leaves the canvas alone', async () => {
     await db.put(saved('a', 'Saved A', 1));
     await db.put(saved('b', 'Saved B', 2));
     await start();
     await p.remove('a');
-    expect((await p.list()).map(w => w.id)).toEqual(['b']);
+    expect((await p.list())?.map(w => w.id)).toEqual(['b']);
     expect(getStore().workflowId).toBe('b');
   });
 });
@@ -325,5 +376,47 @@ describe('when saving fails', () => {
     expect(await db.list()).toEqual([]);
     await p.flush();
     expect(await savedText(getStore().workflowId!)).toBe('one');
+  });
+
+  it('drops the marker when there is nothing left to save', async () => {
+    await start();
+    vi.spyOn(db, 'put').mockRejectedValueOnce(new Error('quota'));
+    getStore().setNodes([prompt('one')]);
+    await autosaveOnce();
+    expect(getStore().saveError).toBe('quota');
+
+    // Never saved and now empty again: nothing is unsaved any more
+    getStore().setNodes([]);
+    await settle();
+    expect(getStore().saveError).toBeNull();
+  });
+
+  it('says so when the list cannot be read, without marking the workflow unsaved', async () => {
+    await start();
+    getStore().setNodes([prompt()]);
+    await settle();
+    vi.spyOn(db, 'list').mockRejectedValue(new Error('blocked'));
+
+    expect(await p.list()).toBeNull();
+    expect(await p.list()).toBeNull();
+    expect(getStore().saveError).toBeNull();
+    expect(getStore().logs.filter(l => l.includes('Could not read the workflows saved in this browser: blocked'))).toHaveLength(1);
+  });
+
+  it('keeps the editor working when the browser has no storage at all', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    db = openWorkflowDb();
+    await start();
+    expect(getStore().workflowId).toEqual(expect.any(String));
+
+    getStore().setNodes([prompt('one')]);
+    await settle();
+    getStore().setNodes([prompt('two')]);
+    await settle();
+    expect(getStore().nodes).toHaveLength(1);
+    expect(getStore().saveError).toEqual(expect.any(String));
+    expect(getStore().logs.filter(l => l.includes('Could not save this workflow in the browser'))).toHaveLength(1);
+    expect(await p.list()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
