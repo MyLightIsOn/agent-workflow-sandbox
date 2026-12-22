@@ -69,6 +69,14 @@ function ViewPort() {
   const setSelectedId = useWorkflowStore(s => s.setSelectedId);
 
   const rf = useReactFlow();
+
+  // Run Stats opens under the canvas and takes height from it; refit so the
+  // workflow is not left behind the minimap and controls
+  const statsShown = useWorkflowStore(s => s.statsOpen && s.runStats !== null);
+  useEffect(() => {
+    const timer = setTimeout(() => rf.fitView(FIT_VIEW_OPTIONS), 50);
+    return () => clearTimeout(timer);
+  }, [statsShown, rf]);
   const [showMemoryConnections, setShowMemoryConnections] = useState(false);
   // While a connection is being dragged, every input handle lights up (see .canvas--connecting)
   const [connecting, setConnecting] = useState(false);
