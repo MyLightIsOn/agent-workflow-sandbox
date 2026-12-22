@@ -381,10 +381,13 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     const startedAt = Date.now();
     let finalStatus: 'completed' | 'error' | 'cancelled' = 'completed';
     let finalCostUsd: number | null = null;
+    // Time spent paused or at the error prompt; not part of the run's duration
+    let waitingMs = 0;
 
     try {
       const { stats } = await runParallel(get().nodes, get().edges, engine, options);
       finalCostUsd = stats.totalCostUsd ?? null;
+      waitingMs = stats.waitingMs ?? 0;
       if ((executionControl.current as ExecutionStatus) === 'cancelled') {
         finalStatus = 'cancelled';
       } else {
@@ -426,7 +429,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
           id: runId,
           name: get().workflowName || 'Untitled',
           started_at: startedAt,
-          finished_at: Date.now(),
+          // History shows finished - started as the duration: leave out the
+          // time the run sat waiting for a person
+          finished_at: Date.now() - waitingMs,
           status: finalStatus,
           total_cost: finalCostUsd,
           node_count: nodes.length,

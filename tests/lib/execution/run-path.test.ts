@@ -595,7 +595,90 @@ describe('run stats', () => {
   });
 });
 
-// --- Loop exit ----------------------------------------------------------
+// --- Closing line, waiting time, retry after a fix ------------------------
+
+describe('end of run', () => {
+  registerNodeExecutor({
+    type: 'test-always-fails',
+    async execute() { throw new Error('boom'); },
+  });
+  registerNodeExecutor({
+    type: 'test-costs-money',
+    async execute(input) {
+      return {
+        output: 'paid for',
+        dataPatch: { tokenData: { [input.nodeId]: { promptTokens: 100, completionTokens: 50, costUsd: 0.0025 } } },
+      };
+    },
+  });
+
+  it('a free run ends with a plain "Done"', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    await runParallel([node('in', 'prompt', { text: 'hi' }), node('out', 'result')], [edge('in', 'out')], engine);
+    expect(t.logs.at(-1)).toBe('✅ Done.');
+  });
+
+  it('a run that cost something ends with the total', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    await runParallel([node('paid', 'test-costs-money'), node('out', 'result')], [edge('paid', 'out')], engine);
+    expect(t.logs.at(-1)).toBe('✅ Done. Total cost: $0.002500');
+  });
+
+  it('a run with a skipped error does not end with a success line', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    engine.emitter.on('error-recovery:request', () => { engine.errorRecovery.current = 'skip'; });
+
+    await runParallel([node('bad', 'test-always-fails'), node('out', 'result')], [edge('bad', 'out')], engine);
+
+    expect(t.logs.at(-1)).toBe('⚠️ Done with 1 skipped error.');
+    expect(t.logs).toContain('⚠️ Result: nothing reached this node.');
+  });
+
+  it('reports the time spent at the error prompt separately', async () => {
+    const engine = makeEngine();
+    engine.emitter.on('error-recovery:request', () => {
+      setTimeout(() => { engine.errorRecovery.current = 'skip'; }, 250);
+    });
+
+    const { stats } = await runParallel([node('bad', 'test-always-fails')], [], engine);
+
+    expect(stats.waitingMs).toBeGreaterThanOrEqual(200);
+    expect(stats.waitingMs).toBeLessThanOrEqual(stats.totalLatencyMs);
+  });
+
+  it('retry uses the node as it is now, so a fix made at the error prompt counts', async () => {
+    const nodes = [node('doc', 'document', { content: '' }), node('out', 'result')];
+    const fixed = node('doc', 'document', { content: 'uploaded text', fileName: 'notes.txt' });
+    const engine = makeEngine({ getNode: (id) => (id === 'doc' ? fixed : undefined) });
+    const t = track(engine);
+    const errors: string[] = [];
+    engine.emitter.on('error-recovery:request', (e) => {
+      errors.push(e.message);
+      engine.errorRecovery.current = 'retry';
+    });
+
+    await runParallel(nodes, [edge('doc', 'out')], engine);
+
+    expect(errors).toEqual(['No file uploaded. Add a file in the properties panel, then retry.']);
+    expect(t.outputs.out).toBe('📦 Final: uploaded text');
+  });
+
+  it('the console shows the start of a long final output, and the Result keeps all of it', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const long = 'word '.repeat(400).trim();
+
+    await runParallel([node('in', 'prompt', { text: long }), node('out', 'result')], [edge('in', 'out')], engine);
+
+    const line = t.logs.find(l => l.startsWith('📦 Final:'))!;
+    expect(line.length).toBeLessThan(420);
+    expect(line).toContain('(1,999 characters; full text in the Result node)');
+    expect(t.outputs.out).toBe(`📦 Final: ${long}`);
+  });
+});
 
 describe('loop exit', () => {
   const patches = (engine: Engine, nodeId: string) => {
