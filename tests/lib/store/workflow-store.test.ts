@@ -121,3 +121,19 @@ describe('useWorkflowStore', () => {
     });
   });
 });
+
+describe('workflow id', () => {
+  it('gives a swapped-in workflow a new id', () => {
+    getStore().replaceWorkflow({ nodes: [], edges: [] });
+    const first = getStore().workflowId;
+    getStore().replaceWorkflow({ nodes: [], edges: [], name: 'Other' });
+    expect(first).toEqual(expect.any(String));
+    expect(getStore().workflowId).toEqual(expect.any(String));
+    expect(getStore().workflowId).not.toBe(first);
+  });
+
+  it('keeps the id it is given', () => {
+    getStore().replaceWorkflow({ nodes: [], edges: [], id: 'wf-1' });
+    expect(getStore().workflowId).toBe('wf-1');
+  });
+});

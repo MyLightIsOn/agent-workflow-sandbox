@@ -57,7 +57,8 @@ export default function App() {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
 
   const clearAll = () => {
-    replaceWorkflow({ nodes: [], edges: [] });
+    // Clear empties the workflow that is open; it stays the same saved workflow
+    replaceWorkflow({ nodes: [], edges: [], id: useWorkflowStore.getState().workflowId ?? undefined });
   };
 
   // Single runs: the store owns the status lifecycle (see `run` in workflow-store)
