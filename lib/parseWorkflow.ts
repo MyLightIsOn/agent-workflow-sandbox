@@ -16,6 +16,7 @@ const RUN_STATE_FIELDS = [
   'executedRoute', // router
   'executedExit', // loop
   'exitReason', // loop
+  'empty', // result
   'lastResult', // tool
   'lastDecision', // human review
 ] as const

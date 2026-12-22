@@ -637,6 +637,22 @@ describe('end of run', () => {
     expect(t.logs).toContain('⚠️ Result: nothing reached this node.');
   });
 
+  it('marks a Result that received nothing as empty, and one that received text as not', async () => {
+    const patchesFor = async (nodes: TypedNode[], edges: Edge[]) => {
+      const engine = makeEngine();
+      const seen: Record<string, unknown>[] = [];
+      engine.emitter.on('node:data', e => { if (e.nodeId === 'out') seen.push(e.patch); });
+      engine.emitter.on('error-recovery:request', () => { engine.errorRecovery.current = 'skip'; });
+      await runParallel(nodes, edges, engine);
+      return seen.at(-1);
+    };
+
+    expect(await patchesFor([node('bad', 'test-always-fails'), node('out', 'result')], [edge('bad', 'out')]))
+      .toEqual({ preview: '', empty: true });
+    expect(await patchesFor([node('in', 'prompt', { text: 'hi' }), node('out', 'result')], [edge('in', 'out')]))
+      .toEqual({ preview: 'hi', empty: false });
+  });
+
   it('reports the time spent at the error prompt separately', async () => {
     const engine = makeEngine();
     engine.emitter.on('error-recovery:request', () => {

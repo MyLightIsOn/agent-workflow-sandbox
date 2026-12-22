@@ -10,8 +10,11 @@ export const ResultNode: React.FC<NodeProps> = ({ data }) => {
     <NodeChrome
       type="result"
       title={d.name || 'Result'}
-      meta={d.preview ? <span title={d.preview}>{d.preview}</span> : undefined}
-      executionState={d.executionState}
+      meta={d.empty
+        ? <span className="text-warning">No input received</span>
+        : d.preview ? <span title={d.preview}>{d.preview}</span> : undefined}
+      // A result that received nothing ran, but it is not a success: no green outline
+      executionState={d.empty && d.executionState === 'completed' ? 'idle' : d.executionState}
       executionError={d.executionError}
     />
   );
