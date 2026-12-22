@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "@xyflow/react/dist/style.css";
 import "./globals.css";
 import { Nav } from "@/components/nav";
+import { WorkflowPersistence } from "@/components/workflow-persistence";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,6 +29,7 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <Nav />
+        <WorkflowPersistence />
         {children}
       </body>
     </html>
