@@ -403,6 +403,7 @@ One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts
 ### Agent Execution Modes
 - **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply quotes the prompt, so a prompt that names a loop's stop word or a router keyword needs scripted replies to take a realistic path
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
+- Templates always load in mock mode. The Mock / Live switch next to Run sets every agent at once (`setAgentsMode` in the store)
 
 ### Adding a New Provider
 1. Create provider class implementing the `ModelProvider` interface in `lib/providers/your-provider.ts`
