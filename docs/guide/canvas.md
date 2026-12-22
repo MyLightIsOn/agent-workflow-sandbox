@@ -43,6 +43,8 @@ The **Memory** tab shows the values a run stored and how they changed. The **Aud
 
 Every agent runs in mock mode (a canned reply, no API call) or live mode (a real call that costs money). Set it per agent in the properties panel, or use the **Mock / Live** switch next to the Run button to set every agent in the workflow at once. The switch shows neither option selected when agents differ.
 
+Switching to live, with the toolbar switch or on one agent, first shows what that will cost: the models the agents will call with their prices, any LLM judges (a router or loop judge calls its model on every run, in mock mode too), and a warning if a provider has no API key. Tick **Don't show this again** to skip it in future; **Show the cost warning before switching agents to live** in Settings turns it back on.
+
 ## Default model
 
 Built-in templates and new agents start with a default model: the inexpensive model of the first provider you have a key for (OpenAI: GPT-6 Luna, Anthropic: Claude Haiku 4.5, Google: Gemini 2.5 Flash, tried in that order). To prefer one provider, choose it under **Default model** in Settings. Workflows you saved or imported keep the models they were saved with.

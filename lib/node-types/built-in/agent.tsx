@@ -8,6 +8,7 @@ import type { AgentData } from '@/types/agent';
 import { getAllModels } from '@/lib/providers';
 import { getDefaultModel, isListedModel } from '@/lib/providers/default-model';
 import { getApiKey } from '@/lib/storage/api-keys';
+import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
 import { agentExecutor } from '@/lib/execution/executors/agent-executor';
 import { registerNodeType } from '../registry';
@@ -20,6 +21,8 @@ function AgentPropertiesInner({
   onChange: (patch: Partial<AgentData>) => void;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const selectedId = useWorkflowStore(s => s.selectedId);
+  const requestLive = useWorkflowStore(s => s.requestLive);
   const allModels = getAllModels();
 
   const modelsByProvider = allModels.reduce((acc, model) => {
@@ -91,7 +94,11 @@ function AgentPropertiesInner({
               type="button"
               role="radio"
               aria-checked={mode === m}
-              onClick={() => onChange({ mode: m })}
+              onClick={() => {
+                // Going live costs money: the store asks first (see LiveConfirmDialog)
+                if (m === 'live' && mode !== 'live' && selectedId) requestLive([selectedId]);
+                else if (m !== 'live') onChange({ mode: m });
+              }}
               className={`rounded text-xs font-medium capitalize transition-colors ${
                 mode === m
                   ? m === 'live' ? 'bg-success/15 text-success' : 'bg-accent text-foreground'

@@ -16,6 +16,7 @@ import {
   type HostedProvider,
 } from '@/lib/providers/default-model';
 import { getModelConfig } from '@/lib/providers/pricing';
+import { isLiveWarningDismissed, setLiveWarningDismissed } from '@/lib/store/workflow-store';
 
 const PROVIDER_NAMES: Record<HostedProvider, string> = {
   openai: 'OpenAI',
@@ -46,11 +47,14 @@ export default function SettingsModal({
 
   // '' means "the first provider that has a key"
   const [preferredProvider, setPreferred] = useState<HostedProvider | ''>('');
+  // The cost warning before agents go live; "Don't show this again" turns it off
+  const [liveWarning, setLiveWarning] = useState(true);
 
   // Load API keys from storage when modal opens
   useEffect(() => {
     if (open) {
       setPreferred(getPreferredProvider() ?? '');
+      setLiveWarning(!isLiveWarningDismissed());
       const loadedKeys: Record<ProviderName, string> = {
         openai: getApiKey('openai'),
         anthropic: getApiKey('anthropic'),
@@ -78,6 +82,7 @@ export default function SettingsModal({
       else removeApiKey(provider);
     });
     setPreferredProvider(preferredProvider || null);
+    setLiveWarningDismissed(!liveWarning);
     onOpenChange(false);
   };
 
@@ -139,6 +144,16 @@ export default function SettingsModal({
             A provider without a key is skipped.
           </p>
         </div>
+
+        <label className="mt-6 flex cursor-pointer items-center gap-2 text-sm text-foreground/85">
+          <input
+            type="checkbox"
+            checked={liveWarning}
+            onChange={(e) => setLiveWarning(e.target.checked)}
+            className="size-4 cursor-pointer"
+          />
+          Show the cost warning before switching agents to live
+        </label>
 
         <div className="mt-6 flex justify-end gap-2">
           <Button onClick={handleCancel} variant="outline">

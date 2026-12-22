@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useWorkflowStore, initialWorkflowState } from '@/lib/store/workflow-store';
+import { useWorkflowStore, initialWorkflowState, setLiveWarningDismissed } from '@/lib/store/workflow-store';
 import { registerNodeExecutor } from '@/lib/execution/node-executor';
 import type { TypedNode } from '@/types';
 import type { Edge } from '@xyflow/react';
@@ -286,5 +286,54 @@ describe('workflow store: stale run output', () => {
 
     await getStore().run();
     expect(stateOf('result')).toBe('completed');
+  });
+});
+
+describe('switching agents to live', () => {
+  const modeOf = (id: string) => (getStore().nodes.find(n => n.id === id)?.data as { mode?: string }).mode;
+  const storage = new Map<string, string>();
+
+  beforeEach(() => {
+    storage.clear();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => { storage.set(k, v); },
+      removeItem: (k: string) => { storage.delete(k); },
+    });
+    useWorkflowStore.setState({
+      nodes: [node('a', 'agent', { mode: 'mock' }), node('b', 'agent', { mode: 'mock' }), node('p', 'prompt')],
+      pendingLive: null,
+    });
+  });
+
+  it('asks first, and changes nothing until confirmed', () => {
+    getStore().requestLive();
+    expect(getStore().pendingLive).toEqual({ agentIds: undefined });
+    expect([modeOf('a'), modeOf('b')]).toEqual(['mock', 'mock']);
+
+    getStore().confirmLive();
+    expect(getStore().pendingLive).toBeNull();
+    expect([modeOf('a'), modeOf('b')]).toEqual(['live', 'live']);
+  });
+
+  it('cancelling leaves the agents in mock', () => {
+    getStore().requestLive();
+    getStore().cancelLive();
+    expect(getStore().pendingLive).toBeNull();
+    expect([modeOf('a'), modeOf('b')]).toEqual(['mock', 'mock']);
+  });
+
+  it('switches only the agents asked for', () => {
+    getStore().requestLive(['b']);
+    getStore().confirmLive();
+    expect([modeOf('a'), modeOf('b')]).toEqual(['mock', 'live']);
+  });
+
+  it('switches straight away once the warning has been dismissed for good', () => {
+    setLiveWarningDismissed(true);
+    getStore().requestLive();
+    expect(getStore().pendingLive).toBeNull();
+    expect([modeOf('a'), modeOf('b')]).toEqual(['live', 'live']);
   });
 });

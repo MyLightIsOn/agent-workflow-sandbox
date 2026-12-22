@@ -38,6 +38,7 @@ function Header({
   const setStatsOpen = useWorkflowStore(s => s.setStatsOpen);
   const setSettingsOpen = useWorkflowStore(s => s.setSettingsOpen);
   const setAgentsMode = useWorkflowStore(s => s.setAgentsMode);
+  const requestLive = useWorkflowStore(s => s.requestLive);
 
   // One switch for every agent: 'mixed' when they differ, null without agents
   const agentModes = new Set(
@@ -104,7 +105,7 @@ function Header({
             statsAvailable={runStats !== null}
             onStatsToggle={() => setStatsOpen(!statsOpen)}
             agentsMode={agentsMode}
-            onAgentsModeChange={setAgentsMode}
+            onAgentsModeChange={(mode) => (mode === 'live' ? requestLive() : setAgentsMode('mock'))}
           />
         </div>
       </div>

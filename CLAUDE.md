@@ -407,6 +407,7 @@ One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts
 - **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply quotes the prompt, so a prompt that names a loop's stop word or a router keyword needs scripted replies to take a realistic path
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 - Templates always load in mock mode. The Mock / Live switch next to Run sets every agent at once (`setAgentsMode` in the store)
+- Going live goes through `requestLive` in the store, which opens `LiveConfirmDialog` (models, prices, missing keys; content from `summarizeLive` in `lib/execution/live-summary.ts`) unless the user dismissed it for good. An LLM judge on a router or loop calls its model in mock mode too
 
 ### Adding a New Provider
 1. Create provider class implementing the `ModelProvider` interface in `lib/providers/your-provider.ts`
