@@ -375,6 +375,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       errorRecovery: errorRecoveryAction,
       reviewDecision,
       onStart: ({ memory, auditLog }) => set({ runMemory: memory, runAuditLog: auditLog }),
+      getNode: (nodeId) => get().nodes.find(n => n.id === nodeId),
     };
 
     const startedAt = Date.now();

@@ -39,9 +39,9 @@ The **Memory** tab shows the values a run stored and how they changed. The **Aud
 
 ## Error recovery
 
-When a node fails, an **error dialog** appears with three options:
+When a node fails, the run waits and an **error panel** appears in the corner of the canvas with three options. The canvas and the properties panel stay usable while it is open, so you can fix the failed node first.
 
-- **Retry**: re-execute the failed node (useful after fixing a prompt or API key)
+- **Retry**: re-execute the failed node as it is now (after fixing a prompt, choosing another model or uploading a file)
 - **Skip**: leave the node in an error state and continue with downstream nodes
 - **Abort**: cancel the entire run and reset all nodes to idle
 
