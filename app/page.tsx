@@ -21,6 +21,7 @@ import { runCompare } from '@/lib/execution/compare-runner';
 import { CompareConsole } from '@/components/compare-console';
 import { ObservabilityPanel } from '@/components/observability-panel';
 import { useWorkflowStore } from "@/lib/store/workflow-store";
+import { WorkflowHistory } from "@/components/workflow-history";
 
 export default function App() {
   const {
@@ -170,6 +171,7 @@ export default function App() {
     // properties, then the run output docked at the bottom.
     <div className="flex h-[calc(100dvh-3rem)] min-h-[560px] flex-col bg-background">
       <ReactFlowProvider>
+        <WorkflowHistory />
         <Header
           onRun={compareMode ? runCompareFn : run}
           onPause={pause}
