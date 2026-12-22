@@ -306,7 +306,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Code Writer', model: 'openai/gpt-4o-mini', prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
+        data: { name: 'Code Writer', model: 'openai/gpt-4o-mini', prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nWrite the logic yourself, in the program. Use only what is built into Node.js: do not require or import any npm package, and do not call an API, a network service or an AI model.\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 390, y: 90 },
@@ -393,7 +393,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeGenerator: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Code Generator', model: 'openai/gpt-4o-mini', prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained (no external imports)\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
+        data: { name: 'Code Generator', model: 'openai/gpt-4o-mini', prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained: use only what is built into Node.js. Do not require or import any npm package, and do not call an API, a network service or an AI model\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 570, y: 90 },
