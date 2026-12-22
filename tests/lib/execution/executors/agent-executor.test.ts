@@ -37,7 +37,9 @@ describe('agent-executor (mock mode)', () => {
       context: makeContext(),
     });
 
-    expect(result.output).toContain('mock response');
+    expect(result.output).toContain('no model was called');
+    // A stock reply must not repeat the prompt: a router or loop downstream would react to it
+    expect(result.output).not.toContain('Say hello');
     expect(result.output).toContain('MyAgent');
   });
 

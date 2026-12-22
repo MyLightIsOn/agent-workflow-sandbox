@@ -6,7 +6,7 @@ export type AgentData = {
   mode?: 'mock' | 'live'; // Default to 'mock'
   /**
    * Replies to use in mock mode, one per call in a run (the last one repeats).
-   * Without any, the mock reply is a stock sentence that quotes the prompt.
+   * Without any, the mock reply is a stock sentence that says no model was called.
    */
   mockResponses?: string[];
   streaming?: boolean; // Default to false
