@@ -8,20 +8,26 @@ export type ShortcutEvent = {
   target: unknown;
 };
 
-const TEXT_FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+/** Inputs with nothing to type in: the browser has no undo of its own for them */
+const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image']);
 
 /** Where the browser has its own undo, for the text being typed */
 function isTextField(target: unknown): boolean {
   if (typeof target !== 'object' || target === null) return false;
-  const element = target as { tagName?: unknown; isContentEditable?: unknown };
+  const element = target as { tagName?: unknown; type?: unknown; isContentEditable?: unknown };
   if (element.isContentEditable === true) return true;
-  return typeof element.tagName === 'string' && TEXT_FIELDS.has(element.tagName.toUpperCase());
+  if (typeof element.tagName !== 'string') return false;
+  const tag = element.tagName.toUpperCase();
+  if (tag === 'TEXTAREA') return true;
+  return tag === 'INPUT' && !(typeof element.type === 'string' && NOT_TEXT.has(element.type.toLowerCase()));
 }
 
 /**
  * What a key press asks of the undo history: Cmd/Ctrl+Z undoes,
  * Shift+Cmd/Ctrl+Z and Ctrl+Y redo. Null for anything else, and while the
- * cursor is in a text field, where the key press belongs to the field.
+ * cursor is in a text field, where the key press belongs to the field. A
+ * dropdown or checkbox keeps focus after a click but has no undo of its own,
+ * so there the shortcut acts on the workflow.
  */
 export function undoShortcut(event: ShortcutEvent): 'undo' | 'redo' | null {
   if (event.altKey || !(event.metaKey || event.ctrlKey)) return null;

@@ -191,3 +191,41 @@ describe('withRunStateFrom', () => {
     expect(withRunStateFrom(snapshot, { nodes: [], edges: [] }).edges[0]).toEqual({ id: 'e', source: 'a', target: 'b' })
   })
 })
+
+describe('what Memory and Human Review nodes write as they run', () => {
+  const n = (id: string, type: string, data: Record<string, unknown>) =>
+    ({ id, type, position: { x: 0, y: 0 }, data } as unknown as TypedNode)
+  const dataOf = (node: TypedNode) => node.data as Record<string, unknown>
+  const multi = { enabled: true, reviewerCount: 2, approvalRule: { type: 'all-required' } }
+  const decisions = [{ reviewer: 'Reviewer 1', decision: 'approved', timestamp: 1 }]
+
+  it('strips the keys a write-mode Memory node last stored', () => {
+    const { nodes } = stripRunState({ nodes: [n('m', 'memory', { scope: 'workflow', keys: ['a'] }), n('w', 'memory', { mode: 'write', keys: ['a'] })], edges: [] })
+    expect(dataOf(nodes[0]).keys).toEqual([])
+    expect(dataOf(nodes[1]).keys).toEqual([])
+  })
+
+  it('keeps the keys a read-mode Memory node is set to output', () => {
+    const { nodes } = stripRunState({ nodes: [n('m', 'memory', { mode: 'read', keys: ['a'] })], edges: [] })
+    expect(dataOf(nodes[0]).keys).toEqual(['a'])
+  })
+
+  it('strips reviewer decisions and keeps the review settings', () => {
+    const { nodes } = stripRunState({ nodes: [n('h', 'human-review', { multiReview: { ...multi, decisions } })], edges: [] })
+    expect(dataOf(nodes[0]).multiReview).toEqual(multi)
+  })
+
+  it('keeps them on the canvas through an undo', () => {
+    const snapshot = { nodes: [n('m', 'memory', { name: 'old', keys: [] }), n('h', 'human-review', { name: 'old', multiReview: multi })], edges: [] }
+    const current = { nodes: [n('m', 'memory', { name: 'new', keys: ['a'] }), n('h', 'human-review', { name: 'new', multiReview: { ...multi, decisions } })], edges: [] }
+    const { nodes } = withRunStateFrom(snapshot, current)
+    expect(dataOf(nodes[0])).toEqual({ name: 'old', keys: ['a'] })
+    expect(dataOf(nodes[1])).toEqual({ name: 'old', multiReview: { ...multi, decisions } })
+  })
+
+  it('does not put stored keys on a Memory node the snapshot has in read mode', () => {
+    const snapshot = { nodes: [n('m', 'memory', { mode: 'read', keys: ['wanted'] })], edges: [] }
+    const current = { nodes: [n('m', 'memory', { mode: 'write', keys: ['a'] })], edges: [] }
+    expect(dataOf(withRunStateFrom(snapshot, current).nodes[0]).keys).toEqual(['wanted'])
+  })
+})

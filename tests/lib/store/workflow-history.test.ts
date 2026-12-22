@@ -195,6 +195,49 @@ describe('grouping', () => {
     expect(positionOf('a')).toEqual({ x: 30, y: 0 });
   });
 
+  it('merges a held arrow key into one step', async () => {
+    open([node('a'), node('b')]); await tick();
+    // React Flow moves the selection a little on each key repeat, never marked as dragging
+    for (let x = 5; x <= 50; x += 5) {
+      vi.advanceTimersByTime(30);
+      patchNode('a', { position: { x, y: 0 } }); await tick();
+    }
+
+    expect(h.undo()).toBe(true);
+    expect(positionOf('a')).toEqual({ x: 0, y: 0 });
+    expect(h.undo()).toBe(false);
+  });
+
+  it('takes moves of different nodes as separate steps', async () => {
+    open([node('a'), node('b')]); await tick();
+    patchNode('a', { position: { x: 5, y: 0 } }); await tick();
+    patchNode('b', { position: { x: 5, y: 0 } }); await tick();
+
+    h.undo();
+    expect(positionOf('a')).toEqual({ x: 5, y: 0 });
+    expect(positionOf('b')).toEqual({ x: 0, y: 0 });
+  });
+
+  it('takes a move after a pause as a new step', async () => {
+    open([node('a')]); await tick();
+    patchNode('a', { position: { x: 5, y: 0 } }); await tick();
+    pause();
+    patchNode('a', { position: { x: 10, y: 0 } }); await tick();
+
+    h.undo();
+    expect(positionOf('a')).toEqual({ x: 5, y: 0 });
+  });
+
+  it('does not merge typing into a move of the same node', async () => {
+    open([node('a', 'prompt', { text: '' })]); await tick();
+    patchNode('a', { position: { x: 5, y: 0 } }); await tick();
+    getStore().updateNodeData('a', { text: 'x' } as never); await tick();
+
+    h.undo();
+    expect(positionOf('a')).toEqual({ x: 5, y: 0 });
+    expect(dataOf('a').text).toBe('');
+  });
+
   it('merges a burst of typing in one node into one step', async () => {
     open([node('a', 'prompt', { text: '' })]); await tick();
     for (const text of ['h', 'he', 'hel']) {
