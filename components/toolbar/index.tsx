@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import {
-  Activity, BookmarkPlus, Columns2, Download, Pause, Play, Settings, Square, Trash2, Upload,
+  Activity, BookmarkPlus, Columns2, Download, Pause, Play, Redo2, Settings, Square, Trash2, Undo2, Upload,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import type { ExecutionStatus } from "@/lib/execution/parallel-runner";
@@ -15,6 +15,10 @@ function ToolBar({
   onResume,
   onCancel,
   executionStatus,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
   onClear,
   onExport,
   onImport,
@@ -33,6 +37,10 @@ function ToolBar({
   onResume: () => void;
   onCancel: () => void;
   executionStatus: ExecutionStatus;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   onClear: () => void;
   onExport: () => void;
   onImport: (file: File) => void;
@@ -54,6 +62,30 @@ function ToolBar({
 
   return (
     <div className="flex items-center gap-0.5">
+      {/* History: not during a run, which works from the graph it started with */}
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onUndo}
+        disabled={!canUndo || !isIdle}
+        title="Undo (Ctrl/Cmd+Z)"
+        aria-label="Undo"
+      >
+        <Undo2 />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onRedo}
+        disabled={!canRedo || !isIdle}
+        title="Redo (Shift+Ctrl/Cmd+Z)"
+        aria-label="Redo"
+      >
+        <Redo2 />
+      </Button>
+
+      <Divider />
+
       {/* File actions */}
       <input
         ref={fileRef}
