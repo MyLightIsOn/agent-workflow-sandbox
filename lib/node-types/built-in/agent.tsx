@@ -127,6 +127,19 @@ function AgentPropertiesInner({
       </div>
 
       <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">System prompt <span className="text-muted-foreground/60">(optional)</span></label>
+        <Textarea
+          rows={2}
+          value={data.systemPrompt || ''}
+          onChange={(e) => onChange({ systemPrompt: e.target.value || undefined })}
+          placeholder="The agent's role and standing instructions"
+        />
+        <div className="text-[11px] leading-snug text-muted-foreground/80">
+          Sent as the system message, apart from the prompt and the input.
+        </div>
+      </div>
+
+      <div className="grid gap-1.5">
         <label className="text-xs text-muted-foreground">Prompt</label>
         <Textarea
           rows={5}

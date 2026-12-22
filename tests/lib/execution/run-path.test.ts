@@ -911,3 +911,20 @@ describe('built-in template mock replies', () => {
     expect(out[1]).toBe('0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377');
   });
 });
+
+// --- System prompt ------------------------------------------------------------
+
+describe('system prompt', () => {
+  it('puts the system prompt first, as the system message', () => {
+    const messages = buildMessages({ prompt: 'Summarise', systemPrompt: '  You are terse.  ' }, ['A']);
+    expect(messages).toEqual([
+      { role: 'system', content: 'You are terse.' },
+      { role: 'user', content: 'Context:\n\nA' },
+      { role: 'user', content: 'Summarise' },
+    ]);
+  });
+
+  it('sends no system message for an empty system prompt', () => {
+    expect(buildMessages({ prompt: 'Summarise', systemPrompt: '   ' }, []).map(m => m.role)).toEqual(['user']);
+  });
+});

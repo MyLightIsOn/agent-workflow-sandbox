@@ -1,5 +1,7 @@
 export type AgentData = {
   prompt: string;
+  /** Optional. Sent as the system message, ahead of memory, context and the prompt */
+  systemPrompt?: string;
   name?: string;
   model?: string; // Format: "provider/model-id" e.g. "openai/gpt-6-luna"
   preview?: string;

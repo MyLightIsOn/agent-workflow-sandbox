@@ -81,7 +81,7 @@ Each node type has its own data structure in `types/`:
 - `types/prompt.ts` - PromptData (name, text)
 - `types/document.ts` - DocumentData (name, content, fileName, fileType, fileSize)
 - `types/chunker.ts` - ChunkerData (name, strategy, chunkSize, overlap)
-- `types/agent.ts` - AgentData (name, model, prompt, mode, mockResponses, streaming, temperature, maxTokens)
+- `types/agent.ts` - AgentData (name, model, prompt, systemPrompt, mode, mockResponses, streaming, temperature, maxTokens)
 - `types/tool.ts` - ToolData (name, kind, config)
 - `types/router.ts` - RouterData (name, strategy, routes, executionState)
 - `types/loop.ts` - LoopData (name, maxIterations, breakCondition, executionState)
