@@ -658,15 +658,27 @@ export async function runParallel(
     if (hasRouterInWave || hasLoopInWave) {
       const { unreachable } = getReadyNodes();
       const dimmed = { stroke: '#6b7183', strokeWidth: 1, opacity: 0.35 };
+      const taken = { stroke: '#4ade9b', strokeWidth: 2, opacity: 1 };
+      // A loop that has exited rejects its "continue" branch, which stops the
+      // body being scheduled again. The body still ran, so it stays highlighted.
+      const iteratedAndExited = (loopId: Id) =>
+        loopExited[loopId] === true && !openLoops.has(loopId) && (loopIterations[loopId] ?? 0) > 0;
+      const ranInExitedLoop = (nodeId: Id) => executedNodes.has(nodeId) &&
+        Object.keys(loopBodies).some(loopId => iteratedAndExited(loopId as Id) && loopBodies[loopId as Id].has(nodeId));
+
       const edgeStyleUpdates = edges.flatMap(edge => {
+        const sourceId = edge.source as Id;
         // Everything downstream of a branch that was not taken
-        if (unreachable.has(edge.source as Id)) {
+        if (unreachable.has(sourceId) && !ranInExitedLoop(sourceId)) {
           return [{ edgeId: edge.id, style: dimmed, animated: false }];
         }
-        const sourceType = nodesById[edge.source as Id]?.type;
+        const sourceType = nodesById[sourceId]?.type;
         const selection = getEdgeSelection(edge, nodesById, decisions);
         if (selection === 'selected') {
-          return [{ edgeId: edge.id, style: { stroke: '#4ade9b', strokeWidth: 2, opacity: 1 }, animated: true }];
+          return [{ edgeId: edge.id, style: taken, animated: !ranInExitedLoop(sourceId) }];
+        }
+        if (sourceType === 'loop' && edge.sourceHandle === 'continue' && iteratedAndExited(sourceId)) {
+          return [{ edgeId: edge.id, style: taken, animated: false }];
         }
         // Dim a branch only once its source has actually decided
         const decided = sourceType === 'router'
