@@ -37,6 +37,13 @@ function Header({
   const compareControls = useWorkflowStore(s => s.compareControls);
   const setStatsOpen = useWorkflowStore(s => s.setStatsOpen);
   const setSettingsOpen = useWorkflowStore(s => s.setSettingsOpen);
+  const setAgentsMode = useWorkflowStore(s => s.setAgentsMode);
+
+  // One switch for every agent: 'mixed' when they differ, null without agents
+  const agentModes = new Set(
+    nodes.filter(n => n.type === 'agent').map(n => (n.data as { mode?: 'mock' | 'live' }).mode ?? 'mock'),
+  );
+  const agentsMode = agentModes.size === 0 ? null : agentModes.size > 1 ? 'mixed' : [...agentModes][0];
 
   const handleToggleCompare = () => {
     setCompareMode(!compareMode);
@@ -96,6 +103,8 @@ function Header({
             onToggleCompare={handleToggleCompare}
             statsAvailable={runStats !== null}
             onStatsToggle={() => setStatsOpen(!statsOpen)}
+            agentsMode={agentsMode}
+            onAgentsModeChange={setAgentsMode}
           />
         </div>
       </div>

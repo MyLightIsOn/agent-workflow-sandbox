@@ -74,6 +74,8 @@ interface WorkflowState {
    * left behind: console, compare columns, stats, memory and audit trail.
    */
   replaceWorkflow: (workflow: { nodes: TypedNode[]; edges: Edge[]; name?: string }) => void;
+  /** Switches every agent in the workflow between mock and live */
+  setAgentsMode: (mode: 'mock' | 'live') => void;
   /** Start a run. The store owns the whole status lifecycle; callers just call this. */
   run: (options?: RunOptions) => Promise<void>;
   pause: () => void;
@@ -251,6 +253,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   updateNodeData: (nodeId, patch) => set(state => ({
     nodes: state.nodes.map(n =>
       n.id === nodeId ? { ...n, data: { ...n.data, ...patch } as NodeData } : n
+    ),
+  })),
+
+  setAgentsMode: (mode) => set(state => ({
+    nodes: state.nodes.map(n =>
+      n.type === 'agent' ? { ...n, data: { ...n.data, mode } as NodeData } : n
     ),
   })),
 
