@@ -67,4 +67,21 @@ A workflow whose connections form a cycle (other than through a Loop node) does 
 
 ## Importing and exporting
 
-Use **Export JSON** in the toolbar to download the current workflow as a JSON file named after the workflow. Use **Import JSON** to load a previously saved workflow; a file that is not a valid workflow is reported in the console and leaves the canvas unchanged. The file holds the workflow only: results and node states from the last run are left out. Workflows are not persisted automatically, export or save as a template before closing the tab if you want to keep them.
+Use **Export JSON** in the toolbar to download the current workflow as a JSON file named after the workflow. Use **Import JSON** to load a previously saved workflow; a file that is not a valid workflow is reported in the console and leaves the canvas unchanged. The file holds the workflow only: results and node states from the last run are left out. The app also keeps your workflows in the browser by itself: see [Saved workflows](#saved-workflows).
+
+## Saved workflows
+
+The workflow on the canvas is saved in this browser as you work, once it has at least one node. Reload the page or come back later and it is there again, with its name and the text of any uploaded documents. Results and node states from a run are not saved.
+
+The button next to the workflow name opens the list of saved workflows, newest first:
+
+- **New workflow** starts an empty canvas. The workflow you were on stays in the list.
+- Click a workflow to switch to it.
+- The pencil renames a workflow. Editing the name in the header renames the one that is open.
+- The bin deletes a workflow, after asking. This cannot be undone.
+
+Loading a template, importing a JSON file and restoring a run from History each open as a new saved workflow, so they never overwrite the one you were working on. **Clear** empties the workflow that is open; it stays in the list with no nodes.
+
+Saved workflows live in this browser only. They are not shared with other browsers or devices, and clearing the site's data removes them. To move a workflow somewhere else or keep a copy, use **Export JSON**. With the same workflow open in two tabs, the tab that changed last is the one that is kept.
+
+A **Not saved** marker next to the name means the browser refused to store the workflow (storage is full, or blocked in a private window). The console says why. The workflow still works; export it if you want to keep it.
