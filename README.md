@@ -16,6 +16,7 @@ This is a personal project. It runs on your own machine and is not a hosted prod
 - **Real tools.** Web search through Brave, HTTP requests, and JavaScript run in the browser with WebContainers.
 - **Human review.** Pause a run until one or more reviewers approve, reject or edit the content.
 - **Run history.** Every run is saved to a local SQLite file with its outputs, cost and status. You can rate runs, export them and restore their workflow.
+- **Undo and redo.** Every edit on the canvas can be undone, including Clear.
 - **Templates.** Eleven built-in workflows to start from, plus any you save.
 
 ## Quick start
@@ -74,7 +75,7 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). In rough order:
 
-- **First ten minutes:** undo and redo, a hosted read-only demo, custom model IDs and OpenAI-compatible endpoints.
+- **First ten minutes:** a hosted read-only demo, custom model IDs and OpenAI-compatible endpoints.
 - **Evaluation:** run a workflow over a set of inputs, save and rate Compare Mode runs, a scoring node, prompt versioning.
 - **More realistic workflows:** agents that call tools, a retrieval node, a separate system prompt, real database connections.
 - **Trust:** send provider calls through the server so keys stay out of the browser.

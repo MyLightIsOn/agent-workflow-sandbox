@@ -810,6 +810,31 @@ Navigate to `/templates` with an empty canvas.
 
 ---
 
+### Test 66: Undo and Redo
+
+1. Drop two nodes and connect them, then press Cmd/Ctrl+Z three times and Shift+Cmd/Ctrl+Z three times
+2. Drag a node across the canvas and undo once
+3. Type a sentence in a Prompt's text without pausing, click the canvas, and undo once
+4. With the cursor in the Prompt's text field, press Cmd/Ctrl+Z
+5. Select a connected node, press Delete, and undo once
+6. Click **Clear** and undo
+7. Load a template and run it in mock mode; then move a node and undo
+8. Open another saved workflow from the menu next to the name
+9. Undo an edit and reload the page
+
+**Expected:**
+1. The edge goes, then each node; redo brings them back in the same order. The toolbar arrows are enabled and disabled to match
+2. The node returns to where the drag started
+3. The whole sentence goes in one step
+4. Only typing in the field is undone; no node or edge changes
+5. The node and all its connections return in one step
+6. The workflow returns
+7. Both arrows are disabled during the run, and the run adds nothing to undo; after the undo the green borders and the Result preview are still there
+8. Undo and redo are disabled
+9. The canvas shows the undone state
+
+---
+
 ## Checklist
 
 ### Core Setup
@@ -902,3 +927,4 @@ Navigate to `/templates` with an empty canvas.
 - [ ] Test 63: Multiple Sequential Runs
 - [ ] Test 64: Save Template Disabled State
 - [ ] Test 65: Saved Workflows
+- [ ] Test 66: Undo and Redo

@@ -2,7 +2,7 @@
 
 ## Building a workflow
 
-The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance; it lands where you drop it. Nodes can be repositioned by dragging them. **Clear** in the toolbar empties the canvas.
+The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance; it lands where you drop it. Nodes can be repositioned by dragging them. **Clear** in the toolbar empties the canvas, and [can be undone](canvas.md#undo-and-redo).
 
 To connect two nodes, drag from the **output handle on a node's right edge** to the **input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
 
@@ -11,6 +11,16 @@ To delete a connection, click on the edge arrow and press Backspace or Delete.
 ## Editing node properties
 
 Click any node to open its **properties panel** on the right sidebar. Changes take effect immediately, there is no save button.
+
+## Undo and redo
+
+**Cmd+Z** (Ctrl+Z on Windows and Linux) undoes the last edit, and **Shift+Cmd+Z** (Shift+Ctrl+Z, or Ctrl+Y) redoes it. The two arrow buttons at the start of the toolbar do the same.
+
+- What can be undone: adding, deleting, moving and connecting nodes, edits in the properties panel, the Mock / Live switch, and **Clear**.
+- A drag is one step, and so is a burst of typing. Deleting a node and its connections is one step.
+- While the cursor is in a text field, the shortcut undoes typing in that field, as it does anywhere in the browser. Click the canvas first to undo the edit as a whole.
+- Undo is not available while a workflow is running. It does not touch the results of the last run: nodes that are still on the canvas keep their state and output.
+- The history holds up to 100 steps. It is kept until you reload the page or open another workflow, and it does not cover renaming a workflow.
 
 ## Running a workflow
 
