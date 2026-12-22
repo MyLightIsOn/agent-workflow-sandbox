@@ -25,6 +25,8 @@ export function RunPanel() {
   const runAuditLog = useWorkflowStore(s => s.runAuditLog);
   const isExecuting = useWorkflowStore(s => s.executionStatus !== 'idle');
   const setLogs = useWorkflowStore(s => s.setLogs);
+  const consoleMarkdown = useWorkflowStore(s => s.consoleMarkdown);
+  const setConsoleMarkdown = useWorkflowStore(s => s.setConsoleMarkdown);
   // The audit log is a plain object; re-render as the run logs progress
   const logCount = useWorkflowStore(s => s.logs.length);
   const auditCount = runAuditLog?.getEntries().length ?? 0;
@@ -55,6 +57,20 @@ export function RunPanel() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1">
+          {tab === 'console' && !collapsed && (
+            <button
+              onClick={() => setConsoleMarkdown(!consoleMarkdown)}
+              aria-pressed={consoleMarkdown}
+              title={consoleMarkdown
+                ? 'Model output written in markdown is rendered. Click to show the exact text.'
+                : 'Showing the exact text. Click to render markdown in model output.'}
+              className={`rounded px-2 py-1 text-xs transition-colors hover:bg-accent ${
+                consoleMarkdown ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Markdown: {consoleMarkdown ? 'on' : 'off'}
+            </button>
+          )}
           {tab === 'console' && !collapsed && (
             <button
               onClick={() => setLogs([])}

@@ -35,6 +35,8 @@ The panel at the bottom has three tabs: **Console**, **Memory** and **Audit trai
 
 The console auto-scrolls to follow new output. If you manually scroll up while a workflow is running, auto-scroll pauses. Scroll back to the bottom to re-enable it.
 
+Model output that is written in markdown (headings, bold text, tables, fenced code) is rendered in the console. Click **Markdown: on** in the console's header to see the exact text instead. Output without that kind of markup, such as code an agent wrote for a tool to run, is always shown as it is. The final output appears in the console as a short preview; the full text is in the Result node.
+
 The **Memory** tab shows the values a run stored and how they changed. The **Audit trail** tab lists router decisions, human reviews and memory writes, and can export them as JSON. Both cover the current page session only.
 
 ## Mock and live
