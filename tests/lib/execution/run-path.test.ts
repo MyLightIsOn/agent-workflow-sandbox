@@ -9,7 +9,7 @@ import { registerProvider } from '@/lib/providers/registry';
 import type { CompletionParams, ModelProvider, StreamChunk } from '@/lib/providers/base';
 import { buildMessages } from '@/lib/execution/executors/agent-executor';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
-import type { TypedNode } from '@/types';
+import type { ModelCall, TypedNode } from '@/types';
 
 // End-to-end checks of the path the Run button uses: runParallel with the real
 // executors, a fake LLM provider, and the same log handling as the store.
@@ -926,5 +926,88 @@ describe('system prompt', () => {
 
   it('sends no system message for an empty system prompt', () => {
     expect(buildMessages({ prompt: 'Summarise', systemPrompt: '   ' }, []).map(m => m.role)).toEqual(['user']);
+  });
+});
+
+// --- What each model call was given -----------------------------------------
+
+describe('model calls', () => {
+  const record = (engine: Engine) => {
+    const recorded: ModelCall[] = [];
+    engine.emitter.on('model:call', e => { recorded.push(e.call); });
+    return recorded;
+  };
+
+  it('records a live agent call exactly as it is sent', async () => {
+    const engine = makeEngine();
+    const recorded = record(engine);
+    const nodes = [
+      node('p', 'prompt', { text: 'the facts' }),
+      node('a', 'agent', { mode: 'live', model: 'fake/writer', prompt: 'Summarise', systemPrompt: 'Be brief.', temperature: 0.2, maxTokens: 300 }),
+    ];
+
+    await runParallel(nodes, [edge('p', 'a')], engine);
+
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      nodeId: 'a', nodeName: 'a', kind: 'agent', model: 'fake/writer', mode: 'live', temperature: 0.2, maxTokens: 300,
+    });
+    expect(recorded[0].messages).toEqual(calls[0].messages);
+    expect(calls[0].messages[0]).toEqual({ role: 'system', content: 'Be brief.' });
+  });
+
+  it('records a mock agent call too, once per loop pass, without calling a model', async () => {
+    const engine = makeEngine();
+    const recorded = record(engine);
+    const nodes = [
+      node('p', 'prompt', { text: 'draft' }),
+      node('loop', 'loop', { maxIterations: 2 }),
+      node('body', 'agent', { mode: 'mock', model: 'fake/writer', prompt: 'Improve: {{input}}' }),
+      node('out', 'result'),
+    ];
+    const edges = [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')];
+
+    await runParallel(nodes, edges, engine);
+
+    expect(calls).toHaveLength(0);
+    expect(recorded.map(c => [c.nodeId, c.mode])).toEqual([['body', 'mock'], ['body', 'mock']]);
+    expect(recorded[0].messages).toEqual([{ role: 'user', content: 'Improve: draft' }]);
+    expect(new Set(recorded.map(c => c.id)).size).toBe(2);
+  });
+
+  it('records router and loop judge calls', async () => {
+    behaviour.judge = { reply: 'none' };
+    const cost = vi.spyOn(fakeProvider, 'calculateCost').mockReturnValue(0);
+    try {
+      const engine = makeEngine();
+      const recorded = record(engine);
+      const nodes = [
+        node('p', 'prompt', { text: 'hello' }),
+        node('route', 'router', {
+          strategy: 'llm-judge', judgeModel: 'fake/judge', defaultRoute: 'default',
+          routes: [
+            { id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Urgent?' } },
+            { id: 'r2', label: 'Billing', condition: { type: 'llm-judge', judgePrompt: 'Billing?' } },
+          ],
+        }),
+        node('loop', 'loop', { maxIterations: 2, breakCondition: { type: 'llm-judge', prompt: 'Good enough?', provider: 'fake', model: 'judge' } }),
+        node('body', 'agent', { mode: 'mock', prompt: 'Improve' }),
+      ];
+      const edges = [edge('p', 'route'), edge('route', 'loop', 'default'), edge('loop', 'body', 'continue'), edge('body', 'loop')];
+
+      await runParallel(nodes, edges, engine);
+
+      const judges = recorded.filter(c => c.kind !== 'agent');
+      expect(judges.map(c => [c.kind, c.label])).toEqual([
+        ['router-judge', 'Route "Urgent"'],
+        ['router-judge', 'Route "Billing"'],
+        ['loop-judge', 'After pass 0'],
+        ['loop-judge', 'After pass 1'],
+      ]);
+      expect(judges.every(c => c.model === 'fake/judge' && c.mode === 'live')).toBe(true);
+      expect(judges.map(c => c.messages)).toEqual(calls.map(c => c.messages));
+    } finally {
+      cost.mockRestore();
+    }
   });
 });

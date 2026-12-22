@@ -1,3 +1,5 @@
+import type { ModelCall } from '@/types/model-call';
+
 export type ReviewRequest = {
   reviewerLabel: string;
   nodeName: string;
@@ -15,6 +17,8 @@ export type ExecutionEvent =
   /** Replaces the line appended with the same `id`. Unknown ids are ignored. */
   | { type: 'log:update'; id: string; message: string }
   | { type: 'node:data'; nodeId: string; patch: Record<string, unknown> }
+  /** What a model was given, for every call (mock calls included) */
+  | { type: 'model:call'; call: ModelCall }
   | { type: 'edge:style'; updates: Array<{ edgeId: string; style: object; animated: boolean }> }
   | { type: 'execution:start'; levelCount: number }
   | { type: 'execution:done' }
@@ -86,4 +90,12 @@ export function createLogReducer() {
       return updated;
     },
   };
+}
+
+let modelCallSequence = 0;
+
+/** Reports what a model is about to be given (see `ModelCall`). */
+export function recordModelCall(emitter: ExecutionEventEmitter, call: Omit<ModelCall, 'id'>): void {
+  modelCallSequence += 1;
+  emitter.emit({ type: 'model:call', call: { ...call, id: `${call.nodeId}:call:${modelCallSequence}` } });
 }

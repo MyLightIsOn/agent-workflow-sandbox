@@ -5,7 +5,7 @@ import type { AgentData } from '@/types/agent';
 import { getProvider } from '@/lib/providers';
 import { getApiKey } from '@/lib/storage/api-keys';
 import type { Message, ModelProvider, TokenUsage } from '@/lib/providers/base';
-import { createLogId } from '../events';
+import { createLogId, recordModelCall } from '../events';
 import { globalMemoryInstance } from '../memory-manager';
 
 const INPUT_PLACEHOLDER = /\{\{\s*input\s*\}\}/g;
@@ -92,6 +92,19 @@ export const agentExecutor: NodeExecutor = {
     const agentName = data.name || 'Agent';
     const modelStr = context.options?.providerOverride ?? data.model ?? 'model';
 
+    // Assembled in mock mode too, so the input can be inspected without a key
+    const messages = buildMessages(data, inputs, readMemory(data.memoryRead, context));
+    recordModelCall(context.emitter, {
+      nodeId,
+      nodeName: agentName,
+      kind: 'agent',
+      model: modelStr,
+      mode,
+      temperature: data.temperature,
+      maxTokens: data.maxTokens,
+      messages,
+    });
+
     if (mode === 'mock') {
       const callIndex = context.mockCalls?.[nodeId] ?? 0;
       if (context.mockCalls) context.mockCalls[nodeId] = callIndex + 1;
@@ -123,7 +136,6 @@ export const agentExecutor: NodeExecutor = {
       throw new Error(`No API key found for provider "${providerName}"`);
     }
 
-    const messages = buildMessages(data, inputs, readMemory(data.memoryRead, context));
     const logId = createLogId(nodeId);
     const signal = context.signal;
     const streaming = data.streaming || false;

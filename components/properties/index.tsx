@@ -8,6 +8,7 @@ import { useWorkflowStore } from "@/lib/store/workflow-store";
 import '@/lib/node-types/built-in/index';
 import { getNodeType } from "@/lib/node-types/registry";
 import { getNodeVisual } from "@/lib/node-types/visuals";
+import { ModelCalls } from "./model-calls";
 
 function PropertiesPanel() {
   const selected = useSelectedNode();
@@ -64,6 +65,7 @@ function PropertiesPanel() {
         ) : (
           <div className="text-sm text-muted-foreground">No properties available for this node type.</div>
         )}
+        <ModelCalls nodeId={id} />
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import type { Edge } from '@xyflow/react';
-import type { TypedNode, NodeData, RunStats } from '@/types';
+import type { TypedNode, NodeData, RunStats, ModelCall } from '@/types';
 import type { ExecutionStatus, RunOptions, ExecutionEngine } from '@/lib/execution/parallel-runner';
 import { runParallel } from '@/lib/execution/parallel-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
@@ -24,6 +24,8 @@ interface WorkflowState {
   /** Memory and audit log of the current (or most recent) single run */
   runMemory: MemoryManager | null;
   runAuditLog: AuditLog | null;
+  /** What each model call of the current (or last) run was given, in order */
+  runCalls: ModelCall[];
 
   // Compare mode
   compareMode: boolean;
@@ -107,6 +109,7 @@ export const initialWorkflowState = {
   currentError: null as { nodeId: string; nodeName: string; message: string } | null,
   runMemory: null as MemoryManager | null,
   runAuditLog: null as AuditLog | null,
+  runCalls: [] as ModelCall[],
   compareMode: false,
   compareProviders: [
     { model: 'openai/gpt-6.2-sol', displayName: 'GPT-6.2 Sol', isLocked: false },
@@ -137,6 +140,7 @@ function createStoreBridge(
     setEdges: WorkflowState['setEdges'];
     setCurrentError: WorkflowState['setCurrentError'];
     setReviewRequest: WorkflowState['setReviewRequest'];
+    addModelCall: (call: ModelCall) => void;
   }
 ): () => void {
   const unsubs: Array<() => void> = [];
@@ -145,6 +149,10 @@ function createStoreBridge(
 
   unsubs.push(emitter.on('log:append', (e) => {
     store.setLogs(logs => logReducer.append(logs, e.message, e.id));
+  }));
+
+  unsubs.push(emitter.on('model:call', (e) => {
+    store.addModelCall(e.call);
   }));
 
   unsubs.push(emitter.on('log:update', (e) => {
@@ -349,6 +357,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       runStats: null,
       runMemory: null,
       runAuditLog: null,
+      runCalls: [],
       currentError: null,
       reviewRequest: null,
     }));
@@ -403,6 +412,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       reviewRequest: null,
       // The previous run's stats would otherwise stay up until this one finishes
       runStats: null,
+      runCalls: [],
     });
 
     // Pre-execution: clear logs, reset node/edge states left by the previous run
@@ -446,6 +456,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       setEdges: get().setEdges,
       setCurrentError: get().setCurrentError,
       setReviewRequest: get().setReviewRequest,
+      addModelCall: (call) => set(state => ({ runCalls: [...state.runCalls, call] })),
     });
 
     activeRun = { control: executionControl, detach: () => { unsubOutputs(); unsubError(); cleanup(); } };

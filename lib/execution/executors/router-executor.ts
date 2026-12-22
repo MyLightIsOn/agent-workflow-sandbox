@@ -3,6 +3,7 @@ import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../n
 import type { RouterData } from '@/types/router';
 import { evaluateRoutes } from '../route-evaluator';
 import type { LLMJudgeResult } from '../route-evaluator';
+import { recordModelCall } from '../events';
 
 export const routerExecutor: NodeExecutor = {
   type: 'router',
@@ -37,6 +38,18 @@ export const routerExecutor: NodeExecutor = {
             decision: result.decision,
           }
         : result;
+    }, (call) => {
+      recordModelCall(context.emitter, {
+        nodeId,
+        nodeName: data.name || 'Router',
+        kind: 'router-judge',
+        model: call.model,
+        mode: 'live',
+        temperature: call.temperature,
+        maxTokens: call.maxTokens,
+        messages: call.messages,
+        label: `Route "${call.routeLabel}"`,
+      });
     });
 
     let executedRoute: string;
