@@ -210,7 +210,6 @@ export default function App() {
         <WelcomeDialog />
         <ErrorDialog
           open={currentError !== null}
-          onOpenChange={(open) => !open && setCurrentError(null)}
           nodeName={currentError?.nodeName || ''}
           errorMessage={currentError?.message || ''}
           onRetry={handleErrorRetry}
