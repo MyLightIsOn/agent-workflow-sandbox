@@ -6,7 +6,6 @@ import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
 import { TemplateCard } from '@/components/templates/template-card';
 import { SaveTemplateModal } from '@/components/templates/save-template-modal';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { TemplateRow } from '@/lib/db/templates-repo';
 import type { TypedNode } from '@/types';
 import type { Edge } from '@xyflow/react';
@@ -32,7 +31,6 @@ export default function TemplatesPage() {
   const [userTemplates, setUserTemplates] = useState<TemplateRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saveOpen, setSaveOpen] = useState(false);
-  const [pendingWorkflow, setPendingWorkflow] = useState<{ nodes: TypedNode[]; edges: Edge[]; name: string } | null>(null);
 
   const nodes = useWorkflowStore((s) => s.nodes);
   const replaceWorkflow = useWorkflowStore((s) => s.replaceWorkflow);
@@ -55,15 +53,8 @@ export default function TemplatesPage() {
     return cancel;
   }, [fetchUserTemplates]);
 
+  // Opens as a new saved workflow; the one on the canvas keeps its own saved copy
   const handleLoad = (workflow: { nodes: TypedNode[]; edges: Edge[] }, name: string) => {
-    if (nodes.length > 0) {
-      setPendingWorkflow({ ...workflow, name });
-    } else {
-      applyWorkflow(workflow, name);
-    }
-  };
-
-  const applyWorkflow = (workflow: { nodes: TypedNode[]; edges: Edge[] }, name: string) => {
     replaceWorkflow({ ...workflow, name });
     router.push('/');
   };
@@ -165,37 +156,6 @@ export default function TemplatesPage() {
           </div>
         )}
       </section>
-
-      {/* Confirmation dialog when canvas has nodes */}
-      <Dialog open={pendingWorkflow !== null} onOpenChange={(open) => { if (!open) setPendingWorkflow(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Replace current workflow?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            This will replace your current canvas with <strong>&quot;{pendingWorkflow?.name}&quot;</strong>. Unsaved work will be lost.
-          </p>
-          <div className="flex justify-end gap-2 mt-4">
-            <button
-              onClick={() => setPendingWorkflow(null)}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input px-3 text-[13px] font-medium text-foreground/90 transition-colors hover:bg-accent disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => {
-                if (pendingWorkflow) {
-                  applyWorkflow(pendingWorkflow, pendingWorkflow.name);
-                  setPendingWorkflow(null);
-                }
-              }}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Load Template
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <SaveTemplateModal
         open={saveOpen}

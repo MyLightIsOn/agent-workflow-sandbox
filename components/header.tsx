@@ -2,6 +2,7 @@
 import React from "react";
 import Toolbar from "./toolbar";
 import { CompareControls } from "./toolbar/compare-controls";
+import { WorkflowMenu } from "./workflow-menu";
 import { modelCallMode, useWorkflowStore } from "@/lib/store/workflow-store";
 
 function Header({
@@ -31,6 +32,7 @@ function Header({
   const nodes = useWorkflowStore(s => s.nodes);
   const workflowName = useWorkflowStore(s => s.workflowName);
   const setWorkflowName = useWorkflowStore(s => s.setWorkflowName);
+  const saveError = useWorkflowStore(s => s.saveError);
   const setCompareMode = useWorkflowStore(s => s.setCompareMode);
   const setCompareProviders = useWorkflowStore(s => s.setCompareProviders);
   const setCompareLogs = useWorkflowStore(s => s.setCompareLogs);
@@ -74,6 +76,17 @@ function Header({
           className="h-8 w-56 min-w-0 truncate rounded-md border border-transparent bg-transparent px-2 text-[15px] font-semibold tracking-tight text-foreground outline-none transition-colors hover:border-input focus:border-primary/60 focus:bg-background/60"
           aria-label="Workflow name"
         />
+        <div className="-ml-2">
+          <WorkflowMenu />
+        </div>
+        {saveError && (
+          <span
+            className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning whitespace-nowrap"
+            title={`This workflow could not be saved in the browser: ${saveError}`}
+          >
+            Not saved
+          </span>
+        )}
         {isRunning || isPaused ? (
           <span
             className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
