@@ -28,6 +28,7 @@ function readMemory(keys: string[] | undefined, context: ExecutorContext): strin
 /**
  * Builds the conversation for an agent.
  *
+ * A system prompt, when the agent has one, goes first as the system message.
  * Upstream outputs replace every `{{input}}` in the prompt. A prompt without the
  * placeholder gets them as a separate "Context:" message instead, so the model
  * always sees its inputs exactly once.
@@ -39,6 +40,10 @@ export function buildMessages(agentData: AgentData, inputs: string[], memory: st
   const usesPlaceholder = INPUT_PLACEHOLDER.test(prompt);
   INPUT_PLACEHOLDER.lastIndex = 0;
 
+  const systemPrompt = agentData.systemPrompt?.trim();
+  if (systemPrompt) {
+    messages.push({ role: 'system', content: systemPrompt });
+  }
   if (memory.length > 0) {
     messages.push({ role: 'user', content: `Memory:\n\n${memory.join('\n')}` });
   }
