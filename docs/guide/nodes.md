@@ -21,9 +21,10 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 |---|---|
 | Name | Label shown on canvas |
 | Model | Provider and model, e.g. `openai/gpt-6-luna`. Grouped dropdown by provider. A new agent starts with the default model: see [Default model](canvas.md#default-model). |
-| Mode | **Mock** (free, no API key needed, returns a placeholder) or **Live** (calls real API) |
-| Mock responses | Mock mode only, optional. What the agent replies instead of the placeholder. Put a line with only `---` between replies to give a different one on each call in a run (each pass of a loop); the last one repeats. |
+| Mode | **Mock** (free, no API key needed, returns a scripted or stock reply) or **Live** (calls real API) |
+| Mock responses | Mock mode only, optional. What the agent replies instead of the stock reply (which only says that no model was called). The built-in templates come with replies for every agent. Put a line with only `---` between replies to give a different one on each call in a run (each pass of a loop); the last one repeats. |
 | Streaming | When enabled, tokens appear in the console one by one as they arrive |
+| System prompt | Optional. The agent's role and standing instructions, sent as the system message. Leave empty to send none. |
 | Prompt | Instructions for the model. Combined with any upstream context. |
 | Temperature | 0–2. 0 = deterministic, 2 = highly creative. Default: 0.7 |
 | Max Tokens | Maximum response length. Range 1–100,000. Default: 1000 |
