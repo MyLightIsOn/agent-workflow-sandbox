@@ -55,7 +55,7 @@ When a node fails, the run waits and an **error panel** appears in the corner of
 - **Skip**: leave the node in an error state and continue with downstream nodes
 - **Abort**: cancel the entire run and reset all nodes to idle
 
-A run in which a node failed and was skipped is recorded in History as `error`, not `completed`, and its console ends with "Done with 1 skipped error" in place of "Done". Time spent waiting at the error panel, or paused, is not counted in the run's duration in History.
+A run in which a node failed and was skipped is recorded in History as `error`, not `completed`, and its console ends with "Done with 1 skipped error" in place of "Done". A Result node that the skip left with nothing to show says "No input received" and does not turn green. Time spent waiting at the error panel, or paused, is not counted in the run's duration in History.
 
 A workflow whose connections form a cycle (other than through a Loop node) does not run: the nodes in the cycle are marked with an error that says so.
 

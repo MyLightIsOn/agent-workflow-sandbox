@@ -26,7 +26,8 @@ export const resultExecutor: NodeExecutor = {
 
     return {
       output: finalText,
-      dataPatch: { preview: finalOutput },
+      // Nothing to show is not a result: the node says so instead of looking finished
+      dataPatch: inputs.length === 0 ? { preview: '', empty: true } : { preview: finalOutput, empty: false },
     };
   },
 };
