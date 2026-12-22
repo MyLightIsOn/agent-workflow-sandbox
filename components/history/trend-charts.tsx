@@ -59,6 +59,13 @@ function formatDate(ts: number): string {
   return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+function formatTime(ts: number): string {
+  return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Rough width of an axis label at the 10px tick font */
+const TICK_CHAR_PX = 5.6;
+
 export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
   // `trend` arrives newest-first from the API (ordered by started_at DESC),
   // so .reverse() produces oldest-first for left-to-right display.
@@ -66,11 +73,22 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
     () =>
       [...trend]
         .reverse()
-        .map((p) => ({
+        .map((p, index) => ({
+          index,
           date: formatDate(p.started_at),
+          time: formatTime(p.started_at),
           cost: p.total_cost ?? 0,
         })),
     [trend],
+  );
+
+  // One point per run, so runs on the same day would all carry the same date.
+  // Runs from a single day are labelled by time; otherwise each date is shown
+  // once, at the first run of that day.
+  const singleDay = costData.every((p) => p.date === costData[0].date);
+  const dayStarts = useMemo(
+    () => costData.filter((p, i) => i === 0 || p.date !== costData[i - 1].date).map((p) => p.index),
+    [costData],
   );
 
   // Status breakdown for donut
@@ -93,6 +111,11 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
       })),
     [models],
   );
+  // Wide enough for the longest model name, so none is cut off at the start
+  const modelAxisWidth = Math.min(
+    190,
+    Math.max(60, ...modelData.map((m) => Math.ceil(m.model.length * TICK_CHAR_PX) + 12)),
+  );
 
   return (
     <div className="grid grid-cols-3 gap-3">
@@ -105,9 +128,24 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
           <ResponsiveContainer width="100%" height={150}>
             <LineChart data={costData}>
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} />
+              <XAxis
+                dataKey="index"
+                ticks={singleDay ? undefined : dayStarts}
+                tickFormatter={(i: number) => (singleDay ? costData[i]?.time : costData[i]?.date) ?? ''}
+                minTickGap={16}
+                tick={AXIS_TICK}
+                axisLine={AXIS_LINE}
+                tickLine={false}
+              />
               <YAxis tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} tickFormatter={(v) => `$${v.toFixed(4)}`} width={52} />
-              <Tooltip {...TOOLTIP_PROPS} formatter={(v: unknown) => [`$${typeof v === 'number' ? v.toFixed(4) : v}`, 'Cost']} />
+              <Tooltip
+                {...TOOLTIP_PROPS}
+                labelFormatter={(i) => {
+                  const point = costData[Number(i)];
+                  return point ? `${point.date}, ${point.time}` : '';
+                }}
+                formatter={(v: unknown) => [`$${typeof v === 'number' ? v.toFixed(4) : v}`, 'Cost']}
+              />
               <Line type="monotone" dataKey="cost" stroke={ACCENT} dot={false} strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
@@ -151,7 +189,7 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
           <ResponsiveContainer width="100%" height={150}>
             <BarChart data={modelData} layout="vertical">
               <XAxis type="number" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} />
-              <YAxis type="category" dataKey="model" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} width={90} />
+              <YAxis type="category" dataKey="model" tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} width={modelAxisWidth} interval={0} />
               <Tooltip {...TOOLTIP_PROPS} />
               <Bar dataKey="count" fill={ACCENT} radius={[0, 3, 3, 0]} barSize={14} />
             </BarChart>
