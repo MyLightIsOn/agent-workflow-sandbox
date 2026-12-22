@@ -31,6 +31,8 @@ interface WorkflowState {
   compareLogs: string[][];
   runStats: RunStats[] | null;
   statsOpen: boolean;
+  /** Render markdown in model output in the console (off: exact text) */
+  consoleMarkdown: boolean;
 
   // Settings
   settingsOpen: boolean;
@@ -62,6 +64,7 @@ interface WorkflowState {
   setCompareLogs: (updater: string[][] | ((prev: string[][]) => string[][])) => void;
   setRunStats: (stats: RunStats[] | null) => void;
   setStatsOpen: (open: boolean) => void;
+  setConsoleMarkdown: (on: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setWorkflowName: (name: string) => void;
   setCompareControls: (controls: Array<{ current: ExecutionStatus }>) => void;
@@ -100,6 +103,7 @@ export const initialWorkflowState = {
   compareLogs: [[], []] as string[][],
   runStats: null as RunStats[] | null,
   statsOpen: false,
+  consoleMarkdown: true,
   settingsOpen: false,
   workflowName: 'Untitled',
   executionControl: { current: 'idle' as ExecutionStatus },
@@ -242,6 +246,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   })),
   setRunStats: (stats) => set({ runStats: stats }),
   setStatsOpen: (open) => set({ statsOpen: open }),
+  setConsoleMarkdown: (on) => set({ consoleMarkdown: on }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setWorkflowName: (name) => set({ workflowName: name }),
   setCompareControls: (controls) => set({ compareControls: controls }),
