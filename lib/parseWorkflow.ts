@@ -45,6 +45,49 @@ export function stripRunState(workflow: { nodes: TypedNode[]; edges: Edge[] }): 
   return { nodes, edges }
 }
 
+/**
+ * A graph from the undo history, ready to go back on the canvas: the snapshot's
+ * nodes and edges, with what the last run left on the canvas (and React Flow's
+ * selection and measurements) kept for every item that is still there.
+ */
+export function withRunStateFrom(
+  snapshot: { nodes: TypedNode[]; edges: Edge[] },
+  current: { nodes: TypedNode[]; edges: Edge[] },
+): { nodes: TypedNode[]; edges: Edge[] } {
+  const clean = stripRunState(snapshot)
+  const currentNodes = new Map(current.nodes.map((node) => [node.id, node]))
+  const currentEdges = new Map(current.edges.map((edge) => [edge.id, edge]))
+
+  const nodes = clean.nodes.map((node) => {
+    const now = currentNodes.get(node.id) as (TypedNode & { selected?: boolean; measured?: unknown }) | undefined
+    if (!now) return node
+    const from = now.data as Record<string, unknown>
+    const data = { ...(node.data as Record<string, unknown>) }
+    for (const field of RUN_STATE_FIELDS) if (field in from) data[field] = from[field]
+    if (node.type === 'loop' && 'currentIteration' in from) data.currentIteration = from.currentIteration
+    if (node.type === 'result' && 'preview' in from) data.preview = from.preview
+    return {
+      ...node,
+      data,
+      ...(now.selected !== undefined && { selected: now.selected }),
+      ...(now.measured !== undefined && { measured: now.measured }),
+    } as TypedNode
+  })
+
+  const edges = clean.edges.map((edge) => {
+    const now = currentEdges.get(edge.id)
+    if (!now) return edge
+    return {
+      ...edge,
+      ...(now.style !== undefined && { style: now.style }),
+      ...(now.animated !== undefined && { animated: now.animated }),
+      ...(now.selected !== undefined && { selected: now.selected }),
+    }
+  })
+
+  return { nodes, edges }
+}
+
 /** A file name that is safe on every OS, derived from the workflow name. */
 export function workflowFileName(name: string | undefined): string {
   const slug = (name ?? '')

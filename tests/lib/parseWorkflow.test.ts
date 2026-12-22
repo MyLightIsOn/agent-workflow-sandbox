@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseWorkflowJSON, stripRunState, workflowFileName } from '@/lib/parseWorkflow'
+import { parseWorkflowJSON, stripRunState, withRunStateFrom, workflowFileName } from '@/lib/parseWorkflow'
 import { serializeWorkflow } from '@/lib/exportJSON'
 import { importJSON } from '@/lib/importJSON'
 import type { TypedNode } from '@/types'
@@ -133,5 +133,61 @@ describe('export / import round trip', () => {
 
     const good = await importJSON(new File([serializeWorkflow(ranWorkflow)], 'flow.json'))
     expect(good.ok && good.workflow.nodes).toHaveLength(4)
+  })
+})
+
+describe('withRunStateFrom', () => {
+  const n = (id: string, type: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    ({ id, type, position: { x: 0, y: 0 }, data, ...extra } as unknown as TypedNode)
+  const dataOf = (node: TypedNode) => node.data as Record<string, unknown>
+
+  it('keeps the current run state of a node that is in both', () => {
+    const snapshot = { nodes: [n('a', 'prompt', { text: 'old' })], edges: [] }
+    const current = { nodes: [n('a', 'prompt', { text: 'new', executionState: 'completed', executionError: 'e' })], edges: [] }
+    const { nodes } = withRunStateFrom(snapshot, current)
+    expect(dataOf(nodes[0])).toEqual({ text: 'old', executionState: 'completed', executionError: 'e' })
+  })
+
+  it('keeps a loop counter and a result preview', () => {
+    const snapshot = { nodes: [n('l', 'loop', { maxIterations: 3 }), n('r', 'result', { name: 'R' })], edges: [] }
+    const current = { nodes: [n('l', 'loop', { maxIterations: 5, currentIteration: 2 }), n('r', 'result', { name: 'R', preview: 'done' })], edges: [] }
+    const { nodes } = withRunStateFrom(snapshot, current)
+    expect(dataOf(nodes[0])).toMatchObject({ maxIterations: 3, currentIteration: 2 })
+    expect(dataOf(nodes[1])).toMatchObject({ preview: 'done' })
+  })
+
+  it('keeps selected and measured from the current node', () => {
+    const snapshot = { nodes: [n('a', 'prompt', { text: 'old' })], edges: [] }
+    const measured = { width: 10, height: 20 }
+    const current = { nodes: [n('a', 'prompt', { text: 'new' }, { selected: true, measured })], edges: [] }
+    const { nodes } = withRunStateFrom(snapshot, current)
+    expect(nodes[0]).toMatchObject({ selected: true, measured })
+  })
+
+  it('drops selected, dragging and run state the snapshot itself carried', () => {
+    const snapshot = { nodes: [n('a', 'prompt', { text: 'old', executionState: 'error' }, { selected: true, dragging: true })], edges: [] }
+    const { nodes } = withRunStateFrom(snapshot, { nodes: [], edges: [] })
+    expect(nodes[0]).not.toHaveProperty('selected')
+    expect(nodes[0]).not.toHaveProperty('dragging')
+    expect(dataOf(nodes[0])).toEqual({ text: 'old' })
+  })
+
+  it('does not bring back run state the current node no longer has', () => {
+    const snapshot = { nodes: [n('a', 'prompt', { text: 'old', executionState: 'error' }, { selected: true })], edges: [] }
+    const current = { nodes: [n('a', 'prompt', { text: 'new' })], edges: [] }
+    const { nodes } = withRunStateFrom(snapshot, current)
+    expect(nodes[0]).not.toHaveProperty('selected')
+    expect(dataOf(nodes[0])).toEqual({ text: 'old' })
+  })
+
+  it('keeps style and animated of an edge that is in both', () => {
+    const snapshot = { nodes: [], edges: [{ id: 'e', source: 'a', target: 'b' }] }
+    const current = { nodes: [], edges: [{ id: 'e', source: 'a', target: 'b', style: { stroke: 'green' }, animated: true }] }
+    expect(withRunStateFrom(snapshot, current).edges[0]).toEqual(current.edges[0])
+  })
+
+  it('returns snapshot edges that are not in current as they were saved, stripped', () => {
+    const snapshot = { nodes: [], edges: [{ id: 'e', source: 'a', target: 'b', animated: true, selected: true }] }
+    expect(withRunStateFrom(snapshot, { nodes: [], edges: [] }).edges[0]).toEqual({ id: 'e', source: 'a', target: 'b' })
   })
 })

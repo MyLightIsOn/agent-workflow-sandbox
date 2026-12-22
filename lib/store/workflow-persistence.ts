@@ -9,6 +9,7 @@
 import type { Edge } from '@xyflow/react';
 import type { TypedNode } from '@/types';
 import { stripRunState } from '@/lib/parseWorkflow';
+import { sameItems } from './graph-compare';
 import type { SavedWorkflow, SavedWorkflowSummary, WorkflowDb } from '@/lib/storage/workflow-db';
 import { useWorkflowStore } from './workflow-store';
 
@@ -88,30 +89,6 @@ function fingerprintOf(text: string): string {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return `${text.length}:${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
 }
-
-/** What React Flow keeps on a node or edge that is not part of the workflow */
-const VIEW_ONLY = new Set(['selected', 'dragging', 'measured']);
-
-/** True when two versions of a node or edge differ, if at all, only in view state */
-function sameItem(a: object, b: object): boolean {
-  if (a === b) return true;
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
-    if (VIEW_ONLY.has(key) || left[key] === right[key]) continue;
-    if (key === 'position') {
-      const from = left.position as { x?: number; y?: number } | undefined;
-      const to = right.position as { x?: number; y?: number } | undefined;
-      if (from && to && from.x === to.x && from.y === to.y) continue;
-    }
-    return false;
-  }
-  return true;
-}
-
-/** Selecting, measuring and the like: nothing to save, and not worth serialising to find out */
-const sameItems = (a: readonly object[], b: readonly object[]): boolean =>
-  a === b || (a.length === b.length && a.every((item, i) => sameItem(item, b[i])));
 
 const messageOf = (error: unknown): string =>
   error instanceof Error && error.message ? error.message : 'browser storage is unavailable';
