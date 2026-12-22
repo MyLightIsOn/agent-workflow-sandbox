@@ -2,6 +2,10 @@
 import type { Tool, ToolResult } from "../base";
 import type { HttpConfig } from "@/types/tool";
 
+function formatSize(chars: number): string {
+  return chars >= 1024 ? `${(chars / 1024).toFixed(1)} KB` : `${chars} chars`;
+}
+
 export const httpTool: Tool = {
   id: "http",
   name: "HTTP Request",
@@ -47,11 +51,13 @@ export const httpTool: Tool = {
         output = text;
       }
 
+      const request = `${cfg.method ?? 'GET'} ${cfg.url}`;
+
       if (!response.ok) {
         return {
           success: false,
           output,
-          error: `HTTP ${response.status} ${response.statusText}`,
+          error: `${request} → HTTP ${response.status} ${response.statusText}`.trimEnd(),
           metadata: { status: response.status },
         };
       }
@@ -59,6 +65,7 @@ export const httpTool: Tool = {
       return {
         success: true,
         output,
+        summary: `${request} → ${response.status} (${formatSize(text.length)})`,
         metadata: { status: response.status, contentType: response.headers.get("content-type") },
       };
     } catch (err) {

@@ -60,6 +60,7 @@ export const databaseMockTool: Tool = {
     return {
       success: true,
       output,
+      summary: `${rows.length} row${rows.length === 1 ? '' : 's'} (mock data)`,
       metadata: { rowCount: rows.length, mock: true },
     };
   },

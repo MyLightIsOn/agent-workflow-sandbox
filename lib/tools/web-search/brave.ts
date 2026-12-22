@@ -45,10 +45,13 @@ export const braveSearchTool: Tool = {
 
       const data = await response.json();
       const output = formatResults(data.results ?? []);
+      const count = data.results?.length ?? 0;
+      const shownQuery = query.length > 80 ? `${query.slice(0, 80)}…` : query;
 
       return {
         success: true,
         output,
+        summary: `"${shownQuery}" → ${count} result${count === 1 ? '' : 's'}`,
         metadata: { resultCount: data.results?.length ?? 0, query },
       };
     } catch (err) {

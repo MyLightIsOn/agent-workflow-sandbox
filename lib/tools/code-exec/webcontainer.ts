@@ -78,6 +78,7 @@ export const codeExecTool: Tool = {
       return {
         success: true,
         output: stdout || "(no output)",
+        summary: "exit code 0",
         metadata: { exitCode: 0 },
       };
     } catch (err) {
