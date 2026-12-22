@@ -423,20 +423,20 @@ describe('built-in templates', () => {
 
 // --- Mock replies and the audit trail ------------------------------------
 
-describe('scripted mock replies', () => {
-  const loopWorkflow = (agentData: Record<string, unknown>) => ({
-    nodes: [
-      node('p', 'prompt', { text: 'draft' }),
-      node('loop', 'loop', {
-        maxIterations: 5,
-        breakCondition: { type: 'keyword', keywords: ['APPROVED'], caseSensitive: true },
-      }),
-      node('body', 'agent', { mode: 'mock', prompt: 'Improve it. End with APPROVED when done.', ...agentData }),
-      node('out', 'result'),
-    ],
-    edges: [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')],
-  });
+const loopWorkflow = (agentData: Record<string, unknown>) => ({
+  nodes: [
+    node('p', 'prompt', { text: 'draft' }),
+    node('loop', 'loop', {
+      maxIterations: 5,
+      breakCondition: { type: 'keyword', keywords: ['APPROVED'], caseSensitive: true },
+    }),
+    node('body', 'agent', { mode: 'mock', prompt: 'Improve it. End with APPROVED when done.', ...agentData }),
+    node('out', 'result'),
+  ],
+  edges: [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')],
+});
 
+describe('scripted mock replies', () => {
   it('a mock agent in a loop gives its next scripted reply on each pass', async () => {
     const engine = makeEngine();
     const t = track(engine);
@@ -592,5 +592,61 @@ describe('run stats', () => {
     } finally {
       cost.mockRestore();
     }
+  });
+});
+
+// --- Loop exit ----------------------------------------------------------
+
+describe('loop exit', () => {
+  const patches = (engine: Engine, nodeId: string) => {
+    const seen: Record<string, unknown>[] = [];
+    engine.emitter.on('node:data', e => { if (e.nodeId === nodeId) seen.push(e.patch); });
+    return seen;
+  };
+
+  it('says the loop ran out of iterations when the break condition never matched', async () => {
+    const engine = makeEngine();
+    const { nodes, edges } = loopWorkflow({ mockResponses: ['needs work'] });
+    const loopId = nodes.find(n => n.type === 'loop')!.id;
+    const seen = patches(engine, loopId);
+
+    await runParallel(nodes, edges, engine);
+
+    expect(seen.at(-1)).toMatchObject({ executedExit: true, exitReason: 'max-iterations' });
+  });
+
+  it('says the break condition was met, and keeps the stop word out of the result', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const { nodes, edges } = BUILT_IN_TEMPLATES.find(tpl => tpl.id === 'refine-loop')!.buildWorkflow();
+    const loopId = nodes.find(n => n.type === 'loop')!.id;
+    const resultId = nodes.find(n => n.type === 'result')!.id;
+    const seen = patches(engine, loopId);
+
+    await runParallel(nodes, edges, engine);
+
+    expect(seen.at(-1)).toMatchObject({ executedExit: true, exitReason: 'break-condition' });
+    expect(t.outputs[resultId]).toContain('(Mock draft 2.)');
+    expect(t.outputs[resultId]).not.toContain('APPROVED');
+  });
+
+  it('leaves the loop body highlighted after the loop exits', async () => {
+    const engine = makeEngine();
+    const styles: Record<string, { stroke?: string }> = {};
+    engine.emitter.on('edge:style', e => {
+      for (const u of e.updates) styles[u.edgeId] = u.style as { stroke?: string };
+    });
+    const { nodes, edges } = BUILT_IN_TEMPLATES.find(tpl => tpl.id === 'refine-loop')!.buildWorkflow();
+
+    await runParallel(nodes, edges, engine);
+
+    const loopId = nodes.find(n => n.type === 'loop')!.id;
+    const green = '#4ade9b';
+    const continueEdge = edges.find(e => e.source === loopId && e.sourceHandle === 'continue')!;
+    const backEdge = edges.find(e => e.target === loopId && e.source !== nodes[0].id)!;
+    const exitEdge = edges.find(e => e.source === loopId && e.sourceHandle === 'exit')!;
+    expect(styles[continueEdge.id].stroke).toBe(green);
+    expect(styles[backEdge.id].stroke).toBe(green);
+    expect(styles[exitEdge.id].stroke).toBe(green);
   });
 });
