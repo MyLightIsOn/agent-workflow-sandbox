@@ -29,9 +29,25 @@ describe('undoShortcut', () => {
     expect(undoShortcut(press(keys))).toBe(expected);
   });
 
-  it.each(['INPUT', 'TEXTAREA', 'SELECT', 'input', 'textarea'])('leaves %s alone', (tagName) => {
+  it.each(['INPUT', 'TEXTAREA', 'input', 'textarea'])('leaves %s alone', (tagName) => {
     expect(undoShortcut(press({ metaKey: true, target: { tagName } }))).toBeNull();
     expect(undoShortcut(press({ metaKey: true, shiftKey: true, key: 'Z', target: { tagName } }))).toBeNull();
+  });
+
+  it.each(['text', 'search', 'number', 'url', 'email', 'password', ''])('leaves an input of type "%s" alone', (type) => {
+    expect(undoShortcut(press({ metaKey: true, target: { tagName: 'INPUT', type } }))).toBeNull();
+  });
+
+  // Controls with nothing of their own to undo: focus stays on them after a click
+  it.each([
+    { tagName: 'SELECT' },
+    { tagName: 'BUTTON' },
+    { tagName: 'INPUT', type: 'checkbox' },
+    { tagName: 'INPUT', type: 'radio' },
+    { tagName: 'INPUT', type: 'range' },
+    { tagName: 'INPUT', type: 'file' },
+  ])('acts on the workflow when focus is on %o', (target) => {
+    expect(undoShortcut(press({ metaKey: true, target }))).toBe('undo');
   });
 
   it('leaves a contenteditable element alone', () => {

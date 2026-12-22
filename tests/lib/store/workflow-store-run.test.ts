@@ -380,6 +380,41 @@ describe('undo history and runs', () => {
     return n;
   });
 
+  // Node types no built-in template has, which write to their own settings as they run
+  it.each([
+    ['a Memory node that stores keys', {
+      nodes: [node('p', 'prompt', { text: '{"topic":"x"}' }), node('m', 'memory', { scope: 'workflow', keys: [] }), node('r', 'result')],
+      edges: [edge('p', 'm'), edge('m', 'r')],
+    }],
+    ['a Human Review node with several reviewers', {
+      nodes: [
+        node('p', 'prompt', { text: 'draft' }),
+        node('h', 'human-review', {
+          reviewMode: 'approve-reject',
+          multiReview: { enabled: true, reviewerCount: 2, approvalRule: { type: 'all-required' } },
+        }),
+        node('r', 'result'),
+      ],
+      edges: [edge('p', 'h'), edge('h', 'r')],
+    }],
+  ] as const)('running %s adds nothing to the undo history', async (_name, workflow) => {
+    getStore().replaceWorkflow({ nodes: [...workflow.nodes], edges: [...workflow.edges] });
+    const history = startWorkflowHistory();
+    const unsubscribe = useWorkflowStore.subscribe(state => {
+      if (state.reviewRequest && !state.reviewDecision.current) state.setReviewDecision({ decision: 'approved' });
+    });
+
+    try {
+      await getStore().run();
+
+      expect(stateOf('r')).toBe('completed');
+      expect(getStore().canUndo).toBe(false);
+    } finally {
+      unsubscribe();
+      history.stop();
+    }
+  });
+
   it.each(BUILT_IN_TEMPLATES.map(t => [t.name, t] as const))('running %s adds nothing to the undo history', async (_name, template) => {
     const { nodes, edges } = template.buildWorkflow();
     getStore().replaceWorkflow({ nodes: mockable(nodes), edges });
