@@ -1,6 +1,8 @@
 import { registerNodeExecutor } from '../node-executor';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
 
+const CONSOLE_PREVIEW_CHARS = 300;
+
 export const resultExecutor: NodeExecutor = {
   type: 'result',
   async execute(input: NodeExecutionInput): Promise<NodeExecutionResult> {
@@ -12,7 +14,15 @@ export const resultExecutor: NodeExecutor = {
 
     const finalText = `📦 Final: ${finalOutput}`;
 
-    context.emitter.emit({ type: 'log:append', message: finalText });
+    // The text is usually already in the console, as the output of the node
+    // before this one: show the start of it, not the whole thing a second time
+    const logText = inputs.length === 0
+      ? '⚠️ Result: nothing reached this node.'
+      : finalOutput.length > CONSOLE_PREVIEW_CHARS
+        ? `📦 Final: ${finalOutput.slice(0, CONSOLE_PREVIEW_CHARS).trimEnd()}… (${finalOutput.length.toLocaleString('en-US')} characters; full text in the Result node)`
+        : finalText;
+
+    context.emitter.emit({ type: 'log:append', message: logText });
 
     return {
       output: finalText,
