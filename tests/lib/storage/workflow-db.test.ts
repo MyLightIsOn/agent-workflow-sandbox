@@ -158,4 +158,32 @@ describe('workflow db', () => {
     expect(await db.getLastOpenId()).toBe('old');
     expect((await db.get('old'))?.nodes).toHaveLength(3);
   });
+
+  it('a failed write rejects with the browser\'s own error', async () => {
+    const db = freshDb();
+    await db.put(wf('a', 'A', 1));
+    // Make the next write fail inside the transaction, the way a full disk does
+    vi.spyOn(FakeObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      return this.add(value, key);
+    });
+    await expect(db.put(wf('a', 'A', 2))).rejects.toMatchObject({ name: 'ConstraintError' });
+  });
+
+  it('reconnects after the browser closes the database', async () => {
+    const factory = new IDBFactory();
+    let connection: IDBDatabase | undefined;
+    const open = factory.open.bind(factory);
+    vi.spyOn(factory, 'open').mockImplementation((...args: Parameters<IDBFactory['open']>) => {
+      const req = open(...args);
+      req.addEventListener('success', () => { connection = req.result; });
+      return req;
+    });
+    const db = openWorkflowDb(factory);
+    await db.put(wf('a', 'A', 1));
+
+    // What the browser does when site data is cleared or storage is evicted
+    connection!.close();
+    connection!.onclose?.(new Event('close'));
+    expect((await db.get('a'))?.name).toBe('A');
+  });
 });
