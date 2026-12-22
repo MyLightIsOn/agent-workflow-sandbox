@@ -80,8 +80,10 @@ The button next to the workflow name opens the list of saved workflows, newest f
 - The pencil renames a workflow. Editing the name in the header renames the one that is open.
 - The bin deletes a workflow, after asking. This cannot be undone.
 
-Loading a template, importing a JSON file and restoring a run from History each open as a new saved workflow, so they never overwrite the one you were working on. **Clear** empties the workflow that is open; it stays in the list with no nodes.
+Loading a template, importing a JSON file and restoring a run from History each open as a new saved workflow, so they never overwrite the one you were working on. An imported file that carries no name is named after the file. **Clear** empties the workflow that is open; it stays in the list with no nodes.
 
 Saved workflows live in this browser only. They are not shared with other browsers or devices, and clearing the site's data removes them. To move a workflow somewhere else or keep a copy, use **Export JSON**. With the same workflow open in two tabs, the tab that changed last is the one that is kept.
 
-A **Not saved** marker next to the name means the browser refused to store the workflow (storage is full, or blocked in a private window). The console says why. The workflow still works; export it if you want to keep it.
+A **Not saved** marker next to the name means the browser refused to store the workflow (storage is full, or blocked in a private window). The console says why. The workflow still works; export it if you want to keep it. While it is unsaved, the menu asks before it switches to another workflow, and the app keeps trying: once storage works again the workflow is saved, including one you switched away from in the meantime.
+
+Changes made in the last moment before a tab is closed are kept as well and written the next time the app opens, as long as the workflow is small enough for the browser's quick storage (about 5 MB, so not one with large documents).

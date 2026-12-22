@@ -85,3 +85,11 @@ Unit tests for the storage module (with a fake IndexedDB) and for the store's sa
 - Whether to use a small IndexedDB helper library or the raw API.
 - The exact menu component (an existing shadcn/ui one if it fits).
 - How autosave tells run-state-only changes apart.
+
+## Added after the branch review
+
+- A write that fails is retried: on the next change or flush for the workflow on the canvas, and when a later write works for one that was swapped away. Opening a workflow whose write failed shows its unsaved changes, not its older record.
+- The menu does not switch away from a workflow that could not be saved without asking.
+- When the page is hidden or closed, unsaved changes are first written synchronously to localStorage (when they fit) and recovered on the next start if they are newer than the saved record.
+- React Flow view state (`selected`, `dragging`, `measured`) is neither saved nor treated as a change.
+- An imported file without a name is named after the file.
