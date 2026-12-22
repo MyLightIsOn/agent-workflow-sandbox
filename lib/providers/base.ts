@@ -30,6 +30,10 @@ export interface ModelConfig {
   contextWindow: number;
   inputPricePerMillion: number;
   outputPricePerMillion: number;
+  /** The provider's default: the inexpensive model that templates and new agents start with */
+  isDefault?: boolean;
+  /** The model only runs at its default temperature and rejects any other value */
+  fixedTemperature?: boolean;
 }
 
 /**

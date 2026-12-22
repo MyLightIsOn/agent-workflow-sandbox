@@ -1,7 +1,7 @@
 export type AgentData = {
   prompt: string;
   name?: string;
-  model?: string; // Format: "provider/model-id" e.g. "openai/gpt-4o"
+  model?: string; // Format: "provider/model-id" e.g. "openai/gpt-6-luna"
   preview?: string;
   mode?: 'mock' | 'live'; // Default to 'mock'
   /**

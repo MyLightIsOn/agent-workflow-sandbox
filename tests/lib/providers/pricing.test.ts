@@ -3,7 +3,7 @@ import { getModelConfig, getModelsByProvider, allModels } from '@/lib/providers/
 
 describe('pricing table', () => {
   it('returns model config for a known model ID', () => {
-    const config = getModelConfig('gpt-4o')
+    const config = getModelConfig('gpt-6-luna')
     expect(config).toBeDefined()
     expect(config?.provider).toBe('openai')
     expect(config?.inputPricePerMillion).toBeGreaterThanOrEqual(0)

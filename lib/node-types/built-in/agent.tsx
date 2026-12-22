@@ -1,11 +1,13 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
 import { getAllModels } from '@/lib/providers';
+import { getDefaultModel, isListedModel } from '@/lib/providers/default-model';
+import { getApiKey } from '@/lib/storage/api-keys';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
 import { agentExecutor } from '@/lib/execution/executors/agent-executor';
 import { registerNodeType } from '../registry';
@@ -28,7 +30,18 @@ function AgentPropertiesInner({
     return acc;
   }, {} as Record<string, typeof allModels>);
 
-  const currentModel = data.model || 'openai/gpt-4o-mini';
+  const currentModel = data.model || getDefaultModel();
+  const currentProvider = currentModel.split('/', 1)[0];
+  // A saved workflow can name a model the provider has since retired
+  const unlisted = !isListedModel(currentModel);
+  const fixedTemperature = allModels.find(
+    (m) => `${m.provider}/${m.id}` === currentModel,
+  )?.fixedTemperature === true;
+  // Read on the client only: keys live in localStorage
+  const [missingKey, setMissingKey] = useState(false);
+  useEffect(() => {
+    setMissingKey(currentProvider !== 'ollama' && getApiKey(currentProvider) === '');
+  }, [currentProvider]);
   const mode = data.mode || 'mock';
   const streaming = data.streaming || false;
   const temperature = data.temperature ?? 0.7;
@@ -43,6 +56,7 @@ function AgentPropertiesInner({
           value={currentModel}
           onChange={(e) => onChange({ model: e.target.value })}
         >
+          {unlisted && <option value={currentModel}>{currentModel} (not in the model list)</option>}
           {Object.entries(modelsByProvider).map(([provider, models]) => (
             <optgroup
               key={provider}
@@ -56,6 +70,16 @@ function AgentPropertiesInner({
             </optgroup>
           ))}
         </select>
+        {unlisted && (
+          <div className="text-[11px] text-warning">
+            This model is not in the app&apos;s list. It may have been retired by the provider; choose another before running live.
+          </div>
+        )}
+        {missingKey && (
+          <div className={`text-[11px] ${mode === 'live' ? 'text-warning' : 'text-muted-foreground/80'}`}>
+            No API key for {currentProvider}. {mode === 'live' ? 'This agent will fail until one is added in Settings.' : 'Add one in Settings to run this agent live.'}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-1.5">
@@ -157,6 +181,11 @@ function AgentPropertiesInner({
                 <span>0 (Deterministic)</span>
                 <span>2 (Creative)</span>
               </div>
+              {fixedTemperature && (
+                <div className="text-[11px] text-muted-foreground/80">
+                  This model only runs at its default temperature, so this setting is not sent.
+                </div>
+              )}
             </div>
 
             <div className="grid gap-1.5">
@@ -229,7 +258,8 @@ registerNodeType({
   type: 'agent',
   palette: {
     label: 'Agent',
-    defaultData: { name: 'Agent', model: 'openai/gpt-4o-mini' },
+    // The model is filled in when the node is dropped (see the viewport): it depends on the user's keys
+    defaultData: { name: 'Agent' },
   },
   executor: agentExecutor,
   canvasComponent: AgentNode,

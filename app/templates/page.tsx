@@ -1,4 +1,5 @@
 'use client';
+import { getDefaultModel } from '@/lib/providers/default-model';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
@@ -123,7 +124,7 @@ export default function TemplatesPage() {
               description={t.description}
               nodeCount={t.node_count}
               nodeTypes={t.node_types}
-              onLoad={() => handleLoad(t.buildWorkflow(), t.name)}
+              onLoad={() => handleLoad(t.buildWorkflow(getDefaultModel()), t.name)}
             />
           ))}
         </div>

@@ -10,7 +10,7 @@ export interface RouterData {
   strategy: RouterStrategy;
   routes: Route[];
   defaultRoute?: string; // Route ID to use if no matches found
-  judgeModel?: string; // LLM model to use for llm-judge strategy (e.g., "openai/gpt-4o-mini")
+  judgeModel?: string; // LLM model to use for llm-judge strategy (e.g., "openai/gpt-6-luna")
   executedRoute?: string; // Which route was taken during execution
   executionState?: 'idle' | 'executing' | 'completed' | 'error';
   executionError?: string;

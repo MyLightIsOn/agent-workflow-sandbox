@@ -11,6 +11,17 @@ import {
 import { Button } from '@/components/ui/button';
 import ProviderConfig from './provider-config';
 import { getApiKey, setApiKey, removeApiKey, isEnvKey } from '@/lib/storage/api-keys';
+import {
+  DEFAULT_PROVIDER_ORDER, defaultModelFor, getPreferredProvider, setPreferredProvider,
+  type HostedProvider,
+} from '@/lib/providers/default-model';
+import { getModelConfig } from '@/lib/providers/pricing';
+
+const PROVIDER_NAMES: Record<HostedProvider, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  google: 'Google AI',
+};
 
 type ProviderName = 'openai' | 'anthropic' | 'google' | 'ollama';
 
@@ -33,9 +44,13 @@ export default function SettingsModal({
     ollama: '',
   });
 
+  // '' means "the first provider that has a key"
+  const [preferredProvider, setPreferred] = useState<HostedProvider | ''>('');
+
   // Load API keys from storage when modal opens
   useEffect(() => {
     if (open) {
+      setPreferred(getPreferredProvider() ?? '');
       const loadedKeys: Record<ProviderName, string> = {
         openai: getApiKey('openai'),
         anthropic: getApiKey('anthropic'),
@@ -62,6 +77,7 @@ export default function SettingsModal({
       if (key) setApiKey(provider, key);
       else removeApiKey(provider);
     });
+    setPreferredProvider(preferredProvider || null);
     onOpenChange(false);
   };
 
@@ -101,6 +117,27 @@ export default function SettingsModal({
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="mt-6">
+          <h3 className="mb-2 text-sm font-medium text-muted-foreground">Default model</h3>
+          <select
+            className="field w-full"
+            aria-label="Default model provider"
+            value={preferredProvider}
+            onChange={(e) => setPreferred(e.target.value as HostedProvider | '')}
+          >
+            <option value="">Automatic: the first provider with a key</option>
+            {DEFAULT_PROVIDER_ORDER.map((provider) => (
+              <option key={provider} value={provider}>
+                {PROVIDER_NAMES[provider]}: {getModelConfig(defaultModelFor(provider).split('/')[1])?.displayName}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground/80">
+            The model that built-in templates and new agents start with. Agents still start in mock mode.
+            A provider without a key is skipped.
+          </p>
         </div>
 
         <div className="mt-6 flex justify-end gap-2">

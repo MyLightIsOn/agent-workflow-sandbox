@@ -5,7 +5,9 @@
  * - OpenAI: https://developers.openai.com/api/docs/pricing
  * - Google: https://ai.google.dev/gemini-api/docs/pricing
  *
- * Only list model ids that are still served. A model missing from this table
+ * Only list model ids that are still served (gpt-4o and gpt-4o-mini shut down
+ * on 2027-01-14: https://developers.openai.com/api/docs/deprecations).
+ * One model per hosted provider is marked `isDefault`: see default-model.ts. A model missing from this table
  * still runs (see `calculateCost` in each provider) but its cost shows as $0.
  */
 
@@ -15,21 +17,35 @@ import type { ModelConfig } from "./base";
  * OpenAI model configurations and pricing.
  */
 export const openaiModels: ModelConfig[] = [
+  // These models only run at their default temperature (checked live, December 2026).
+  // Prompts over 272k input tokens are billed at a higher rate, not modelled here
   {
-    id: "gpt-4o",
-    displayName: "GPT-4o",
+    id: "gpt-6.2-sol",
+    displayName: "GPT-6.2 Sol",
     provider: "openai",
-    contextWindow: 128000,
-    inputPricePerMillion: 2.50,
+    contextWindow: 1050000,
+    inputPricePerMillion: 2.00,
     outputPricePerMillion: 10.00,
+    fixedTemperature: true,
   },
   {
-    id: "gpt-4o-mini",
-    displayName: "GPT-4o Mini",
+    id: "gpt-6.1-terra",
+    displayName: "GPT-6.1 Terra",
     provider: "openai",
-    contextWindow: 128000,
-    inputPricePerMillion: 0.15,
-    outputPricePerMillion: 0.60,
+    contextWindow: 1050000,
+    inputPricePerMillion: 1.00,
+    outputPricePerMillion: 5.00,
+    fixedTemperature: true,
+  },
+  {
+    id: "gpt-6-luna",
+    displayName: "GPT-6 Luna",
+    provider: "openai",
+    contextWindow: 1050000,
+    inputPricePerMillion: 0.10,
+    outputPricePerMillion: 0.50,
+    fixedTemperature: true,
+    isDefault: true,
   },
 ];
 
@@ -60,6 +76,7 @@ export const anthropicModels: ModelConfig[] = [
     contextWindow: 200000,
     inputPricePerMillion: 1.00,
     outputPricePerMillion: 5.00,
+    isDefault: true,
   },
 ];
 
@@ -83,6 +100,7 @@ export const googleModels: ModelConfig[] = [
     contextWindow: 1000000,
     inputPricePerMillion: 0.30,
     outputPricePerMillion: 2.50,
+    isDefault: true,
   },
 ];
 
