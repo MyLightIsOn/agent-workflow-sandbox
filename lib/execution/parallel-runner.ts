@@ -193,13 +193,14 @@ async function executeNode(
  * `totalLatencyMs` is the elapsed time of the run: nodes in a wave run
  * concurrently, so their latencies do not add up to it.
  */
-function buildRunStats(buffer: NodeStats[], totalLatencyMs: number, provider?: string): RunStats {
+function buildRunStats(buffer: NodeStats[], totalLatencyMs: number, waitingMs: number, provider?: string): RunStats {
   const promptTokens = buffer.reduce((sum, n) => sum + n.promptTokens, 0);
   const completionTokens = buffer.reduce((sum, n) => sum + n.completionTokens, 0);
   const totalCostUsd = buffer.reduce((sum, n) => sum + n.costUsd, 0);
   return {
     provider: provider ?? '',
     totalLatencyMs,
+    waitingMs,
     promptTokens,
     completionTokens,
     totalTokens: promptTokens + completionTokens,
@@ -300,10 +301,13 @@ export async function runParallel(
   // Per-node stats accumulator (populated after each wave's Promise.allSettled)
   const nodeStatsBuffer: NodeStats[] = [];
 
+  // Time the run spent waiting on a person: paused, or at the error prompt
+  let waitingMs = 0;
+
   const finish = () => ({
     memory: workflowMemory,
     auditLog,
-    stats: buildRunStats(nodeStatsBuffer, Date.now() - runStartedAt, options?.providerOverride),
+    stats: buildRunStats(nodeStatsBuffer, Date.now() - runStartedAt, waitingMs, options?.providerOverride),
   });
 
   if (hasCycle) {
@@ -370,6 +374,9 @@ export async function runParallel(
   // Track global iteration count to prevent infinite loops
   let globalIterationCount = 0;
 
+  // Failed nodes the user chose to skip (or that were skipped by policy)
+  let skippedErrors = 0;
+
   // Side channel for token/cost data from agent execution
   const nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }> = {};
 
@@ -401,9 +408,11 @@ export async function runParallel(
     errorRecoveryAction.current = null;
     emitter.emit({ type: 'error-recovery:request', nodeId, nodeName, message });
 
+    const askedAt = Date.now();
     while (errorRecoveryAction.current === null && !isCancelled()) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+    waitingMs += Date.now() - askedAt;
 
     const action = isCancelled() ? 'abort' : errorRecoveryAction.current ?? 'abort';
     errorRecoveryAction.current = null;
@@ -518,9 +527,11 @@ export async function runParallel(
     if (executionControl.current === 'paused') {
       emitter.emit({ type: 'log:append', message: "⏸️  Execution paused." });
 
+      const pausedAt = Date.now();
       while (executionControl.current === 'paused') {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      waitingMs += Date.now() - pausedAt;
 
       if (isCancelled()) {
         return cancelled();
@@ -655,6 +666,7 @@ export async function runParallel(
         } else {
           // Skip: downstream nodes run without this node's output
           emitter.emit({ type: 'log:append', message: `⏭️ Skipped ${nodeName}.` });
+          skippedErrors++;
           executedNodes.add(nodeId);
           loopsAwaitingBody.delete(nodeId);
         }
@@ -704,7 +716,13 @@ export async function runParallel(
     }
   }
 
-  emitter.emit({ type: 'log:append', message: "✅ Done." });
+  const result = finish();
+  // An all-mock run costs nothing, so there is no total to report
+  const cost = result.stats.totalCostUsd > 0 ? ` Total cost: $${result.stats.totalCostUsd.toFixed(6)}` : '';
+  const closing = skippedErrors > 0
+    ? `⚠️ Done with ${skippedErrors} skipped error${skippedErrors === 1 ? '' : 's'}.`
+    : '✅ Done.';
+  emitter.emit({ type: 'log:append', message: closing + cost });
 
-  return finish();
+  return result;
 }
