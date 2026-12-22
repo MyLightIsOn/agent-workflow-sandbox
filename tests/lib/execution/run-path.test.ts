@@ -835,3 +835,50 @@ describe('LLM judges in mock mode', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+// --- Nodes left without input after a skip --------------------------------
+
+describe('after a failed node is skipped', () => {
+  registerNodeExecutor({
+    type: 'test-fails',
+    async execute() { throw new Error('boom'); },
+  });
+
+  it('does not run a node that is left with nothing to read', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+    const nodes = [
+      node('broken', 'test-fails'),
+      node('agent', 'agent', { mode: 'mock', prompt: 'Summarise' }),
+      node('next', 'agent', { mode: 'mock', prompt: 'Translate' }),
+      node('out', 'result'),
+    ];
+    const edges = [edge('broken', 'agent'), edge('agent', 'next'), edge('next', 'out')];
+
+    const { stats } = await runParallel(nodes, edges, engine);
+
+    expect(t.started).toEqual(['broken', 'out']);
+    expect(t.logs).toContain('⏭️ agent not run: nothing reached it.');
+    expect(t.logs).toContain('⏭️ next not run: nothing reached it.');
+    expect(t.logs).toContain('⚠️ Result: nothing reached this node.');
+    expect(stats.nodes.map(n => n.nodeId)).toEqual(['broken', 'out']);
+    expect(t.logs.at(-1)).toBe('⚠️ Done with 1 skipped error.');
+  });
+
+  it('still runs a node that has another input', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+    const nodes = [
+      node('broken', 'test-fails'),
+      node('p', 'prompt', { text: 'hello' }),
+      node('agent', 'agent', { mode: 'mock', prompt: 'Summarise' }),
+      node('out', 'result'),
+    ];
+    const edges = [edge('broken', 'agent'), edge('p', 'agent'), edge('agent', 'out')];
+
+    await runParallel(nodes, edges, engine);
+
+    expect(t.started).toContain('agent');
+    expect(t.logs.some(l => l.includes('not run'))).toBe(false);
+  });
+});

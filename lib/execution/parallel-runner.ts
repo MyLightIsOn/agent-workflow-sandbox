@@ -376,6 +376,9 @@ export async function runParallel(
 
   // Failed nodes the user chose to skip (or that were skipped by policy)
   let skippedErrors = 0;
+  // Nodes that are done but produced nothing: skipped after failing, or not
+  // run because nothing reached them
+  const withoutOutput = new Set<Id>();
 
   // Side channel for token/cost data from agent execution
   const nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }> = {};
@@ -491,6 +494,7 @@ export async function runParallel(
   const resetLoopBody = (loopNodeId: Id) => {
     for (const bodyNodeId of loopBodies[loopNodeId]) {
       executedNodes.delete(bodyNodeId);
+      withoutOutput.delete(bodyNodeId);
       delete nodeOutputs[bodyNodeId];
       delete routerDecisions[bodyNodeId];
       delete loopExited[bodyNodeId];
@@ -499,9 +503,39 @@ export async function runParallel(
     }
   };
 
+  /**
+   * A node with nothing to work on because the node (or every node) feeding it
+   * failed and was skipped. It is not run: a live agent would be paid to read
+   * nothing, and a router would only fail in turn. A Result still runs, to say
+   * that nothing reached it.
+   */
+  const isStarved = (nodeId: Id): boolean => {
+    if (nodesById[nodeId].type === 'result') return false;
+    const feedsIt = [...forwardIncoming[nodeId], ...(backEdgesByLoop[nodeId] ?? [])]
+      .some(edge => withoutOutput.has(edge.source as Id));
+    return feedsIt && getInputs(nodeId).length === 0;
+  };
+
   // Execute wave by wave until nothing is left to run
   for (let waveIndex = 0; ; waveIndex++) {
-    const { ready: nodesToExecute } = getReadyNodes();
+    const { ready } = getReadyNodes();
+
+    const nodesToExecute: Id[] = [];
+    for (const nodeId of ready) {
+      if (!isStarved(nodeId)) {
+        nodesToExecute.push(nodeId);
+        continue;
+      }
+      const name = (nodesById[nodeId].data as { name?: string }).name || nodesById[nodeId].type || nodeId;
+      emitter.emit({ type: 'log:append', message: `⏭️ ${name} not run: nothing reached it.` });
+      executedNodes.add(nodeId);
+      withoutOutput.add(nodeId);
+      loopsAwaitingBody.delete(nodeId);
+    }
+
+    if (ready.length > 0 && nodesToExecute.length === 0) {
+      continue;
+    }
 
     if (nodesToExecute.length === 0) {
       break;
@@ -664,10 +698,12 @@ export async function runParallel(
           if (fresh) nodesById[nodeId] = fresh;
           emitter.emit({ type: 'log:append', message: `🔄 Retrying ${nodeName}...` });
         } else {
-          // Skip: downstream nodes run without this node's output
+          // Skip: downstream nodes run without this node's output, and one
+          // that is left with no input at all is not run (see isStarved)
           emitter.emit({ type: 'log:append', message: `⏭️ Skipped ${nodeName}.` });
           skippedErrors++;
           executedNodes.add(nodeId);
+          withoutOutput.add(nodeId);
           loopsAwaitingBody.delete(nodeId);
         }
       }
