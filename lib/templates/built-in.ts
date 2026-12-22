@@ -1,5 +1,6 @@
 import { MarkerType, type Edge } from '@xyflow/react';
 import type { TypedNode } from '@/types';
+import { DEFAULT_PROVIDER_ORDER, defaultModelFor } from '@/lib/providers/default-model';
 
 export interface BuiltInTemplate {
   id: string;
@@ -7,8 +8,16 @@ export interface BuiltInTemplate {
   description: string;
   node_count: number;
   node_types: string[]; // all type strings in node order, including duplicates
-  buildWorkflow: () => { nodes: TypedNode[]; edges: Edge[] };
+  /**
+   * `model` is the "provider/model-id" every agent and LLM judge starts with.
+   * The templates page passes the default for the keys the user has; agents
+   * still start in mock mode.
+   */
+  buildWorkflow: (model?: string) => { nodes: TypedNode[]; edges: Edge[] };
 }
+
+// What a template uses when no model is passed (tests, server rendering)
+const FALLBACK_MODEL = defaultModelFor(DEFAULT_PROVIDER_ORDER[0]);
 
 // Helper used by several samples
 const edge = (source: string, target: string, extra?: Partial<Edge>): Edge => ({
@@ -26,14 +35,14 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Upload a PDF and get a concise summary using an LLM agent.',
     node_count: 3,
     node_types: ['document', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const doc: TypedNode = {
         id: crypto.randomUUID(), type: 'document', position: { x: 30, y: 90 },
         data: { name: 'Research Paper', fileName: '', fileType: 'pdf', content: '', size: 0, uploadedAt: new Date().toISOString() },
       } as TypedNode;
       const agent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Summarizer', model: 'openai/gpt-4o-mini', prompt: 'Summarize the above document in 3-5 clear bullet points. Focus on the key findings and main conclusions.', mode: 'mock', streaming: true, temperature: 0.3 },
+        data: { name: 'Summarizer', model: model, prompt: 'Summarize the above document in 3-5 clear bullet points. Focus on the key findings and main conclusions.', mode: 'mock', streaming: true, temperature: 0.3 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 90 },
@@ -54,7 +63,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Chunk a document and analyze it with a context-aware LLM agent.',
     node_count: 4,
     node_types: ['document', 'chunker', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const doc: TypedNode = {
         id: crypto.randomUUID(), type: 'document', position: { x: 30, y: 90 },
         data: { name: 'Long Article', fileName: '', fileType: 'txt', content: '', size: 0, uploadedAt: new Date().toISOString() },
@@ -65,7 +74,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Analyzer', model: 'openai/gpt-4o-mini', prompt: 'Based on the document chunks above, identify the main themes and provide key insights. What are the most important concepts discussed?', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Analyzer', model: model, prompt: 'Based on the document chunks above, identify the main themes and provide key insights. What are the most important concepts discussed?', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 90 },
@@ -87,22 +96,22 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Run two agents in parallel on a document, then synthesize their outputs.',
     node_count: 5,
     node_types: ['document', 'agent', 'agent', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const doc: TypedNode = {
         id: crypto.randomUUID(), type: 'document', position: { x: 30, y: 120 },
         data: { name: 'Source Material', fileName: '', fileType: 'pdf', content: '', size: 0, uploadedAt: new Date().toISOString() },
       } as TypedNode;
       const agent1: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 60 },
-        data: { name: 'Extractor', model: 'openai/gpt-4o-mini', prompt: 'Extract all key facts, statistics, and data points from the document. List them clearly.', mode: 'mock', streaming: false, temperature: 0.1 },
+        data: { name: 'Extractor', model: model, prompt: 'Extract all key facts, statistics, and data points from the document. List them clearly.', mode: 'mock', streaming: false, temperature: 0.1 },
       } as TypedNode;
       const agent2: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 180 },
-        data: { name: 'Contextualizer', model: 'openai/gpt-4o-mini', prompt: "Read the original document and identify the broader context and implications. What's the bigger picture?", mode: 'mock', streaming: false, temperature: 0.7 },
+        data: { name: 'Contextualizer', model: model, prompt: "Read the original document and identify the broader context and implications. What's the bigger picture?", mode: 'mock', streaming: false, temperature: 0.7 },
       } as TypedNode;
       const synthesizer: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 120 },
-        data: { name: 'Synthesizer', model: 'openai/gpt-4o-mini', prompt: 'Combine the factual analysis and contextual insights above into a comprehensive report. Connect the data to the bigger picture.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Synthesizer', model: model, prompt: 'Combine the factual analysis and contextual insights above into a comprehensive report. Connect the data to the bigger picture.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 120 },
@@ -126,7 +135,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Route a prompt to different agents based on keyword matching.',
     node_count: 6,
     node_types: ['prompt', 'router', 'agent', 'agent', 'result', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const routeWeatherId = crypto.randomUUID();
       const routeTravelId = crypto.randomUUID();
       const prompt: TypedNode = {
@@ -146,11 +155,11 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const weatherAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 60 },
-        data: { name: 'Weather Agent', model: 'openai/gpt-4o-mini', prompt: 'Provide a friendly, helpful weather summary and 3 activity recommendations based on the conditions described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Weather Agent', model: model, prompt: 'Provide a friendly, helpful weather summary and 3 activity recommendations based on the conditions described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const travelAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 204 },
-        data: { name: 'Travel Agent', model: 'openai/gpt-4o-mini', prompt: 'Provide helpful travel tips and 3 destination recommendations based on the travel topic described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Travel Agent', model: model, prompt: 'Provide helpful travel tips and 3 destination recommendations based on the travel topic described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const weatherResult: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 60 },
@@ -178,7 +187,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Use an LLM to evaluate which route to take based on the input content.',
     node_count: 6,
     node_types: ['prompt', 'router', 'agent', 'agent', 'result', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const routeUrgentId = crypto.randomUUID();
       const routeStandardId = crypto.randomUUID();
       const prompt: TypedNode = {
@@ -188,7 +197,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       const router: TypedNode = {
         id: crypto.randomUUID(), type: 'router', position: { x: 210, y: 132 },
         data: {
-          name: 'Priority Router', strategy: 'llm-judge', judgeModel: 'openai/gpt-4o-mini',
+          name: 'Priority Router', strategy: 'llm-judge', judgeModel: model,
           routes: [
             { id: routeUrgentId, label: 'Urgent Issue', condition: { type: 'llm-judge', judgePrompt: 'Is this message describing a security emergency, account compromise, or critical incident that requires immediate attention?' } },
             { id: routeStandardId, label: 'Standard Request', condition: { type: 'llm-judge', judgePrompt: 'Is this a routine support request or general inquiry that can be handled through normal business process?' } },
@@ -198,11 +207,11 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const urgentAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 60 },
-        data: { name: 'Urgent Response', model: 'openai/gpt-4o-mini', prompt: 'You are an emergency support specialist. Respond to this security incident with immediate action steps. Be direct and reassuring. List 5 specific immediate actions to take.', mode: 'mock', streaming: true, temperature: 0.3 },
+        data: { name: 'Urgent Response', model: model, prompt: 'You are an emergency support specialist. Respond to this security incident with immediate action steps. Be direct and reassuring. List 5 specific immediate actions to take.', mode: 'mock', streaming: true, temperature: 0.3 },
       } as TypedNode;
       const standardAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 204 },
-        data: { name: 'Standard Response', model: 'openai/gpt-4o-mini', prompt: 'You are a helpful support agent. Provide a professional, friendly response to this support request. Include expected response time and next steps.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Standard Response', model: model, prompt: 'You are a helpful support agent. Provide a professional, friendly response to this support request. Include expected response time and next steps.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const urgentResult: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 60 },
@@ -230,7 +239,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Iteratively refine a draft using an LLM agent with a break condition.',
     node_count: 4,
     node_types: ['prompt', 'loop', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const prompt: TypedNode = {
         id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 132 },
         data: { name: 'Initial Draft', text: 'Draft product description: A new smartphone with a 5000mAh battery and triple camera system.' },
@@ -241,7 +250,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const refiner: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 132 },
-        data: { name: 'Copy Refiner', model: 'openai/gpt-4o-mini', prompt: 'Review the product description above and improve it to be more compelling and professional. Add specific benefits, emotional appeal, and a clear value proposition. Keep it under 100 words.\n\nReply with the description only: no heading, no notes and no list of what you changed. If the description you were given is already excellent, return it unchanged and put the single word APPROVED on a line of its own at the end.', mode: 'mock', streaming: false, temperature: 0.7,
+        data: { name: 'Copy Refiner', model: model, prompt: 'Review the product description above and improve it to be more compelling and professional. Add specific benefits, emotional appeal, and a clear value proposition. Keep it under 100 words.\n\nReply with the description only: no heading, no notes and no list of what you changed. If the description you were given is already excellent, return it unchanged and put the single word APPROVED on a line of its own at the end.', mode: 'mock', streaming: false, temperature: 0.7,
           // In mock mode: one pass that leaves room to improve, then one the loop accepts
           mockResponses: [
             'Meet the phone that keeps up with you. A 5000mAh battery lasts through a full day of calls, maps and video, and the triple camera system handles wide shots, portraits and close-ups. (Mock draft 1: the benefits are there, but the opening is generic.)',
@@ -270,7 +279,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Search the web and summarize results with an LLM agent.',
     node_count: 4,
     node_types: ['prompt', 'tool', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const prompt: TypedNode = {
         id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 132 },
         data: { name: 'Search Topic', text: 'latest advances in quantum computing 2025' },
@@ -281,7 +290,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const summarizer: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 132 },
-        data: { name: 'Summarizer', model: 'openai/gpt-4o-mini', prompt: 'Summarize the following search results into a concise 3-paragraph report:\n\n{{input}}', mode: 'mock', streaming: true, temperature: 0.4 },
+        data: { name: 'Summarizer', model: model, prompt: 'Summarize the following search results into a concise 3-paragraph report:\n\n{{input}}', mode: 'mock', streaming: true, temperature: 0.4 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 132 },
@@ -299,14 +308,14 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Generate JavaScript code with an LLM and run it via WebContainers.',
     node_count: 4,
     node_types: ['prompt', 'agent', 'tool', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const prompt: TypedNode = {
         id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 90 },
         data: { name: 'Task', text: 'Write a program that prints the first 15 Fibonacci numbers' },
       } as TypedNode;
       const codeWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Code Writer', model: 'openai/gpt-4o-mini', prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nWrite the logic yourself, in the program. Use only what is built into Node.js: do not require or import any npm package, and do not call an API, a network service or an AI model.\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
+        data: { name: 'Code Writer', model: model, prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nWrite the logic yourself, in the program. Use only what is built into Node.js: do not require or import any npm package, and do not call an API, a network service or an AI model.\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 390, y: 90 },
@@ -328,7 +337,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Fetch data from an HTTP API and analyze it with an LLM agent.',
     node_count: 4,
     node_types: ['prompt', 'tool', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const prompt: TypedNode = {
         id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 48 },
         data: { name: 'Instructions', text: 'Analyze the user data from the API and identify any patterns' },
@@ -339,7 +348,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const analyst: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 108 },
-        data: { name: 'Data Analyst', model: 'openai/gpt-4o-mini', prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'mock', streaming: true },
+        data: { name: 'Data Analyst', model: model, prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 108 },
@@ -357,14 +366,14 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Run a database query and generate a professional report with an LLM agent.',
     node_count: 3,
     node_types: ['tool', 'agent', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const queryTool: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 30, y: 90 },
         data: { name: 'Query Users', kind: 'database', config: { connectionString: '', query: 'SELECT id, name, email, created_at FROM users ORDER BY created_at DESC LIMIT 10;' } },
       } as TypedNode;
       const reportWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Report Writer', model: 'openai/gpt-4o-mini', prompt: 'You have queried a database and received these results:\n\n{{input}}\n\nWrite a concise professional report summarizing:\n1. What data was returned\n2. Key observations\n3. Any notable patterns', mode: 'mock', streaming: true },
+        data: { name: 'Report Writer', model: model, prompt: 'You have queried a database and received these results:\n\n{{input}}\n\nWrite a concise professional report summarizing:\n1. What data was returned\n2. Key observations\n3. Any notable patterns', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 90 },
@@ -382,7 +391,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     description: 'Search the web, generate JavaScript based on the results, and run it.',
     node_count: 5,
     node_types: ['prompt', 'tool', 'agent', 'tool', 'result'],
-    buildWorkflow: () => {
+    buildWorkflow: (model = FALLBACK_MODEL) => {
       const prompt: TypedNode = {
         id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 90 },
         data: { name: 'Topic', text: 'JavaScript array methods' },
@@ -393,7 +402,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeGenerator: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Code Generator', model: 'openai/gpt-4o-mini', prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained: use only what is built into Node.js. Do not require or import any npm package, and do not call an API, a network service or an AI model\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
+        data: { name: 'Code Generator', model: model, prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained: use only what is built into Node.js. Do not require or import any npm package, and do not call an API, a network service or an AI model\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 570, y: 90 },

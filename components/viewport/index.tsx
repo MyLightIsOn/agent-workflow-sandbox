@@ -30,6 +30,7 @@ import '@/lib/node-types/built-in/index';
 import { getNodeTypesMap } from '@/lib/node-types/registry';
 import type { TypedNode } from "@/types";
 import { LoopBackEdge } from "./loop-back-edge";
+import { getDefaultModel } from "@/lib/providers/default-model";
 import { detectMemoryConnections } from "@/lib/execution/memory-connections";
 import { MemoryOverlay } from "./memory-overlay";
 import { RunningStripesDefs } from "@/components/nodes/node-shape";
@@ -167,7 +168,9 @@ function ViewPort() {
         id,
         type,
         position,
-        data: meta || { name: label },
+        data: type === "agent" && typeof meta === "object"
+          ? { model: getDefaultModel(), ...meta }
+          : meta || { name: label },
       } as Node;
       setNodes((nds) => nds.concat(newNode));
     },

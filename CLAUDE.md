@@ -344,7 +344,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - **Nodes won't execute**: Verify nodes are connected with visible arrows
 - **Cycle detected error**: Remove circular connections between nodes
 - **Long execution time**: Large documents or complex prompts take longer; consider chunking
-- **High costs**: Switch to cheaper models (gpt-4o-mini, claude-haiku-4) or use mock mode
+- **High costs**: Switch to cheaper models (gpt-6-luna, claude-haiku-4-5) or use mock mode
 
 ### Document Issues
 - **PDF extraction fails**: Some PDFs have image-only text; try OCR or different file
@@ -392,10 +392,13 @@ The application supports multiple LLM providers through a unified abstraction la
 - **Pricing** (`lib/providers/pricing.ts`): Cost calculation for all models
 
 ### Supported Providers
-1. **OpenAI** (2 models): gpt-4o, gpt-4o-mini
+1. **OpenAI** (3 models): gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
 2. **Anthropic** (3 models): claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5-20251001
 3. **Google AI** (2 models): gemini-2.5-pro, gemini-2.5-flash
 4. **Ollama** (local models): Dynamic model discovery, no API key required
+
+### Default model
+One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts` (the inexpensive one). `lib/providers/default-model.ts` picks the default for the user: the provider chosen in Settings if it has a key, otherwise the first provider with a key (OpenAI, Anthropic, Google). Built-in templates take that model as an argument (`buildWorkflow(model)`), and a new agent dropped on the canvas gets it too. Nothing rewrites the model of a saved template or an imported workflow.
 
 ### Agent Execution Modes
 - **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply quotes the prompt, so a prompt that names a loop's stop word or a router keyword needs scripted replies to take a realistic path
@@ -406,7 +409,7 @@ The application supports multiple LLM providers through a unified abstraction la
 2. Implement `complete()`, `stream()`, `validateApiKey()` and `calculateCost()`, passing `params.signal` through
 3. Add pricing info to `lib/providers/pricing.ts`
 4. Register in `lib/providers/index.ts` with `registerProvider()`
-5. Add to model selector in agent properties UI
+5. Add to model selector in agent properties UI, mark one model `isDefault`, and add the provider to `DEFAULT_PROVIDER_ORDER` if templates should be able to default to it
 
 ## Document Processing
 
