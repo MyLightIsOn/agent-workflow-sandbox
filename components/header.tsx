@@ -4,6 +4,7 @@ import Toolbar from "./toolbar";
 import { CompareControls } from "./toolbar/compare-controls";
 import { WorkflowMenu } from "./workflow-menu";
 import { modelCallMode, useWorkflowStore } from "@/lib/store/workflow-store";
+import { getWorkflowHistory } from "@/lib/store/history-instance";
 
 function Header({
   onRun,
@@ -41,6 +42,8 @@ function Header({
   const setSettingsOpen = useWorkflowStore(s => s.setSettingsOpen);
   const setAgentsMode = useWorkflowStore(s => s.setAgentsMode);
   const requestLive = useWorkflowStore(s => s.requestLive);
+  const canUndo = useWorkflowStore(s => s.canUndo);
+  const canRedo = useWorkflowStore(s => s.canRedo);
 
   // One switch for everything that calls a model (agents and LLM judges):
   // 'mixed' when they differ, null when nothing does
@@ -108,6 +111,10 @@ function Header({
             onResume={onResume}
             onCancel={onCancel}
             executionStatus={executionStatus}
+            onUndo={() => getWorkflowHistory().undo()}
+            onRedo={() => getWorkflowHistory().redo()}
+            canUndo={canUndo}
+            canRedo={canRedo}
             onClear={onClear}
             onExport={onExport}
             onImport={onImport}
