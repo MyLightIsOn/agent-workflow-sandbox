@@ -41,6 +41,9 @@ interface WorkflowState {
 
   // Workflow metadata
   workflowName: string;
+  /** Whether the undo history has a step to go back or forward to (kept by `lib/store/workflow-history.ts`) */
+  canUndo: boolean;
+  canRedo: boolean;
   /**
    * Id of the workflow on the canvas. Every swap of the canvas gives a new one
    * (see `replaceWorkflow`); null only before persistence has started.
@@ -132,6 +135,8 @@ export const initialWorkflowState = {
   consoleMarkdown: true,
   settingsOpen: false,
   workflowName: 'Untitled',
+  canUndo: false,
+  canRedo: false,
   workflowId: null as string | null,
   saveError: null as string | null,
   executionControl: { current: 'idle' as ExecutionStatus },
