@@ -13,6 +13,15 @@ import type { Message } from "@/lib/providers/base";
 /**
  * Result from LLM judge evaluation
  */
+/** What the judge was given for one route (reported before the call is made) */
+export interface LLMJudgeCall {
+  model: string;
+  messages: Message[];
+  temperature: number;
+  maxTokens: number;
+  routeLabel: string;
+}
+
 export interface LLMJudgeResult {
   cost: number;
   tokens: number;
@@ -29,12 +38,14 @@ export interface LLMJudgeResult {
  * @param routerData - Router configuration with strategy and routes
  * @param onLLMJudgeResult - Optional callback for LLM judge results (cost, tokens, decision).
  *   Called once per judge call: a router asks the judge about each route until one matches
+ * @param onLLMJudgeCall - Optional callback with what the judge is given, before each call
  * @returns Route ID that matched, or null if no match
  */
 export async function evaluateRoutes(
   input: string,
   routerData: RouterData,
-  onLLMJudgeResult?: (result: LLMJudgeResult) => void
+  onLLMJudgeResult?: (result: LLMJudgeResult) => void,
+  onLLMJudgeCall?: (call: LLMJudgeCall) => void
 ): Promise<string | null> {
   if (!routerData.routes || routerData.routes.length === 0) {
     return null;
@@ -42,7 +53,7 @@ export async function evaluateRoutes(
 
   // Evaluate each route in order
   for (const route of routerData.routes) {
-    const matches = await evaluateRoute(input, route, routerData, onLLMJudgeResult);
+    const matches = await evaluateRoute(input, route, routerData, onLLMJudgeResult, onLLMJudgeCall);
     if (matches) {
       return route.id;
     }
@@ -58,7 +69,8 @@ async function evaluateRoute(
   input: string,
   route: Route,
   routerData: RouterData,
-  onLLMJudgeResult?: (result: LLMJudgeResult) => void
+  onLLMJudgeResult?: (result: LLMJudgeResult) => void,
+  onLLMJudgeCall?: (call: LLMJudgeCall) => void
 ): Promise<boolean> {
   const { condition } = route;
 
@@ -67,7 +79,7 @@ async function evaluateRoute(
   } else if (isSentimentCondition(condition)) {
     return await evaluateSentimentCondition(input, condition);
   } else if (isLLMJudgeCondition(condition)) {
-    return await evaluateLLMJudgeCondition(input, route, routerData, onLLMJudgeResult);
+    return await evaluateLLMJudgeCondition(input, route, routerData, onLLMJudgeResult, onLLMJudgeCall);
   } else if (isJSONFieldCondition(condition)) {
     return evaluateJSONFieldCondition(input, condition);
   }
@@ -230,7 +242,8 @@ async function evaluateLLMJudgeCondition(
   input: string,
   route: Route,
   routerData: RouterData,
-  onLLMJudgeResult?: (result: LLMJudgeResult) => void
+  onLLMJudgeResult?: (result: LLMJudgeResult) => void,
+  onLLMJudgeCall?: (call: LLMJudgeCall) => void
 ): Promise<boolean> {
   const condition = route.condition as LLMJudgeCondition;
 
@@ -277,13 +290,17 @@ Respond with ONLY the route label "${route.label}" if it matches, or "none" if i
     }
   ];
 
+  const temperature = 0.0; // Use deterministic output
+  const maxTokens = 50; // Short response expected
+  onLLMJudgeCall?.({ model: modelStr, messages, temperature, maxTokens, routeLabel: route.label });
+
   try {
     // Call LLM (non-streaming for simplicity)
     const response = await provider.complete({
       model: modelId,
       messages,
-      temperature: 0.0, // Use deterministic output
-      maxTokens: 50, // Short response expected
+      temperature,
+      maxTokens,
       apiKey
     });
 

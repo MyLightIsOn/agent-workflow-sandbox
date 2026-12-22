@@ -9,8 +9,17 @@ import type { LoopBreakCondition, KeywordBreakCondition, LLMJudgeBreakCondition 
 import { isAlwaysBreakCondition, isKeywordBreakCondition, isLLMJudgeBreakCondition } from "@/types/loop";
 import { getProvider } from "@/lib/providers/registry";
 import { getApiKey } from "@/lib/storage/api-keys";
+import type { Message } from "@/lib/providers/base";
 
 /** Tokens and cost of one LLM judge call */
+/** What the judge was given (reported before the call is made) */
+export interface LLMBreakCall {
+  model: string;
+  messages: Message[];
+  temperature: number;
+  maxTokens: number;
+}
+
 export interface LLMBreakUsage {
   promptTokens: number;
   completionTokens: number;
@@ -30,7 +39,8 @@ export async function shouldBreakLoop(
   breakCondition: LoopBreakCondition | undefined,
   input: string,
   iteration: number,
-  onLLMUsage?: (usage: LLMBreakUsage) => void
+  onLLMUsage?: (usage: LLMBreakUsage) => void,
+  onLLMCall?: (call: LLMBreakCall) => void
 ): Promise<boolean> {
   // No break condition or 'always' type means never break early
   if (!breakCondition || isAlwaysBreakCondition(breakCondition)) {
@@ -46,7 +56,7 @@ export async function shouldBreakLoop(
   if (isLLMJudgeBreakCondition(breakCondition)) {
     // A mock judge makes no model call and never breaks
     if (breakCondition.mode === 'mock') return false;
-    return await evaluateLLMBreak(input, breakCondition, iteration, onLLMUsage);
+    return await evaluateLLMBreak(input, breakCondition, iteration, onLLMUsage, onLLMCall);
   }
 
   // Unknown condition type
@@ -95,7 +105,8 @@ export async function evaluateLLMBreak(
   input: string,
   condition: LLMJudgeBreakCondition,
   iteration: number,
-  onLLMUsage?: (usage: LLMBreakUsage) => void
+  onLLMUsage?: (usage: LLMBreakUsage) => void,
+  onLLMCall?: (call: LLMBreakCall) => void
 ): Promise<boolean> {
   try {
     // Get provider
@@ -121,17 +132,17 @@ ${input}
 
 Should we break the loop? Respond with only "BREAK" or "CONTINUE".`;
 
+    const messages: Message[] = [{ role: "user", content: llmPrompt }];
+    const temperature = 0.3; // Low temperature for consistent decisions
+    const maxTokens = 10; // Only need one word
+    onLLMCall?.({ model: `${condition.provider}/${condition.model}`, messages, temperature, maxTokens });
+
     // Call LLM (non-streaming)
     const response = await provider.complete({
       model: condition.model,
-      messages: [
-        {
-          role: "user",
-          content: llmPrompt
-        }
-      ],
-      temperature: 0.3, // Low temperature for consistent decisions
-      maxTokens: 10, // Only need one word
+      messages,
+      temperature,
+      maxTokens,
       apiKey
     });
 

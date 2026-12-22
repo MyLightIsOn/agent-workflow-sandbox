@@ -31,6 +31,8 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 | Read Keys | Comma-separated memory keys to read before execution (see [Memory](#memory)) |
 | Write Key | Memory key to write the agent's output to after execution |
 
+**Model input.** After a run, select an agent to see a **Model input** section at the bottom of its properties: the exact messages the model was given (system prompt, memory, context and prompt, in the order sent) with the model, temperature and max tokens. There is one entry per call, so an agent in a loop has one per pass. It works in mock mode too, where it shows what would have been sent. A router or loop with a live LLM judge shows its judge calls the same way. The section covers the latest run on the canvas and is not saved.
+
 **Supported models:**
 
 | Provider | Models |

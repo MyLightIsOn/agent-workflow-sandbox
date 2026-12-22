@@ -3,6 +3,7 @@ import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../n
 import type { LoopData } from '@/types/loop';
 import { shouldBreakLoop } from '../loop-evaluator';
 import type { LLMBreakUsage } from '../loop-evaluator';
+import { recordModelCall } from '../events';
 
 /**
  * Removes a stop word that stands on a line of its own at the end of the text
@@ -39,6 +40,18 @@ export const loopExecutor: NodeExecutor = {
     const shouldBreak = reachedMaxIterations ||
       await shouldBreakLoop(data.breakCondition, loopInput, completedPasses + 1, (usage) => {
         judgeUsage = usage;
+      }, (call) => {
+        recordModelCall(context.emitter, {
+          nodeId,
+          nodeName: data.name || 'Loop',
+          kind: 'loop-judge',
+          model: call.model,
+          mode: 'live',
+          temperature: call.temperature,
+          maxTokens: call.maxTokens,
+          messages: call.messages,
+          label: `After pass ${completedPasses}`,
+        });
       });
 
     // tokenData is keyed by node id: the runner lifts it out of the patch for

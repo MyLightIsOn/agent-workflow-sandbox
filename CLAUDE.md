@@ -103,6 +103,7 @@ Global state is managed by a **Zustand store** at `lib/store/workflow-store.ts` 
 - `compareMode` / `compareProviders` / `compareLogs`: Compare mode state
 - `runStats` / `statsOpen`: Observability panel
 - `runMemory` / `runAuditLog`: Memory and audit log of the current (or last) single run, shown in the Memory and Audit trail tabs
+- `runCalls`: What each model call of the current (or last) run was given (`ModelCall` in `types/model-call.ts`). Executors report a call with `recordModelCall` (`lib/execution/events.ts`), in mock mode too; the properties panel shows them under "Model input" (`components/properties/model-calls.tsx`)
 - `workflowName`: Editable name displayed in the header
 - `currentError`: Error dialog state
 - `settingsOpen`: Settings modal visibility
