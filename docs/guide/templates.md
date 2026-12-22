@@ -1,6 +1,6 @@
 # Workflow templates
 
-Visit the **Templates** page to load any of the pre-built workflows below. Each one loads directly into the canvas as a starting point you can modify; you are asked to confirm before a non-empty canvas is replaced.
+Visit the **Templates** page to load any of the pre-built workflows below. Each one loads into the canvas as a new workflow you can modify. The workflow you had open is not lost: it stays in the list of [saved workflows](canvas.md#saved-workflows).
 
 **Save as Template** in the toolbar stores the current workflow, with a name and description, under your own templates on the same page.
 

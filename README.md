@@ -65,7 +65,7 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 ## Limits
 
-- The canvas is not saved between sessions. Export the workflow as JSON or save it as a template.
+- Workflows are saved in the browser you built them in, not on the server. Export a workflow as JSON to move it or keep a copy.
 - API keys are stored unencrypted in the browser, and keys from `.env.local` are built into the browser bundle. Only use it on a machine you trust.
 - There are no user accounts. Run history lives in a file on the machine running the app.
 - The Database tool returns mock data.
@@ -74,7 +74,7 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). In rough order:
 
-- **First ten minutes:** save the canvas between sessions, undo and redo, a hosted read-only demo, custom model IDs and OpenAI-compatible endpoints.
+- **First ten minutes:** undo and redo, a hosted read-only demo, custom model IDs and OpenAI-compatible endpoints.
 - **Evaluation:** run a workflow over a set of inputs, save and rate Compare Mode runs, a scoring node, prompt versioning.
 - **More realistic workflows:** agents that call tools, a retrieval node, a separate system prompt, real database connections.
 - **Trust:** send provider calls through the server so keys stay out of the browser.

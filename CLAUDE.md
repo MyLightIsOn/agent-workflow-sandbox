@@ -105,10 +105,15 @@ Global state is managed by a **Zustand store** at `lib/store/workflow-store.ts` 
 - `runMemory` / `runAuditLog`: Memory and audit log of the current (or last) single run, shown in the Memory and Audit trail tabs
 - `runCalls`: What each model call of the current (or last) run was given (`ModelCall` in `types/model-call.ts`). Executors report a call with `recordModelCall` (`lib/execution/events.ts`), in mock mode too; the properties panel shows them under "Model input" (`components/properties/model-calls.tsx`)
 - `workflowName`: Editable name displayed in the header
+- `workflowId` / `saveError`: Id of the workflow on the canvas, and why the last autosave failed (null when saving works; the header shows "Not saved" otherwise)
 - `currentError`: Error dialog state
 - `settingsOpen`: Settings modal visibility
 
-Components read from the store with selectors; `app/page.tsx` calls store actions directly for execution control. The store's `run` / `pause` / `resume` / `cancel` actions own the whole run lifecycle: each run gets its own control object, and `cancel` detaches the run's event bridge immediately. Anything that swaps the canvas for another workflow (template load, import, restore from History, clear) goes through `replaceWorkflow`, which stops a run in flight and clears the console, stats, memory and audit trail. The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
+Components read from the store with selectors; `app/page.tsx` calls store actions directly for execution control. The store's `run` / `pause` / `resume` / `cancel` actions own the whole run lifecycle: each run gets its own control object, and `cancel` detaches the run's event bridge immediately. Anything that swaps the canvas for another workflow (template load, import, restore from History, clear) goes through `replaceWorkflow`, which stops a run in flight and clears the console, stats, memory and audit trail. It gives the workflow a new `workflowId` unless one is passed (opening a saved workflow, or Clear, which empties the same workflow).
+
+The canvas is saved in the browser. `lib/store/workflow-persistence.ts` subscribes to the store, restores the workflow that was open last, and writes a copy without run state (`stripRunState`) to IndexedDB (`lib/storage/workflow-db.ts`) half a second after a change; it writes nothing for changes that are only run state, and waits for a run to finish. A change of `workflowId` is how it knows the canvas was swapped, and it writes what was pending under the previous id first. `components/workflow-persistence.tsx` starts it from the root layout, and `components/workflow-menu/` is the list of saved workflows in the header. Template load, import and restore from History therefore open as a new saved workflow. `tests/lib/store/workflow-persistence.test.ts` covers the save lifecycle with `fake-indexeddb`.
+
+The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
 
 ### Component Organization
 
@@ -134,6 +139,8 @@ components/
   compare-console/      # N-column compare log panel with word/sentence diff overlay
   toolbar/              # Top toolbar + CompareControls
   header.tsx            # Workflow name input + Toolbar
+  workflow-menu/        # Saved workflows list next to the name (new, switch, rename, delete)
+  workflow-persistence.tsx  # Starts autosave from the root layout; renders nothing
   settings/             # API key management modal
   error-dialog.tsx      # Error recovery dialog (Retry, Skip, Abort)
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
@@ -161,13 +168,15 @@ lib/
   db/                   # SQLite via better-sqlite3 (runs-repo, templates-repo, getDb/migrate)
   store/
     workflow-store.ts   # Zustand store (primary app state)
+    workflow-persistence.ts  # Autosave and restore of the canvas; open / new / rename / delete
+    persistence-instance.ts  # The page's one persistence instance
   diff/
     word-diff.ts        # LCS-based word-level diff
     sentence-diff.ts    # LCS-based sentence-level diff
   document/             # PDF parsing and chunking
   templates/
     built-in.ts         # BUILT_IN_TEMPLATES static array (11 entries)
-  storage/              # API key management (localStorage)
+  storage/              # API key management (localStorage), saved workflows (IndexedDB)
   docs/                 # GUIDES list, guide file loader, link and heading-id helpers
   annotation/           # Annotation storage (localStorage) and CSV/JSON export
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
@@ -367,7 +376,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 ## Known Limitations
 
 ### Current Architecture
-- **Ephemeral canvas**: Workflow nodes/edges are not persisted between sessions — use Export JSON or Save as Template to preserve work
+- **Workflows are saved per browser**: The canvas autosaves to IndexedDB in the browser; saved workflows are not shared between browsers or devices, and two tabs on the same workflow overwrite each other (last write wins). Use Export JSON to move a workflow
 - **Run history is local**: SQLite DB lives on the server process; not shared across instances or deployments
 - **No user authentication**: Anyone with browser access can use stored keys and see run history
 
@@ -505,7 +514,7 @@ Workflow template system. Key features:
 - **Templates page** (`/templates`): Gallery of 11 built-in templates + user-saved templates
 - **Save as Template**: Toolbar button saves current workflow to SQLite with name and description
 - **TemplateCard**: Node-type badges, load and delete actions
-- **Confirmation dialog**: Warns before replacing a non-empty canvas
+- **Loads as a new workflow**: A template opens as a new saved workflow, so the one on the canvas is kept
 - **Fresh IDs on load**: Node/edge IDs regenerated on each load to prevent collisions
 
 ### Future Phases
@@ -518,7 +527,7 @@ Workflow template system. Key features:
 - Turbopack is enabled for dev and build (faster than Webpack)
 - API keys stored in localStorage (plain text — authentication planned for Phase 5)
 - Mock mode available for all agent nodes (no API keys required)
-- Workflow canvas is ephemeral — use Export JSON or Save as Template to persist
+- The workflow canvas autosaves to IndexedDB in the browser (`lib/storage/workflow-db.ts`, `lib/store/workflow-persistence.ts`)
 - Run history and templates persist to SQLite via better-sqlite3 (server-side, Next.js API routes)
 - Streaming uses AsyncIterableIterator for memory-efficient token processing
 - Cost tracking uses token counts and pricing table (`lib/providers/pricing.ts`)
