@@ -19,6 +19,57 @@ export interface BuiltInTemplate {
 // What a template uses when no model is passed (tests, server rendering)
 const FALLBACK_MODEL = defaultModelFor(DEFAULT_PROVIDER_ORDER[0]);
 
+/**
+ * What each template's agents reply in mock mode, so a mock run shows the shape
+ * of a real one (and the code templates have code to run). An agent cannot see
+ * its input in mock mode, so replies about a document or fetched data say that
+ * they are placeholders.
+ */
+const MOCK = {
+  documentSummary: [
+    'Mock summary (no model was called, so this does not describe your document):\n\n- The main finding, stated in one sentence.\n- The evidence the document gives for it.\n- A second finding or a limitation the authors note.\n- The conclusion and what it means in practice.',
+  ],
+  ragAnalysis: [
+    'Mock analysis (no model was called, so this does not describe your document):\n\n**Main themes**\n\n1. The first theme that runs through the chunks.\n2. A second theme that supports or complicates it.\n\n**Key insights**\n\n- The most important concept and why it matters.\n- How the themes connect across the chunks.',
+  ],
+  extractor: [
+    'Mock extraction (no model was called):\n\n- Fact 1: a figure or date stated in the document.\n- Fact 2: a named result or measurement.\n- Fact 3: a comparison the document makes.',
+  ],
+  contextualizer: [
+    'Mock context (no model was called): the document sits in a wider debate, its findings matter to the people who work in that field, and the open question is how far the results apply elsewhere.',
+  ],
+  synthesizer: [
+    'Mock report (no model was called):\n\n**Facts.** The extracted figures and results, in order of importance.\n\n**Context.** What they mean against the bigger picture.\n\n**Conclusion.** The facts support the document\'s main claim, with the limits noted above.',
+  ],
+  weather: [
+    'Sunny, 75°F and a light breeze: about as good as it gets.\n\n1. Take a long walk or a bike ride while the wind is low.\n2. Eat outside: a picnic or a patio lunch.\n3. Do the outdoor job you have been putting off.\n\n(Mock reply: no model was called.)',
+  ],
+  travel: [
+    'A few tips: book flights midweek, keep one flexible day in the plan, and carry a paper copy of your bookings.\n\n1. Lisbon, for food and walkable hills.\n2. Kyoto, for temples and gardens.\n3. Vancouver, for city and mountains in one trip.\n\n(Mock reply: no model was called.)',
+  ],
+  urgent: [
+    'We are treating this as a security incident. Do these now:\n\n1. Change your password from a device you trust.\n2. Sign out of all other sessions.\n3. Turn on two-factor authentication.\n4. Check recent activity and note anything you do not recognise.\n5. Reply with the times of the unknown logins so we can trace them.\n\nYour files are being locked while we investigate. (Mock reply: no model was called.)',
+  ],
+  standard: [
+    'Thanks for getting in touch. We have logged your request and a support agent will reply within one business day. In the meantime, the help centre covers the most common questions. (Mock reply: no model was called.)',
+  ],
+  searchSummary: [
+    'Mock report (no model was called, so this does not reflect the search results):\n\nThe first paragraph would state the main development the results agree on.\n\nThe second would give the supporting detail: who did what, and when.\n\nThe third would say what is still uncertain and what to watch next.',
+  ],
+  fibonacci: [
+    '// Mock reply: a program written in advance, not by a model\nconst count = 15;\nconst numbers = [0, 1];\nwhile (numbers.length < count) {\n  numbers.push(numbers[numbers.length - 1] + numbers[numbers.length - 2]);\n}\nconsole.log(`First ${count} Fibonacci numbers:`);\nconsole.log(numbers.join(\', \'));',
+  ],
+  dataAnalysis: [
+    'Mock analysis (no model was called, so this does not reflect the fetched data):\n\n1. **Summary.** What the dataset contains and how many records it has.\n2. **Observations.** Two or three patterns, such as shared domains or clusters of locations.\n3. **Conclusion.** What the data would be useful for.',
+  ],
+  dbReport: [
+    'Mock report (no model was called, so this does not reflect the query results):\n\n1. **Data returned.** The columns and the number of rows.\n2. **Key observations.** The newest and oldest records, and anything missing.\n3. **Patterns.** Any trend in sign-up dates or email domains.',
+  ],
+  arrayMethods: [
+    '// Mock reply: a program written in advance, not by a model\nconst prices = [5, 12, 8, 30, 3];\n\nconsole.log(\'map (add tax):\', prices.map(p => +(p * 1.2).toFixed(2)));\nconsole.log(\'filter (over 6):\', prices.filter(p => p > 6));\nconsole.log(\'reduce (total):\', prices.reduce((sum, p) => sum + p, 0));\nconsole.log(\'find (first over 10):\', prices.find(p => p > 10));\nconsole.log(\'sort (ascending):\', [...prices].sort((a, b) => a - b));',
+  ],
+};
+
 // Helper used by several samples
 const edge = (source: string, target: string, extra?: Partial<Edge>): Edge => ({
   id: crypto.randomUUID(),
@@ -42,7 +93,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Summarizer', model: model, prompt: 'Summarize the above document in 3-5 clear bullet points. Focus on the key findings and main conclusions.', mode: 'mock', streaming: true, temperature: 0.3 },
+        data: { name: 'Summarizer', model: model, mockResponses: MOCK.documentSummary, prompt: 'Summarize the above document in 3-5 clear bullet points. Focus on the key findings and main conclusions.', mode: 'mock', streaming: true, temperature: 0.3 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 90 },
@@ -74,7 +125,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Analyzer', model: model, prompt: 'Based on the document chunks above, identify the main themes and provide key insights. What are the most important concepts discussed?', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Analyzer', model: model, mockResponses: MOCK.ragAnalysis, prompt: 'Based on the document chunks above, identify the main themes and provide key insights. What are the most important concepts discussed?', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 90 },
@@ -103,15 +154,15 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const agent1: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 60 },
-        data: { name: 'Extractor', model: model, prompt: 'Extract all key facts, statistics, and data points from the document. List them clearly.', mode: 'mock', streaming: false, temperature: 0.1 },
+        data: { name: 'Extractor', model: model, mockResponses: MOCK.extractor, prompt: 'Extract all key facts, statistics, and data points from the document. List them clearly.', mode: 'mock', streaming: false, temperature: 0.1 },
       } as TypedNode;
       const agent2: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 180 },
-        data: { name: 'Contextualizer', model: model, prompt: "Read the original document and identify the broader context and implications. What's the bigger picture?", mode: 'mock', streaming: false, temperature: 0.7 },
+        data: { name: 'Contextualizer', model: model, mockResponses: MOCK.contextualizer, prompt: "Read the original document and identify the broader context and implications. What's the bigger picture?", mode: 'mock', streaming: false, temperature: 0.7 },
       } as TypedNode;
       const synthesizer: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 120 },
-        data: { name: 'Synthesizer', model: model, prompt: 'Combine the factual analysis and contextual insights above into a comprehensive report. Connect the data to the bigger picture.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Synthesizer', model: model, mockResponses: MOCK.synthesizer, prompt: 'Combine the factual analysis and contextual insights above into a comprehensive report. Connect the data to the bigger picture.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 120 },
@@ -155,11 +206,11 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const weatherAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 60 },
-        data: { name: 'Weather Agent', model: model, prompt: 'Provide a friendly, helpful weather summary and 3 activity recommendations based on the conditions described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Weather Agent', model: model, mockResponses: MOCK.weather, prompt: 'Provide a friendly, helpful weather summary and 3 activity recommendations based on the conditions described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const travelAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 204 },
-        data: { name: 'Travel Agent', model: model, prompt: 'Provide helpful travel tips and 3 destination recommendations based on the travel topic described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Travel Agent', model: model, mockResponses: MOCK.travel, prompt: 'Provide helpful travel tips and 3 destination recommendations based on the travel topic described. Be concise.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const weatherResult: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 60 },
@@ -207,11 +258,11 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const urgentAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 60 },
-        data: { name: 'Urgent Response', model: model, prompt: 'You are an emergency support specialist. Respond to this security incident with immediate action steps. Be direct and reassuring. List 5 specific immediate actions to take.', mode: 'mock', streaming: true, temperature: 0.3 },
+        data: { name: 'Urgent Response', model: model, mockResponses: MOCK.urgent, prompt: 'You are an emergency support specialist. Respond to this security incident with immediate action steps. Be direct and reassuring. List 5 specific immediate actions to take.', mode: 'mock', streaming: true, temperature: 0.3 },
       } as TypedNode;
       const standardAgent: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 204 },
-        data: { name: 'Standard Response', model: model, prompt: 'You are a helpful support agent. Provide a professional, friendly response to this support request. Include expected response time and next steps.', mode: 'mock', streaming: true, temperature: 0.5 },
+        data: { name: 'Standard Response', model: model, mockResponses: MOCK.standard, prompt: 'You are a helpful support agent. Provide a professional, friendly response to this support request. Include expected response time and next steps.', mode: 'mock', streaming: true, temperature: 0.5 },
       } as TypedNode;
       const urgentResult: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 60 },
@@ -290,7 +341,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const summarizer: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 132 },
-        data: { name: 'Summarizer', model: model, prompt: 'Summarize the following search results into a concise 3-paragraph report:\n\n{{input}}', mode: 'mock', streaming: true, temperature: 0.4 },
+        data: { name: 'Summarizer', model: model, mockResponses: MOCK.searchSummary, prompt: 'Summarize the following search results into a concise 3-paragraph report:\n\n{{input}}', mode: 'mock', streaming: true, temperature: 0.4 },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 132 },
@@ -315,7 +366,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Code Writer', model: model, prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nWrite the logic yourself, in the program. Use only what is built into Node.js: do not require or import any npm package, and do not call an API, a network service or an AI model.\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
+        data: { name: 'Code Writer', model: model, mockResponses: MOCK.fibonacci, prompt: 'Write a JavaScript program for Node.js that accomplishes this task:\n\n{{input}}\n\nWrite the logic yourself, in the program. Use only what is built into Node.js: do not require or import any npm package, and do not call an API, a network service or an AI model.\n\nReturn ONLY the JavaScript code. No markdown code fences, no explanation, just raw executable JavaScript.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 390, y: 90 },
@@ -348,7 +399,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const analyst: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 108 },
-        data: { name: 'Data Analyst', model: model, prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'mock', streaming: true },
+        data: { name: 'Data Analyst', model: model, mockResponses: MOCK.dataAnalysis, prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 108 },
@@ -373,7 +424,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const reportWriter: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 90 },
-        data: { name: 'Report Writer', model: model, prompt: 'You have queried a database and received these results:\n\n{{input}}\n\nWrite a concise professional report summarizing:\n1. What data was returned\n2. Key observations\n3. Any notable patterns', mode: 'mock', streaming: true },
+        data: { name: 'Report Writer', model: model, mockResponses: MOCK.dbReport, prompt: 'You have queried a database and received these results:\n\n{{input}}\n\nWrite a concise professional report summarizing:\n1. What data was returned\n2. Key observations\n3. Any notable patterns', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
         id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 90 },
@@ -402,7 +453,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       } as TypedNode;
       const codeGenerator: TypedNode = {
         id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
-        data: { name: 'Code Generator', model: model, prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained: use only what is built into Node.js. Do not require or import any npm package, and do not call an API, a network service or an AI model\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
+        data: { name: 'Code Generator', model: model, mockResponses: MOCK.arrayMethods, prompt: 'You are a JavaScript educator. Based on these search results:\n\n{{input}}\n\nWrite a working Node.js program that demonstrates the key concepts found in the search results. The program should:\n- Use console.log() to show examples\n- Be self-contained: use only what is built into Node.js. Do not require or import any npm package, and do not call an API, a network service or an AI model\n- Demonstrate at least 3-4 concepts\n\nReturn ONLY raw JavaScript code. No markdown fences, no explanation.', mode: 'mock', streaming: true },
       } as TypedNode;
       const runCode: TypedNode = {
         id: crypto.randomUUID(), type: 'tool', position: { x: 570, y: 90 },

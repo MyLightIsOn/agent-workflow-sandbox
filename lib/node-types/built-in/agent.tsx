@@ -152,7 +152,7 @@ function AgentPropertiesInner({
           />
           <p className="text-[11px] leading-snug text-muted-foreground">
             Put a line with only <code>{MOCK_RESPONSE_SEPARATOR}</code> between replies to give a different one on each
-            pass of a loop; the last one repeats. Leave empty for a stock reply that quotes the prompt.
+            pass of a loop; the last one repeats. Leave empty for a stock reply that says no model was called.
           </p>
         </div>
       )}

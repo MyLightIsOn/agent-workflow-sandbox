@@ -882,3 +882,32 @@ describe('after a failed node is skipped', () => {
     expect(t.logs.some(l => l.includes('not run'))).toBe(false);
   });
 });
+
+// --- Mock scripts in the built-in templates -----------------------------------
+
+describe('built-in template mock replies', () => {
+  const agents = BUILT_IN_TEMPLATES.flatMap(template =>
+    template.buildWorkflow('fake/writer').nodes
+      .filter(n => n.type === 'agent')
+      .map(n => ({ template, data: n.data as { name: string; mockResponses?: string[] } })));
+
+  it('every agent has a scripted reply', () => {
+    for (const { template, data } of agents) {
+      expect(data.mockResponses?.length, `${template.name} / ${data.name}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('the code templates script a program that runs', () => {
+    const writers = agents.filter(a => ['Code Writer', 'Code Generator'].includes(a.data.name));
+    expect(writers).toHaveLength(2);
+    for (const { data } of writers) {
+      const printed: string[] = [];
+      new Function('console', data.mockResponses![0])({ log: (...args: unknown[]) => printed.push(args.join(' ')) });
+      expect(printed.length, data.name).toBeGreaterThan(0);
+    }
+    const fibonacci = writers.find(w => w.data.name === 'Code Writer')!.data.mockResponses![0];
+    const out: string[] = [];
+    new Function('console', fibonacci)({ log: (...args: unknown[]) => out.push(args.join(' ')) });
+    expect(out[1]).toBe('0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377');
+  });
+});

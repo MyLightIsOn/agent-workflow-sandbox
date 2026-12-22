@@ -284,7 +284,7 @@ When user clicks "Run":
      - **Prompt**: Returns text directly
      - **Document**: Returns file content (PDF extraction if needed)
      - **Chunker**: Splits input into chunks using chosen strategy
-     - **Agent** (Mock): Returns its next scripted reply (`mockResponses`, one per call in a run, last one repeats), or a canned response that echoes the prompt
+     - **Agent** (Mock): Returns its next scripted reply (`mockResponses`, one per call in a run, last one repeats), or a stock reply that says no model was called
      - **Agent** (Live): Calls real LLM provider API — streaming, cost tracking, error recovery
      - **Tool**: Dispatches to real integration (web-search, http, code-exec, database)
      - **Router**: Evaluates routes, executes only the matching branch
@@ -404,7 +404,7 @@ The application supports multiple LLM providers through a unified abstraction la
 One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts` (the inexpensive one). `lib/providers/default-model.ts` picks the default for the user: the provider chosen in Settings if it has a key, otherwise the first provider with a key (OpenAI, Anthropic, Google). Built-in templates take that model as an argument (`buildWorkflow(model)`), and a new agent dropped on the canvas gets it too. Nothing rewrites the model of a saved template or an imported workflow.
 
 ### Agent Execution Modes
-- **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply quotes the prompt, so a prompt that names a loop's stop word or a router keyword needs scripted replies to take a realistic path
+- **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply only says that no model was called (it does not repeat the prompt, which could trip a loop's stop word or a router keyword), so a loop or router downstream needs scripted replies to take a realistic path. Every agent in the built-in templates has a script (`MOCK` in `lib/templates/built-in.ts`)
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 - Templates always load in mock mode. The Mock / Live switch next to Run sets every agent and LLM judge at once (`setAgentsMode` in the store; `withModelCallMode` / `modelCallMode` say what on a node calls a model)
 - Going live goes through `requestLive` in the store, which opens `LiveConfirmDialog` (models, prices, missing keys; content from `summarizeLive` in `lib/execution/live-summary.ts`) unless the user dismissed it for good.

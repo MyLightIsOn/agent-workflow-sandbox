@@ -91,7 +91,7 @@ export const agentExecutor: NodeExecutor = {
       const callIndex = context.mockCalls?.[nodeId] ?? 0;
       if (context.mockCalls) context.mockCalls[nodeId] = callIndex + 1;
       const output = pickMockResponse(data.mockResponses, callIndex)
-        ?? `This is a mock response from ${agentName}. In live mode, this would be the actual LLM output based on the prompt: "${data.prompt || 'no prompt'}"`;
+        ?? `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties, or switch to Live for a real answer.]`;
       writeMemory(data, nodeId, output, context);
       context.emitter.emit({
         type: 'log:append',
