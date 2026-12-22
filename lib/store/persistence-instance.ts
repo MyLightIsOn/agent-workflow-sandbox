@@ -1,4 +1,5 @@
 import { openWorkflowDb } from '@/lib/storage/workflow-db';
+import { localStorageStash } from '@/lib/storage/workflow-stash';
 import { startWorkflowPersistence, type WorkflowPersistence } from './workflow-persistence';
 
 let instance: WorkflowPersistence | null = null;
@@ -11,6 +12,6 @@ export function getWorkflowPersistence(): WorkflowPersistence {
   if (typeof window === 'undefined') {
     throw new Error('Workflow persistence is only available in the browser');
   }
-  instance ??= startWorkflowPersistence(openWorkflowDb());
+  instance ??= startWorkflowPersistence(openWorkflowDb(), undefined, { stash: localStorageStash() });
   return instance;
 }

@@ -68,8 +68,9 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 function committed(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(asError(tx.error, 'IndexedDB transaction failed'))
-    tx.onabort = () => reject(asError(tx.error, 'IndexedDB transaction aborted'))
+    // A failed request aborts the transaction, and only then does it carry the
+    // error (a full disk: QuotaExceededError)
+    tx.onabort = () => reject(asError(tx.error, 'The browser did not store the change'))
   })
 }
 
@@ -110,6 +111,10 @@ export function openWorkflowDb(factory?: IDBFactory): WorkflowDb {
         // Another tab upgrading the schema must not be blocked by this one
         db.onversionchange = () => {
           db.close()
+          connection = null
+        }
+        // Closed by the browser (site data cleared, storage evicted): open again on the next call
+        db.onclose = () => {
           connection = null
         }
         resolve(db)

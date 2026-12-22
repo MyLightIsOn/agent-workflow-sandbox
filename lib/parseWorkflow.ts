@@ -33,7 +33,7 @@ export function stripRunState(workflow: { nodes: TypedNode[]; edges: Edge[] }): 
     if (node.type === 'loop') data.currentIteration = 0
     if (node.type === 'result') data.preview = ''
     // React Flow bookkeeping that should not travel with the file
-    const { selected: _selected, dragging: _dragging, ...rest } = node as TypedNode & { selected?: boolean; dragging?: boolean }
+    const { selected: _selected, dragging: _dragging, measured: _measured, ...rest } = node as TypedNode & { selected?: boolean; dragging?: boolean; measured?: unknown }
     return { ...rest, data } as TypedNode
   })
 

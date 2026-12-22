@@ -17,6 +17,8 @@ export function WorkflowMenu() {
   const [workflows, setWorkflows] = useState<SavedWorkflowSummary[] | null | undefined>(undefined);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /** A switch that was held back because the open workflow could not be saved */
+  const [heldBack, setHeldBack] = useState<{ openId: string | null } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
@@ -30,6 +32,7 @@ export function WorkflowMenu() {
     setOpen(false);
     setRenaming(null);
     setDeletingId(null);
+    setHeldBack(null);
   }, []);
 
   const toggle = () => {
@@ -41,10 +44,27 @@ export function WorkflowMenu() {
     void reload();
   };
 
+  const commitRename = async () => {
+    if (!renaming) return;
+    const name = renaming.name.trim();
+    setRenaming(null);
+    if (!name) return;
+    await getWorkflowPersistence().rename(renaming.id, name);
+    await reload();
+  };
+  // The document listener below needs the rename as it is now, not as it was when the menu opened
+  const commitRenameRef = useRef(commitRename);
+  useEffect(() => {
+    commitRenameRef.current = commitRename;
+  });
+
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) close();
+      if (containerRef.current?.contains(event.target as Node)) return;
+      // Closing unmounts the rename field before it can blur: keep what was typed
+      void commitRenameRef.current();
+      close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
@@ -57,23 +77,21 @@ export function WorkflowMenu() {
     };
   }, [open, close]);
 
-  const handleNew = async () => {
-    close();
-    await getWorkflowPersistence().createNew();
+  /** `openId` null: a new workflow. Held back, with a question, if the open workflow could not be saved */
+  const switchTo = async (openId: string | null, evenIfUnsaved = false) => {
+    const persistence = getWorkflowPersistence();
+    const switched = openId === null
+      ? await persistence.createNew({ evenIfUnsaved })
+      : (await persistence.open(openId, { evenIfUnsaved })) !== 'unsaved';
+    if (switched) close();
+    else setHeldBack({ openId });
   };
 
-  const handleOpen = async (id: string) => {
-    close();
-    if (id !== workflowId) await getWorkflowPersistence().open(id);
-  };
+  const handleNew = () => switchTo(null);
 
-  const commitRename = async () => {
-    if (!renaming) return;
-    const name = renaming.name.trim();
-    setRenaming(null);
-    if (!name) return;
-    await getWorkflowPersistence().rename(renaming.id, name);
-    await reload();
+  const handleOpen = (id: string) => {
+    if (id === workflowId) close();
+    else void switchTo(id);
   };
 
   const handleDelete = async (id: string) => {
@@ -106,6 +124,31 @@ export function WorkflowMenu() {
             <Plus className="size-4 text-muted-foreground" aria-hidden="true" />
             New workflow
           </button>
+
+          {heldBack && (
+            <div role="alert" className="border-t border-border bg-warning/10 px-3 py-2">
+              <p className="text-[12px] text-foreground">
+                This workflow could not be saved in the browser. If you switch now, its latest changes may be lost. Export JSON keeps a copy.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => switchTo(heldBack.openId, true)}
+                  className="inline-flex h-6 items-center rounded bg-warning/15 px-2 text-[12px] font-medium text-warning transition-colors hover:bg-warning/25"
+                >
+                  Switch anyway
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setHeldBack(null)}
+                  className="inline-flex h-6 items-center rounded px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+                >
+                  Stay here
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="border-t border-border px-3 pb-1 pt-2">
             <span className="eyebrow">Saved in this browser</span>
