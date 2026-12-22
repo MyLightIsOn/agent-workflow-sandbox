@@ -29,6 +29,7 @@ import { Database, Workflow } from "lucide-react";
 import '@/lib/node-types/built-in/index';
 import { getNodeTypesMap } from '@/lib/node-types/registry';
 import type { TypedNode } from "@/types";
+import { LoopBackEdge } from "./loop-back-edge";
 import { detectMemoryConnections } from "@/lib/execution/memory-connections";
 import { MemoryOverlay } from "./memory-overlay";
 import { RunningStripesDefs } from "@/components/nodes/node-shape";
@@ -37,6 +38,8 @@ import { useWorkflowStore } from "@/lib/store/workflow-store";
 
 // Get the node types map from the registry (populated by built-in side-effect imports)
 const nodeTypes = getNodeTypesMap();
+
+const edgeTypes = { loopBack: LoopBackEdge };
 
 // A node's position is its centre, so shapes of different sizes line up on one axis
 const NODE_ORIGIN: [number, number] = [0.5, 0.5];
@@ -90,7 +93,14 @@ function ViewPort() {
   const labelledEdges = useMemo(() => {
     const byId = new Map(nodes.map(n => [n.id, n]));
     return edges.map(edge => {
-      const label = branchLabel(edge, byId.get(edge.source));
+      const source = byId.get(edge.source);
+      const target = byId.get(edge.target);
+      // An edge into a loop from a node on its right is the return from the
+      // loop body: it is routed over the nodes instead of behind them
+      if (source && target?.type === 'loop' && source.position.x > target.position.x) {
+        return { ...edge, type: 'loopBack' };
+      }
+      const label = branchLabel(edge, source);
       // Drawn above other edges, so a loop's return edge does not strike through the label
       return label ? { ...edge, label, labelBgPadding: [5, 3] as [number, number], labelBgBorderRadius: 4, zIndex: 1 } : edge;
     });
@@ -176,6 +186,7 @@ function ViewPort() {
         onDragOver={onDragOver}
         onSelectionChange={onSelectionChange}
         nodeTypes={nodeTypes as NodeTypes}
+        edgeTypes={edgeTypes}
         fitView={fitOnMount}
         fitViewOptions={FIT_VIEW_OPTIONS}
         nodeOrigin={NODE_ORIGIN}

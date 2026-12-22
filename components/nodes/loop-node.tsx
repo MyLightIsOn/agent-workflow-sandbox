@@ -31,7 +31,8 @@ export const LoopNode: React.FC<NodeProps> = ({ data }) => {
             position={Position.Right}
             id="continue"
             title="continue"
-            style={hasExited ? MUTED_HANDLE_STYLE : isExecuting ? ACTIVE_HANDLE_STYLE : OUTPUT_HANDLE_STYLE}
+            // Green once the body has been entered, and it stays green after the exit
+            style={currentIter > 0 || isExecuting ? ACTIVE_HANDLE_STYLE : hasExited ? MUTED_HANDLE_STYLE : OUTPUT_HANDLE_STYLE}
           />
           {/* Exit: carries on after the loop (bottom) */}
           <Handle
