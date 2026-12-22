@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { AlertCircle } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertCircle, GripHorizontal } from 'lucide-react';
 
 interface ErrorDialogProps {
   open: boolean;
@@ -20,21 +20,62 @@ export function ErrorDialog({
   onSkip,
   onAbort,
 }: ErrorDialogProps) {
+  // How far the panel has been dragged from its corner. Kept between errors:
+  // someone who moved it off a node wants it to stay there
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const panelRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ pointerX: number; pointerY: number; x: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null>(null);
+
   if (!open) return null;
 
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // Limits that keep the whole panel inside the window
+    drag.current = {
+      pointerX: e.clientX, pointerY: e.clientY, x: offset.x, y: offset.y,
+      minX: offset.x - rect.left, maxX: offset.x + (window.innerWidth - rect.right),
+      minY: offset.y - rect.top, maxY: offset.y + (window.innerHeight - rect.bottom),
+    };
+  };
+
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, Math.min(min, max)), Math.max(min, max));
+    setOffset({
+      x: clamp(d.x + e.clientX - d.pointerX, d.minX, d.maxX),
+      y: clamp(d.y + e.clientY - d.pointerY, d.minY, d.maxY),
+    });
+  };
+
+  const endDrag = () => { drag.current = null; };
+
   // Not a modal: the run waits here, and the canvas and properties panel stay
-  // usable, so the failed node can be fixed before Retry. It sits in the corner
-  // of the canvas next to the properties panel (320px), clear of most workflows.
+  // usable, so the failed node can be fixed before Retry. It starts in the corner
+  // of the canvas next to the properties panel (320px), clear of most workflows,
+  // and can be dragged by its header off anything it covers.
   return (
     <div
+      ref={panelRef}
       role="alertdialog"
       aria-modal="false"
       aria-labelledby="execution-error-title"
+      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
       className="fixed right-[336px] top-24 z-50 w-[24rem] max-w-[calc(100vw-2rem)] rounded-lg border border-destructive/40 bg-popover p-5 shadow-2xl shadow-black/60"
     >
-      <div className="flex items-center gap-2 text-destructive">
+      <div
+        className="-m-2 flex cursor-grab touch-none items-center gap-2 rounded-md p-2 text-destructive select-none active:cursor-grabbing"
+        title="Drag to move"
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
         <AlertCircle className="size-5" />
         <h2 id="execution-error-title" className="text-base font-semibold">Execution Error</h2>
+        <GripHorizontal className="ml-auto size-4 text-muted-foreground" aria-hidden />
       </div>
 
       <div className="mt-4 space-y-4">
