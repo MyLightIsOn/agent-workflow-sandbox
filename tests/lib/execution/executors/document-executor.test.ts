@@ -34,18 +34,28 @@ describe('document-executor', () => {
     expect(result.output).toBe('Hello from doc');
   });
 
-  it('returns empty string when content is not set', async () => {
+  it('fails when no file has been uploaded, so nothing downstream runs on an empty document', async () => {
     const executor = getNodeExecutor('document');
 
-    const result = await executor!.execute({
+    await expect(executor!.execute({
       nodeId: 'n1',
       nodeType: 'document',
       nodeData: { name: 'Doc' },
       inputs: [],
       context: makeContext(),
-    });
+    })).rejects.toThrow('No file uploaded');
+  });
 
-    expect(result.output).toBe('');
+  it('names the file when it was uploaded but has no text', async () => {
+    const executor = getNodeExecutor('document');
+
+    await expect(executor!.execute({
+      nodeId: 'n1',
+      nodeType: 'document',
+      nodeData: { name: 'Doc', fileName: 'scan.pdf', content: '  \n' },
+      inputs: [],
+      context: makeContext(),
+    })).rejects.toThrow('"scan.pdf" has no text in it');
   });
 
   it('emits a log:append event with file name and char count', async () => {

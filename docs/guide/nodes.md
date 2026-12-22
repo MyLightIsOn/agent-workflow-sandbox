@@ -45,7 +45,7 @@ Write `{{input}}` in a prompt to place the upstream output at that spot. A promp
 
 ## Document
 
-The Document node uploads a file and extracts its text content, passing it to downstream nodes. It supports PDFs (including multi-page documents), plain text, Markdown, and common code file types.
+The Document node uploads a file and extracts its text content, passing it to downstream nodes. It supports PDFs (including multi-page documents), plain text, Markdown, and common code file types. A Document node with no file, or with a file that has no text in it, fails with an error, so nothing downstream runs on an empty document.
 
 **Properties:**
 
