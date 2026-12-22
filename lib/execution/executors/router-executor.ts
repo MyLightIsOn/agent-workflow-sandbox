@@ -19,7 +19,15 @@ export const routerExecutor: NodeExecutor = {
     // The judge is asked about each route until one matches, so add the calls up
     let llmJudgeResult: LLMJudgeResult | undefined;
 
-    const selectedRouteId = await evaluateRoutes(routerInput, data, (result) => {
+    // A mock judge makes no model call: it takes the route chosen for mock runs
+    const mockJudge = data.strategy === 'llm-judge' && data.judgeMode === 'mock';
+    const mockRouteId = !mockJudge
+      ? null
+      : data.mockRoute === 'default' && data.defaultRoute
+        ? null
+        : (data.routes?.find(r => r.id === data.mockRoute) ?? data.routes?.[0])?.id ?? null;
+
+    const selectedRouteId = mockJudge ? mockRouteId : await evaluateRoutes(routerInput, data, (result) => {
       llmJudgeResult = llmJudgeResult
         ? {
             cost: llmJudgeResult.cost + result.cost,
@@ -36,14 +44,16 @@ export const routerExecutor: NodeExecutor = {
     if (selectedRouteId) {
       executedRoute = selectedRouteId;
       const selectedRoute = data.routes?.find(r => r.id === selectedRouteId);
-      let logMessage = `🔀 ${data.name || 'Router'}: Routed to "${selectedRoute?.label || 'Unknown'}"`;
+      let logMessage = `🔀 ${data.name || 'Router'}: Routed to "${selectedRoute?.label || 'Unknown'}"${mockJudge ? ' [MOCK judge: no model call]' : ''}`;
       if (llmJudgeResult) {
         logMessage += `\n💰 LLM Judge Cost: $${llmJudgeResult.cost.toFixed(6)} | Tokens: ${llmJudgeResult.tokens} | Decision: "${llmJudgeResult.decision}"`;
       }
       context.emitter.emit({ type: 'log:append', message: logMessage });
     } else if (data.defaultRoute) {
       executedRoute = 'default';
-      let logMessage = `⚠️ ${data.name || 'Router'}: No routes matched, using default route`;
+      let logMessage = mockJudge
+        ? `🔀 ${data.name || 'Router'}: Routed to the default route [MOCK judge: no model call]`
+        : `⚠️ ${data.name || 'Router'}: No routes matched, using default route`;
       if (llmJudgeResult) {
         logMessage += `\n💰 LLM Judge Cost: $${llmJudgeResult.cost.toFixed(6)} | Tokens: ${llmJudgeResult.tokens}`;
       }
@@ -69,6 +79,7 @@ export const routerExecutor: NodeExecutor = {
         route: routeLabel,
         routeId: executedRoute,
         ...(judge ? { judgeModel: data.judgeModel, judgeDecision: judge.decision } : {}),
+        ...(mockJudge ? { judgeMode: 'mock' } : {}),
       },
     });
 

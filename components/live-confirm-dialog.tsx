@@ -41,8 +41,8 @@ function ModelRows({ uses }: { uses: LiveModelUse[] }) {
 }
 
 /**
- * Shown before agents are switched to live (the toolbar switch, or one agent's
- * Mode control): what will be called, what it costs, and what would fail.
+ * Shown before agents and LLM judges are switched to live (the toolbar switch,
+ * or the Mode control of one agent or judge): what will be called, what it costs, and what would fail.
  */
 export function LiveConfirmDialog() {
   const pending = useWorkflowStore(s => s.pendingLive);
@@ -53,14 +53,19 @@ export function LiveConfirmDialog() {
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   const summary = useMemo(
-    () => (pending ? summarizeLive(nodes, (provider) => getApiKey(provider) !== '', pending.agentIds) : null),
+    () => (pending ? summarizeLive(nodes, (provider) => getApiKey(provider) !== '', pending.nodeIds) : null),
     [pending, nodes],
   );
 
   if (!pending || !summary) return null;
 
   const agentCount = summary.agentModels.reduce((sum, m) => sum + m.usedBy.length, 0);
-  const one = agentCount === 1;
+  const judgeCount = summary.judgeModels.reduce((sum, m) => sum + m.usedBy.length, 0);
+  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  const what = agentCount + judgeCount === 1
+    ? (agentCount === 1 ? 'this agent' : 'this LLM judge')
+    : [agentCount > 0 && count(agentCount, 'agent'), judgeCount > 0 && count(judgeCount, 'LLM judge')]
+        .filter(Boolean).join(' and ');
 
   const confirm = () => {
     if (dontShowAgain) setLiveWarningDismissed(true);
@@ -73,7 +78,7 @@ export function LiveConfirmDialog() {
         <DialogHeader>
           <div className="flex items-center gap-2">
             <CircleDollarSign className="size-5 text-warning" />
-            <DialogTitle>Switch {one ? 'this agent' : `${agentCount} agents`} to live?</DialogTitle>
+            <DialogTitle>Switch {what} to live?</DialogTitle>
           </div>
         </DialogHeader>
 
@@ -83,17 +88,19 @@ export function LiveConfirmDialog() {
             The cost depends on how much text goes in and comes out, so it changes from run to run.
           </p>
 
-          <div className="space-y-1.5">
-            <div className="eyebrow">{one ? 'This agent will call' : 'These agents will call'}</div>
-            <ModelRows uses={summary.agentModels} />
-          </div>
+          {summary.agentModels.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="eyebrow">{agentCount === 1 ? 'This agent will call' : 'These agents will call'}</div>
+              <ModelRows uses={summary.agentModels} />
+            </div>
+          )}
 
           {summary.judgeModels.length > 0 && (
             <div className="space-y-1.5">
               <div className="eyebrow">LLM judges</div>
               <ModelRows uses={summary.judgeModels} />
               <p className="text-[11px] text-muted-foreground">
-                A judge calls its model on every run, in mock mode too.
+                A router&apos;s judge is asked about each route in turn until one matches. A loop&apos;s judge is called on every pass.
               </p>
             </div>
           )}

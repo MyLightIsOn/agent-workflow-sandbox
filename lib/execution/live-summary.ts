@@ -25,7 +25,7 @@ export interface LiveModelUse {
 export interface LiveSummary {
   /** Models the agents being switched will call */
   agentModels: LiveModelUse[];
-  /** Models that LLM judges (router, loop break condition) call. These run in mock mode too */
+  /** Models that the LLM judges being switched call (router, loop break condition) */
   judgeModels: LiveModelUse[];
   /** The largest iteration limit of any loop in the workflow, or 0 without loops */
   maxLoopIterations: number;
@@ -57,12 +57,13 @@ function group(uses: Array<{ model: string; name: string }>, hasKey: (provider: 
 }
 
 /**
- * @param agentIds the agents being switched; all agents when omitted
+ * @param nodeIds the nodes being switched (agents, or routers and loops with
+ *   an LLM judge); the whole workflow when omitted
  */
 export function summarizeLive(
   nodes: TypedNode[],
   hasKey: (provider: string) => boolean,
-  agentIds?: string[],
+  nodeIds?: string[],
 ): LiveSummary {
   const agents: Array<{ model: string; name: string }> = [];
   const judges: Array<{ model: string; name: string }> = [];
@@ -71,12 +72,13 @@ export function summarizeLive(
   for (const node of nodes) {
     const data = node.data as Data;
     const name = (data.name as string) || node.type || node.id;
+    const switched = !nodeIds || nodeIds.includes(node.id);
 
-    if (node.type === 'agent' && (!agentIds || agentIds.includes(node.id))) {
+    if (node.type === 'agent' && switched) {
       if (typeof data.model === 'string' && data.model.includes('/')) agents.push({ model: data.model, name });
     }
 
-    if (node.type === 'router' && data.strategy === 'llm-judge') {
+    if (node.type === 'router' && data.strategy === 'llm-judge' && switched) {
       const routes = (data.routes as Array<{ condition?: { model?: string } }> | undefined) ?? [];
       const models = new Set(routes.map((r) => r.condition?.model || (data.judgeModel as string | undefined)));
       for (const model of models) if (model && model.includes('/')) judges.push({ model, name });
@@ -85,7 +87,7 @@ export function summarizeLive(
     if (node.type === 'loop') {
       maxLoopIterations = Math.max(maxLoopIterations, (data.maxIterations as number) || 10);
       const condition = data.breakCondition as { type?: string; provider?: string; model?: string } | undefined;
-      if (condition?.type === 'llm-judge' && condition.provider && condition.model) {
+      if (condition?.type === 'llm-judge' && condition.provider && condition.model && switched) {
         judges.push({ model: `${condition.provider}/${condition.model}`, name });
       }
     }

@@ -113,8 +113,8 @@ function ToolBar({
             role="radiogroup"
             aria-label="Mode for all agents"
             title={agentsMode === 'mixed'
-              ? 'Some agents are live and some are mock. Choose one to set them all.'
-              : 'Sets every agent in the workflow. Live calls the provider APIs and costs money.'}
+              ? 'Some agents or LLM judges are live and some are mock. Choose one to set them all.'
+              : 'Sets every agent and LLM judge in the workflow. Live calls the provider APIs and costs money.'}
             className="grid h-8 grid-cols-2 rounded-md border border-input p-0.5"
           >
             {(['mock', 'live'] as const).map((m) => (

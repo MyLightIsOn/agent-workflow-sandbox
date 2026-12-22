@@ -44,6 +44,8 @@ export async function shouldBreakLoop(
 
   // LLM judge break condition
   if (isLLMJudgeBreakCondition(breakCondition)) {
+    // A mock judge makes no model call and never breaks
+    if (breakCondition.mode === 'mock') return false;
     return await evaluateLLMBreak(input, breakCondition, iteration, onLLMUsage);
   }
 

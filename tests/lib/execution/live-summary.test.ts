@@ -26,9 +26,19 @@ describe('summarizeLive', () => {
     expect(summary.missingKeys).toEqual([]);
   });
 
-  it('covers only the agents being switched', () => {
-    const nodes = [node('a', 'agent', { model: 'openai/gpt-6-luna' }), node('b', 'agent', { model: 'google/gemini-2.5-flash' })];
-    expect(summarizeLive(nodes, allKeys, ['b']).agentModels.map(m => m.model)).toEqual(['google/gemini-2.5-flash']);
+  it('covers only the nodes being switched', () => {
+    const nodes = [
+      node('a', 'agent', { model: 'openai/gpt-6-luna' }),
+      node('b', 'agent', { model: 'google/gemini-2.5-flash' }),
+      node('route', 'router', { strategy: 'llm-judge', judgeModel: 'openai/gpt-6.2-sol', routes: [{ condition: {} }] }),
+    ];
+    const oneAgent = summarizeLive(nodes, allKeys, ['b']);
+    expect(oneAgent.agentModels.map(m => m.model)).toEqual(['google/gemini-2.5-flash']);
+    expect(oneAgent.judgeModels).toEqual([]);
+
+    const judgeOnly = summarizeLive(nodes, allKeys, ['route']);
+    expect(judgeOnly.agentModels).toEqual([]);
+    expect(judgeOnly.judgeModels.map(m => m.model)).toEqual(['openai/gpt-6.2-sol']);
   });
 
   it('reports providers without a key, and never asks Ollama for one', () => {

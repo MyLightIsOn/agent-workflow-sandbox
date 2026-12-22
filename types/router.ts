@@ -11,6 +11,14 @@ export interface RouterData {
   routes: Route[];
   defaultRoute?: string; // Route ID to use if no matches found
   judgeModel?: string; // LLM model to use for llm-judge strategy (e.g., "openai/gpt-6-luna")
+  /**
+   * Whether the LLM judge calls its model. In 'mock' it makes no call and takes
+   * `mockRoute`. Unset means 'live': workflows saved before this field existed
+   * always called the model. New routers and built-in templates set 'mock'.
+   */
+  judgeMode?: 'mock' | 'live';
+  /** Route id (or 'default') a mock judge takes; the first route when unset */
+  mockRoute?: string;
   executedRoute?: string; // Which route was taken during execution
   executionState?: 'idle' | 'executing' | 'completed' | 'error';
   executionError?: string;

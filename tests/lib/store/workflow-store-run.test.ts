@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useWorkflowStore, initialWorkflowState, setLiveWarningDismissed } from '@/lib/store/workflow-store';
+import { useWorkflowStore, initialWorkflowState, modelCallMode, setLiveWarningDismissed } from '@/lib/store/workflow-store';
 import { registerNodeExecutor } from '@/lib/execution/node-executor';
 import type { TypedNode } from '@/types';
 import type { Edge } from '@xyflow/react';
@@ -309,7 +309,7 @@ describe('switching agents to live', () => {
 
   it('asks first, and changes nothing until confirmed', () => {
     getStore().requestLive();
-    expect(getStore().pendingLive).toEqual({ agentIds: undefined });
+    expect(getStore().pendingLive).toEqual({ nodeIds: undefined });
     expect([modeOf('a'), modeOf('b')]).toEqual(['mock', 'mock']);
 
     getStore().confirmLive();
@@ -335,5 +335,31 @@ describe('switching agents to live', () => {
     getStore().requestLive();
     expect(getStore().pendingLive).toBeNull();
     expect([modeOf('a'), modeOf('b')]).toEqual(['live', 'live']);
+  });
+
+  it('switches LLM judges along with the agents, and back', () => {
+    useWorkflowStore.setState({
+      nodes: [
+        node('a', 'agent', { mode: 'mock' }),
+        node('route', 'router', { strategy: 'llm-judge', judgeMode: 'mock', routes: [] }),
+        node('keywords', 'router', { strategy: 'keyword', routes: [] }),
+        node('loop', 'loop', { breakCondition: { type: 'llm-judge', prompt: '', provider: 'fake', model: 'judge', mode: 'mock' } }),
+      ],
+    });
+    const modes = () => getStore().nodes.map(modelCallMode);
+
+    expect(modes()).toEqual(['mock', 'mock', null, 'mock']);
+    getStore().requestLive();
+    getStore().confirmLive();
+    expect(modes()).toEqual(['live', 'live', null, 'live']);
+    expect((getStore().nodes[2].data as { judgeMode?: string }).judgeMode).toBeUndefined();
+
+    getStore().setAgentsMode('mock');
+    expect(modes()).toEqual(['mock', 'mock', null, 'mock']);
+  });
+
+  it('treats a judge saved without a mode as live', () => {
+    expect(modelCallMode(node('route', 'router', { strategy: 'llm-judge', routes: [] }))).toBe('live');
+    expect(modelCallMode(node('loop', 'loop', { breakCondition: { type: 'llm-judge' } }))).toBe('live');
   });
 });

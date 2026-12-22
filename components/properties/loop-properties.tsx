@@ -4,6 +4,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import type { LoopData, AlwaysBreakCondition, KeywordBreakCondition, LLMJudgeBreakCondition } from "@/types/loop";
 import { getAllModels } from "@/lib/providers";
+import { JudgeMode } from "./judge-mode";
 
 interface LoopPropertiesProps {
   data: LoopData;
@@ -42,7 +43,9 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
         type: 'llm-judge',
         prompt: '',
         model: defaultModel,
-        provider: defaultProvider
+        provider: defaultProvider,
+        // A new LLM judge starts in mock, like a new agent
+        mode: 'mock'
       };
       onChange({ breakCondition: condition });
     }
@@ -163,6 +166,16 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
               The LLM will evaluate the output and decide whether to continue looping
             </div>
           </div>
+
+          <JudgeMode
+            mode={data.breakCondition.mode ?? 'live'}
+            onMock={() => {
+              if (data.breakCondition?.type === 'llm-judge') {
+                onChange({ breakCondition: { ...data.breakCondition, mode: 'mock' } });
+              }
+            }}
+            mockHint="Makes no model call and never breaks: the loop runs to its iteration limit."
+          />
 
           <div className="grid gap-1.5">
             <label className="text-xs text-muted-foreground">Model</label>
