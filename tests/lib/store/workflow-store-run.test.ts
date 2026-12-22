@@ -3,6 +3,8 @@ import { useWorkflowStore, initialWorkflowState, modelCallMode, setLiveWarningDi
 import { registerNodeExecutor } from '@/lib/execution/node-executor';
 import type { TypedNode } from '@/types';
 import type { Edge } from '@xyflow/react';
+import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
+import { startWorkflowHistory } from '@/lib/store/workflow-history';
 
 // Drives the store's `run` action exactly as the editor's Run button does:
 // the page calls `run()` and nothing else.
@@ -361,5 +363,42 @@ describe('switching agents to live', () => {
   it('treats a judge saved without a mode as live', () => {
     expect(modelCallMode(node('route', 'router', { strategy: 'llm-judge', routes: [] }))).toBe('live');
     expect(modelCallMode(node('loop', 'loop', { breakCondition: { type: 'llm-judge' } }))).toBe('live');
+  });
+});
+
+describe('undo history and runs', () => {
+  registerNodeExecutor({
+    type: 'test-history-tool',
+    async execute({ inputs }) { return { output: `tool(${inputs.join('|').slice(0, 20)})` }; },
+  });
+
+  // Mock mode with canned tools: no network, no keys
+  const mockable = (nodes: TypedNode[]) => nodes.map(n => {
+    if (n.type === 'agent') return { ...n, data: { ...n.data, mode: 'mock' } } as TypedNode;
+    if (n.type === 'tool') return { ...n, type: 'test-history-tool' } as unknown as TypedNode;
+    if (n.type === 'document') return { ...n, data: { ...n.data, content: 'Some document text. More text.' } } as TypedNode;
+    return n;
+  });
+
+  it.each(BUILT_IN_TEMPLATES.map(t => [t.name, t] as const))('running %s adds nothing to the undo history', async (_name, template) => {
+    const { nodes, edges } = template.buildWorkflow();
+    getStore().replaceWorkflow({ nodes: mockable(nodes), edges });
+    const history = startWorkflowHistory();
+    // Stands in for the reviewer and for Skip in the error panel
+    const unsubscribe = useWorkflowStore.subscribe(state => {
+      if (state.reviewRequest && !state.reviewDecision.current) state.setReviewDecision({ decision: 'approved' });
+      if (state.currentError && !state.errorRecoveryAction.current) state.errorRecoveryAction.current = 'skip';
+    });
+
+    try {
+      await getStore().run();
+
+      expect(getStore().nodes.some(n => n.data.executionState === 'completed')).toBe(true);
+      expect(getStore().canUndo).toBe(false);
+      expect(history.undo()).toBe(false);
+    } finally {
+      unsubscribe();
+      history.stop();
+    }
   });
 });
