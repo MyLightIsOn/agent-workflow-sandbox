@@ -42,7 +42,7 @@ The workflow on the canvas lives only in the Zustand store, so a refresh or a cl
 
 ### Storage
 
-A module in `lib/storage/` wraps one IndexedDB database with one object store of workflow records:
+A module in `lib/storage/` wraps one IndexedDB database with an object store of workflow records, and a second store with one small summary row per workflow (id, name, updatedAt, node count) so that listing does not load document text:
 
 ```ts
 interface SavedWorkflow {
@@ -73,7 +73,7 @@ The workflow name stays an editable field; editing it renames the saved workflow
 
 ### Errors
 
-A failed save (quota, private mode without IndexedDB) shows a "Not saved" marker next to the workflow name and logs one line to the console panel; the line does not repeat on every change. A record that cannot be read on restore is left in place and reported; the canvas starts empty and unsaved.
+A failure to read (restore, the list) or to rename or delete is reported in the console panel under its own wording and does not mark the open workflow as unsaved. A failed save (quota, private mode without IndexedDB) shows a "Not saved" marker next to the workflow name and logs one line to the console panel; the line does not repeat on every change. A record that cannot be read on restore is left in place and reported; the canvas starts empty and unsaved.
 
 ### Tests
 

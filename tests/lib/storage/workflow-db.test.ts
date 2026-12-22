@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore as FakeObjectStore } from 'fake-indexeddb';
 import { openWorkflowDb, type SavedWorkflow } from '@/lib/storage/workflow-db';
 import type { TypedNode } from '@/types';
 
@@ -18,6 +18,7 @@ const freshDb = () => openWorkflowDb(new IDBFactory());
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('workflow db', () => {
@@ -110,5 +111,51 @@ describe('workflow db', () => {
     vi.stubGlobal('indexedDB', undefined);
     const db = openWorkflowDb();
     await expect(db.list()).rejects.toBeInstanceOf(Error);
+  });
+
+  it('list does not read the workflows themselves', async () => {
+    const db = freshDb();
+    await db.put(wf('a', 'A', 1, 2));
+    await db.put(wf('b', 'B', 2));
+
+    // A workflow can hold megabytes of document text; the list must not load it
+    const reads = (['get', 'getAll', 'openCursor'] as const).map(method => vi.spyOn(FakeObjectStore.prototype, method));
+    expect(await db.list()).toHaveLength(2);
+    const storesRead = reads.flatMap(spy => spy.mock.contexts.map(store => (store as IDBObjectStore).name));
+    expect(storesRead).not.toContain('workflows');
+  });
+
+  it('rename and delete keep the list in step', async () => {
+    const db = freshDb();
+    await db.put(wf('a', 'A', 1));
+    await db.put(wf('b', 'B', 2));
+    await db.rename('a', 'A2');
+    await db.delete('b');
+    const list = await db.list();
+    expect(list.map(w => [w.id, w.name, w.nodeCount])).toEqual([['a', 'A2', 1]]);
+    expect(list[0].updatedAt).toBe((await db.get('a'))?.updatedAt);
+  });
+
+  it('lists workflows saved by the first version of the database', async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const open = factory.open('agent-workflow-sandbox', 1);
+      open.onupgradeneeded = () => {
+        open.result.createObjectStore('workflows', { keyPath: 'id' });
+        open.result.createObjectStore('meta');
+      };
+      open.onsuccess = () => {
+        const tx = open.result.transaction(['workflows', 'meta'], 'readwrite');
+        tx.objectStore('workflows').put(wf('old', 'Old', 5, 3));
+        tx.objectStore('meta').put('old', 'lastOpenId');
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+      };
+      open.onerror = () => reject(open.error);
+    });
+
+    const db = openWorkflowDb(factory);
+    expect(await db.list()).toEqual([{ id: 'old', name: 'Old', updatedAt: 5, nodeCount: 3 }]);
+    expect(await db.getLastOpenId()).toBe('old');
+    expect((await db.get('old'))?.nodes).toHaveLength(3);
   });
 });

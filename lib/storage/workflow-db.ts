@@ -39,10 +39,20 @@ export interface WorkflowDb {
 }
 
 const DB_NAME = 'agent-workflow-sandbox'
-const DB_VERSION = 1
+// 1: workflows, meta. 2: summaries, so the list does not load whole workflows
+const DB_VERSION = 2
 const WORKFLOWS = 'workflows'
+/** One small row per workflow: what the list shows */
+const SUMMARIES = 'summaries'
 const META = 'meta'
 const LAST_OPEN_KEY = 'lastOpenId'
+
+const summaryOf = ({ id, name, updatedAt, nodes }: SavedWorkflow): SavedWorkflowSummary => ({
+  id,
+  name,
+  updatedAt,
+  nodeCount: nodes.length,
+})
 
 const asError = (error: unknown, fallback: string): Error =>
   error instanceof Error ? error : new Error(fallback)
@@ -83,6 +93,17 @@ export function openWorkflowDb(factory?: IDBFactory): WorkflowDb {
         const db = open.result
         if (!db.objectStoreNames.contains(WORKFLOWS)) db.createObjectStore(WORKFLOWS, { keyPath: 'id' })
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)
+        if (!db.objectStoreNames.contains(SUMMARIES)) {
+          const summaries = db.createObjectStore(SUMMARIES, { keyPath: 'id' })
+          // Workflows saved before there were summaries
+          const cursor = open.transaction!.objectStore(WORKFLOWS).openCursor()
+          cursor.onsuccess = () => {
+            const at = cursor.result
+            if (!at) return
+            summaries.put(summaryOf(at.value as SavedWorkflow))
+            at.continue()
+          }
+        }
       }
       open.onsuccess = () => {
         const db = open.result
@@ -107,10 +128,8 @@ export function openWorkflowDb(factory?: IDBFactory): WorkflowDb {
   return {
     async list() {
       const db = await connect()
-      const all = await request<SavedWorkflow[]>(db.transaction(WORKFLOWS).objectStore(WORKFLOWS).getAll())
-      return all
-        .map(({ id, name, updatedAt, nodes }) => ({ id, name, updatedAt, nodeCount: nodes.length }))
-        .sort((a, b) => b.updatedAt - a.updatedAt)
+      const all = await request<SavedWorkflowSummary[]>(db.transaction(SUMMARIES).objectStore(SUMMARIES).getAll())
+      return all.sort((a, b) => b.updatedAt - a.updatedAt)
     },
 
     async get(id) {
@@ -121,31 +140,36 @@ export function openWorkflowDb(factory?: IDBFactory): WorkflowDb {
 
     async put(workflow) {
       const db = await connect()
-      const tx = db.transaction([WORKFLOWS, META], 'readwrite')
+      const tx = db.transaction([WORKFLOWS, SUMMARIES, META], 'readwrite')
       const done = committed(tx)
       tx.objectStore(WORKFLOWS).put(workflow)
+      tx.objectStore(SUMMARIES).put(summaryOf(workflow))
       tx.objectStore(META).put(workflow.id, LAST_OPEN_KEY)
       await done
     },
 
     async rename(id, name) {
       const db = await connect()
-      const tx = db.transaction(WORKFLOWS, 'readwrite')
+      const tx = db.transaction([WORKFLOWS, SUMMARIES], 'readwrite')
       const done = committed(tx)
       const store = tx.objectStore(WORKFLOWS)
       const get = store.get(id)
       get.onsuccess = () => {
         const record = get.result as SavedWorkflow | undefined
-        if (record) store.put({ ...record, name, updatedAt: Date.now() })
+        if (!record) return
+        const renamed = { ...record, name, updatedAt: Date.now() }
+        store.put(renamed)
+        tx.objectStore(SUMMARIES).put(summaryOf(renamed))
       }
       await done
     },
 
     async delete(id) {
       const db = await connect()
-      const tx = db.transaction([WORKFLOWS, META], 'readwrite')
+      const tx = db.transaction([WORKFLOWS, SUMMARIES, META], 'readwrite')
       const done = committed(tx)
       tx.objectStore(WORKFLOWS).delete(id)
+      tx.objectStore(SUMMARIES).delete(id)
       const meta = tx.objectStore(META)
       const lastOpen = meta.get(LAST_OPEN_KEY)
       lastOpen.onsuccess = () => {
