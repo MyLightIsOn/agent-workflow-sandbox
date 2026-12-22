@@ -3,6 +3,8 @@
 export interface ToolResult {
   success: boolean;
   output: string;
+  /** One line on what the tool did, for the console (query and result count, HTTP status, …) */
+  summary?: string;
   metadata?: Record<string, unknown>;
   error?: string;
 }

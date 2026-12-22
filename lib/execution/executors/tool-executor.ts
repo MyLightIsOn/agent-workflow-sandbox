@@ -36,7 +36,7 @@ export const toolExecutor: NodeExecutor = {
     context.emitter.emit({
       type: 'log:update',
       id: logId,
-      message: `🔧 ${data.name || 'Tool'} [${kind}]\n${output.slice(0, 200)}${output.length > 200 ? '…' : ''}`,
+      message: `🔧 ${data.name || 'Tool'} [${kind}]${result.summary ? ` — ${result.summary}` : ''}\n${output.slice(0, 200)}${output.length > 200 ? '…' : ''}`,
     });
 
     return {

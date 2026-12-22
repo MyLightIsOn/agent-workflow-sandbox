@@ -124,4 +124,28 @@ describe('tool-executor', () => {
     expect(events[0].type).toBe('append');
     expect(events[1].type).toBe('update');
   });
+
+  it('puts the tool\'s summary on its console line', async () => {
+    registerTool({
+      id: 'summary-tool',
+      name: 'summary-tool',
+      category: 'search',
+      async execute() {
+        return { success: true, output: '1. A result', summary: '"llamas" → 1 result' };
+      },
+    });
+    const context = makeContext();
+    const updates: string[] = [];
+    context.emitter.on('log:update', (e) => updates.push(e.message));
+
+    await getNodeExecutor('tool')!.execute({
+      nodeId: 'n1',
+      nodeType: 'tool',
+      nodeData: { name: 'Search', kind: 'summary-tool', config: {} },
+      inputs: ['llamas'],
+      context,
+    });
+
+    expect(updates.at(-1)).toBe('🔧 Search [summary-tool] — "llamas" → 1 result\n1. A result');
+  });
 });
