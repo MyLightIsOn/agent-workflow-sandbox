@@ -78,7 +78,16 @@ interface WorkflowState {
    */
   replaceWorkflow: (workflow: { nodes: TypedNode[]; edges: Edge[]; name?: string }) => void;
   /** Switches every agent in the workflow between mock and live */
-  setAgentsMode: (mode: 'mock' | 'live') => void;
+  setAgentsMode: (mode: 'mock' | 'live', agentIds?: string[]) => void;
+  /**
+   * Agents waiting for the user to confirm the switch to live (`agentIds`
+   * omitted: every agent). Null when no confirmation is open.
+   */
+  pendingLive: { agentIds?: string[] } | null;
+  /** Switches agents to live, after the cost warning unless it was dismissed for good */
+  requestLive: (agentIds?: string[]) => void;
+  confirmLive: () => void;
+  cancelLive: () => void;
   /** Start a run. The store owns the whole status lifecycle; callers just call this. */
   run: (options?: RunOptions) => Promise<void>;
   pause: () => void;
@@ -222,6 +231,19 @@ export function hasFailedNodes(stats: RunStats): boolean {
  */
 let activeRun: { control: { current: ExecutionStatus }; detach: () => void } | null = null;
 
+const LIVE_WARNING_KEY = 'liveWarningDismissed';
+
+/** Whether the user ticked "Don't show this again" on the switch-to-live warning */
+export function isLiveWarningDismissed(): boolean {
+  return typeof window !== 'undefined' && localStorage.getItem(LIVE_WARNING_KEY) === '1';
+}
+
+export function setLiveWarningDismissed(dismissed: boolean): void {
+  if (typeof window === 'undefined') return;
+  if (dismissed) localStorage.setItem(LIVE_WARNING_KEY, '1');
+  else localStorage.removeItem(LIVE_WARNING_KEY);
+}
+
 export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   ...initialWorkflowState,
 
@@ -261,11 +283,26 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     ),
   })),
 
-  setAgentsMode: (mode) => set(state => ({
+  setAgentsMode: (mode, agentIds) => set(state => ({
     nodes: state.nodes.map(n =>
-      n.type === 'agent' ? { ...n, data: { ...n.data, mode } as NodeData } : n
+      n.type === 'agent' && (!agentIds || agentIds.includes(n.id))
+        ? { ...n, data: { ...n.data, mode } as NodeData }
+        : n
     ),
   })),
+
+  pendingLive: null,
+  requestLive: (agentIds) => {
+    if (isLiveWarningDismissed()) get().setAgentsMode('live', agentIds);
+    else set({ pendingLive: { agentIds } });
+  },
+  confirmLive: () => {
+    const pending = get().pendingLive;
+    if (!pending) return;
+    get().setAgentsMode('live', pending.agentIds);
+    set({ pendingLive: null });
+  },
+  cancelLive: () => set({ pendingLive: null }),
 
   replaceWorkflow: ({ nodes, edges, name }) => {
     get().cancel();

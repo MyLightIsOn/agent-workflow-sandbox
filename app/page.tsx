@@ -7,6 +7,7 @@ import PropertiesPanel from "@/components/properties";
 import { RunPanel } from "@/components/run-panel";
 import SettingsModal from "@/components/settings";
 import { ErrorDialog } from "@/components/error-dialog";
+import { LiveConfirmDialog } from "@/components/live-confirm-dialog";
 import { HumanReviewModal } from "@/components/human-review-modal";
 import { WelcomeDialog } from "@/components/welcome-dialog";
 import { SaveTemplateModal } from "@/components/templates/save-template-modal";
@@ -208,6 +209,7 @@ export default function App() {
 
         <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
         <WelcomeDialog />
+        <LiveConfirmDialog />
         <ErrorDialog
           open={currentError !== null}
           nodeName={currentError?.nodeName || ''}
