@@ -11,4 +11,5 @@ export * from "./memory";
 export * from "./human-review";
 export * from "./run";
 export type { NodeStats, RunStats } from './stats'
+export type { ModelCall } from './model-call'
 export type { Annotation } from './annotation'
