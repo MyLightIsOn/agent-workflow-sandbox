@@ -25,6 +25,8 @@ function ToolBar({
   onToggleCompare,
   statsAvailable,
   onStatsToggle,
+  agentsMode,
+  onAgentsModeChange,
 }: {
   onRun: () => void | Promise<void>;
   onPause: () => void;
@@ -41,6 +43,9 @@ function ToolBar({
   onToggleCompare: () => void;
   statsAvailable: boolean;
   onStatsToggle: () => void;
+  /** Mode of the workflow's agents: 'mixed' when they differ, null when there are none */
+  agentsMode: 'mock' | 'live' | 'mixed' | null;
+  onAgentsModeChange: (mode: 'mock' | 'live') => void;
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const isRunning = executionStatus === 'running';
@@ -103,6 +108,34 @@ function ToolBar({
 
       {/* Run controls */}
       <div className="flex items-center gap-1.5 pl-1">
+        {agentsMode && (
+          <div
+            role="radiogroup"
+            aria-label="Mode for all agents"
+            title={agentsMode === 'mixed'
+              ? 'Some agents are live and some are mock. Choose one to set them all.'
+              : 'Sets every agent in the workflow. Live calls the provider APIs and costs money.'}
+            className="grid h-8 grid-cols-2 rounded-md border border-input p-0.5"
+          >
+            {(['mock', 'live'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={agentsMode === m}
+                disabled={!isIdle}
+                onClick={() => onAgentsModeChange(m)}
+                className={`rounded px-2.5 text-xs font-medium capitalize transition-colors disabled:opacity-50 ${
+                  agentsMode === m
+                    ? m === 'live' ? 'bg-success/15 text-success' : 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
         {(isRunning || isPaused) && (
           <Button variant="destructive" onClick={onCancel}>
             <Square className="fill-current size-3!" /> Cancel
