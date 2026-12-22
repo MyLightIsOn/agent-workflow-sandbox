@@ -41,6 +41,13 @@ interface WorkflowState {
 
   // Workflow metadata
   workflowName: string;
+  /**
+   * Id of the workflow on the canvas. Every swap of the canvas gives a new one
+   * (see `replaceWorkflow`); null only before persistence has started.
+   */
+  workflowId: string | null;
+  /** Why the last autosave to the browser failed; null when saving works */
+  saveError: string | null;
 
   // Execution control (mutable ref-like objects — same shape as React.MutableRefObject)
   executionControl: { current: ExecutionStatus };
@@ -69,6 +76,8 @@ interface WorkflowState {
   setConsoleMarkdown: (on: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setWorkflowName: (name: string) => void;
+  setWorkflowId: (id: string | null) => void;
+  setSaveError: (message: string | null) => void;
   setCompareControls: (controls: Array<{ current: ExecutionStatus }>) => void;
   setReviewRequest: (req: import('@/lib/execution/events').ReviewRequest | null) => void;
   setReviewDecision: (decision: import('@/lib/execution/node-executor').ReviewDecisionResult | null) => void;
@@ -77,8 +86,10 @@ interface WorkflowState {
    * Swap the canvas for another workflow (template, import, restore, clear).
    * Stops a run in flight and clears everything the previous workflow's runs
    * left behind: console, compare columns, stats, memory and audit trail.
+   * The workflow gets a new id unless one is passed (a saved workflow being
+   * opened, or Clear, which empties the same workflow).
    */
-  replaceWorkflow: (workflow: { nodes: TypedNode[]; edges: Edge[]; name?: string }) => void;
+  replaceWorkflow: (workflow: { nodes: TypedNode[]; edges: Edge[]; name?: string; id?: string }) => void;
   /**
    * Switches everything that calls a model (agents and LLM judges) between mock
    * and live: on the given nodes, or on the whole workflow.
@@ -121,6 +132,8 @@ export const initialWorkflowState = {
   consoleMarkdown: true,
   settingsOpen: false,
   workflowName: 'Untitled',
+  workflowId: null as string | null,
+  saveError: null as string | null,
   executionControl: { current: 'idle' as ExecutionStatus },
   errorRecoveryAction: { current: null as 'retry' | 'skip' | 'abort' | null },
   reviewDecision: { current: null as import('@/lib/execution/node-executor').ReviewDecisionResult | null },
@@ -311,6 +324,8 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   setConsoleMarkdown: (on) => set({ consoleMarkdown: on }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setWorkflowName: (name) => set({ workflowName: name }),
+  setWorkflowId: (id) => set({ workflowId: id }),
+  setSaveError: (message) => set({ saveError: message }),
   setCompareControls: (controls) => set({ compareControls: controls }),
   setReviewRequest: (req) => set({ reviewRequest: req }),
   setReviewDecision: (decision) => set(state => {
@@ -340,7 +355,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   },
   cancelLive: () => set({ pendingLive: null }),
 
-  replaceWorkflow: ({ nodes, edges, name }) => {
+  replaceWorkflow: ({ nodes, edges, name, id }) => {
     get().cancel();
     // Compare columns stop at their next checkpoint, as they do on Cancel
     get().compareControls.forEach(ref => {
@@ -350,6 +365,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       nodes,
       edges,
       workflowName: name ?? state.workflowName,
+      workflowId: id ?? crypto.randomUUID(),
       selectedId: null,
       executionStatus: 'idle',
       logs: [],
