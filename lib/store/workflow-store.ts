@@ -332,7 +332,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     get().setNodes(get().nodes.map(node => {
       const base = { ...node, data: { ...node.data, executionState: 'idle' as const, executionError: undefined } };
       if (node.type === 'loop') {
-        return { ...base, data: { ...base.data, currentIteration: 0, executedExit: false } as LoopData & { executionState: 'idle'; executionError: undefined } };
+        return { ...base, data: { ...base.data, currentIteration: 0, executedExit: false, exitReason: undefined } as LoopData & { executionState: 'idle'; executionError: undefined } };
       }
       if (node.type === 'router') {
         return { ...base, data: { ...base.data, executedRoute: undefined } };

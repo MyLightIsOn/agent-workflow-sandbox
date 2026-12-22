@@ -11,9 +11,18 @@ export interface LoopData {
   currentIteration: number; // Current iteration count (starts at 0)
   breakCondition?: LoopBreakCondition; // Optional condition to exit early
   executedExit?: boolean; // Whether the loop has exited (for visual indication)
+  exitReason?: LoopExitReason; // Why the loop exited (set with executedExit)
   executionState?: 'idle' | 'executing' | 'completed' | 'error';
   executionError?: string;
 }
+
+/**
+ * Why a loop stopped.
+ * - 'max-iterations': it ran every pass it was allowed
+ * - 'break-condition': the break condition was met first
+ * - 'no-return': nothing on the "continue" branch leads back to the loop
+ */
+export type LoopExitReason = 'max-iterations' | 'break-condition' | 'no-return';
 
 /**
  * Loop Break Conditions

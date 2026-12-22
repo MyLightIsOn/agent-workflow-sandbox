@@ -212,7 +212,11 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
             </div>
             {data.executedExit && (
               <div className="text-info font-medium">
-                Loop exited early
+                {data.exitReason === 'max-iterations'
+                  ? 'Reached max iterations'
+                  : data.exitReason === 'no-return'
+                    ? 'Exited after one pass: nothing connects back to the loop'
+                    : `Break condition met after ${data.currentIteration} iteration${data.currentIteration === 1 ? '' : 's'}`}
               </div>
             )}
           </div>

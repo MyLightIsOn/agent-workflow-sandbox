@@ -42,7 +42,7 @@ Instead of keywords, a GPT-4o-mini judge evaluates whether the input describes a
 
 ## Refine Loop
 
-An agent iteratively improves a product description up to 3 times. The loop exits early if the agent outputs the word "APPROVED", demonstrating a keyword break condition. In mock mode the agent has two scripted replies, so the loop runs two passes and exits on the second. Useful for understanding iterative self-critique patterns before building more complex refinement workflows.
+An agent iteratively improves a product description up to 3 times. The loop exits early if the agent ends its reply with the word "APPROVED" on a line of its own, demonstrating a keyword break condition; the loop removes that line before passing the text on. In mock mode the agent has two scripted replies, so the loop runs two passes and exits on the second. Useful for understanding iterative self-critique patterns before building more complex refinement workflows.
 
 ## Web Search Pipeline
 

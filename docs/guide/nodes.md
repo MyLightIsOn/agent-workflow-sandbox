@@ -119,7 +119,7 @@ The Loop node repeats a section of the workflow up to a maximum number of iterat
 | Condition | Behavior |
 |---|---|
 | Always | Loop runs exactly Max Iterations times with no early exit |
-| Keyword | Exits early if the loop body's output contains any of the specified keywords |
+| Keyword | Exits early if the loop body's output contains any of the specified keywords. A keyword on a line of its own at the end of the output is removed from what the loop passes on |
 | LLM Judge | Exits early if an LLM evaluates a custom prompt as true (requires model + provider) |
 
 ## Memory

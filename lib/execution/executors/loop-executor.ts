@@ -4,6 +4,22 @@ import type { LoopData } from '@/types/loop';
 import { shouldBreakLoop } from '../loop-evaluator';
 import type { LLMBreakUsage } from '../loop-evaluator';
 
+/**
+ * Removes a stop word that stands on a line of its own at the end of the text
+ * (allowing for markdown emphasis and a full stop). A stop word used inside a
+ * sentence is left alone.
+ */
+export function stripStopWord(text: string, keywords: string[] = [], caseSensitive = false): string {
+  const lines = text.trimEnd().split('\n');
+  const last = lines[lines.length - 1].trim().replace(/^[*_`]+|[*_`.!]+$/g, '');
+  const matches = keywords.some(keyword => {
+    const word = keyword.trim();
+    return word !== '' && (caseSensitive ? last === word : last.toLowerCase() === word.toLowerCase());
+  });
+  if (!matches || lines.length === 1) return text;
+  return lines.slice(0, -1).join('\n').trimEnd();
+}
+
 export const loopExecutor: NodeExecutor = {
   type: 'loop',
   async execute(input: NodeExecutionInput): Promise<NodeExecutionResult> {
@@ -43,8 +59,16 @@ export const loopExecutor: NodeExecutor = {
         message: `🔁 ${name}: Exiting after ${completedPasses} iteration${completedPasses === 1 ? '' : 's'} (${reason})`,
       });
       return {
-        output: loopInput,
-        dataPatch: { currentIteration: completedPasses, executedExit: true, ...tokenPatch },
+        // The stop word is a signal to the loop, not part of the text
+        output: data.breakCondition?.type === 'keyword'
+          ? stripStopWord(loopInput, data.breakCondition.keywords, data.breakCondition.caseSensitive)
+          : loopInput,
+        dataPatch: {
+          currentIteration: completedPasses,
+          executedExit: true,
+          exitReason: reachedMaxIterations ? 'max-iterations' : 'break-condition',
+          ...tokenPatch,
+        },
       };
     }
 
