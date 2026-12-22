@@ -320,7 +320,9 @@ Same topology, but set Strategy to **LLM Judge**.
 - Route 1 judge prompt: `"Is this message about weather or nature?"`
 - Route 2 judge prompt: `"Is this message about travel or transportation?"`
 
-**Expected:** LLM evaluates both route conditions and routes to the appropriate agent.
+Set **Judge mode** to **Live** (a new LLM judge starts in mock).
+
+**Expected:** LLM evaluates both route conditions and routes to the appropriate agent. In mock judge mode no model is called and the route under **Route taken in mock mode** is taken.
 
 ---
 
@@ -382,7 +384,9 @@ Otherwise write one sentence.
 Configure Loop with break condition **LLM Judge**, prompt:
 `"Does this response contain a complete conclusion? Answer only YES or NO."`
 
-**Expected:** Loop continues until the LLM decides the output is complete.
+Set **Judge mode** to **Live**.
+
+**Expected:** Loop continues until the LLM decides the output is complete. In mock judge mode no model is called and the loop runs to its iteration limit.
 
 ---
 

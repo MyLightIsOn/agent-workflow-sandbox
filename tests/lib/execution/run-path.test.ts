@@ -364,21 +364,12 @@ describe('compare mode', () => {
 // --- Built-in templates --------------------------------------------------
 
 describe('built-in templates', () => {
-  // Mock mode with canned tools: no network, no keys
+  // Mock mode with canned tools: no network, no keys. The LLM Judge Router's
+  // judge is in mock mode as shipped, so it needs no stand-in
   const mockable = (nodes: TypedNode[]) => nodes.map(n => {
     if (n.type === 'agent') return { ...n, data: { ...n.data, mode: 'mock' } } as TypedNode;
     if (n.type === 'tool') return { ...n, type: 'test-tool' } as unknown as TypedNode;
     if (n.type === 'document') return { ...n, data: { ...n.data, content: 'Some document text. More text.' } } as TypedNode;
-    if (n.type === 'router') {
-      const data = n.data as { strategy?: string; routes: Array<{ id: string; label: string }> };
-      if (data.strategy !== 'llm-judge') return n;
-      // LLM-judge needs a live model; keyword routing exercises the same scheduling
-      const routes = data.routes.map((route, i) => ({
-        ...route,
-        condition: { type: 'keyword', keywords: [i === 0 ? 'urgent' : 'never-matches'], matchMode: 'any' },
-      }));
-      return { ...n, data: { ...n.data, strategy: 'keyword', routes } } as TypedNode;
-    }
     return n;
   });
 
@@ -747,5 +738,100 @@ describe('loop exit', () => {
     expect(styles[continueEdge.id].stroke).toBe(green);
     expect(styles[backEdge.id].stroke).toBe(green);
     expect(styles[exitEdge.id].stroke).toBe(green);
+  });
+});
+
+// --- LLM judges in mock mode ----------------------------------------------
+
+describe('LLM judges in mock mode', () => {
+  const judgeRouter = (data: Record<string, unknown>) => ({
+    nodes: [
+      node('in', 'prompt', { text: 'my account was hacked' }),
+      node('route', 'router', {
+        strategy: 'llm-judge',
+        judgeModel: 'fake/judge',
+        routes: [
+          { id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Urgent?' } },
+          { id: 'r2', label: 'Billing', condition: { type: 'llm-judge', judgePrompt: 'Billing?' } },
+        ],
+        ...data,
+      }),
+      node('urgent', 'result'),
+      node('billing', 'result'),
+      node('other', 'result'),
+    ],
+    edges: [edge('in', 'route'), edge('route', 'urgent', 'r1'), edge('route', 'billing', 'r2'), edge('route', 'other', 'default')],
+  });
+
+  it('a mock router judge calls no model and takes the first route', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const { nodes, edges } = judgeRouter({ judgeMode: 'mock' });
+
+    const { stats } = await runParallel(nodes, edges, engine);
+
+    expect(calls).toHaveLength(0);
+    expect(t.started).toContain('urgent');
+    expect(t.started).not.toContain('billing');
+    expect(t.logs).toContain('🔀 route: Routed to "Urgent" [MOCK judge: no model call]');
+    expect(stats.totalCostUsd).toBe(0);
+    expect(t.logs.at(-1)).toBe('✅ Done.');
+  });
+
+  it('takes the route chosen for mock runs, including the default route', async () => {
+    const chosen = makeEngine();
+    const t1 = track(chosen);
+    const a = judgeRouter({ judgeMode: 'mock', mockRoute: 'r2' });
+    await runParallel(a.nodes, a.edges, chosen);
+    expect(t1.started).toContain('billing');
+
+    const fallback = makeEngine();
+    const t2 = track(fallback);
+    const b = judgeRouter({ judgeMode: 'mock', mockRoute: 'default', defaultRoute: 'default' });
+    await runParallel(b.nodes, b.edges, fallback);
+    expect(t2.started).toContain('other');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('a judge saved without a mode still calls its model', async () => {
+    behaviour.judge = { reply: 'Urgent' };
+    // The fake judge model has no price
+    const cost = vi.spyOn(fakeProvider, 'calculateCost').mockReturnValue(0);
+    try {
+      const { nodes, edges } = judgeRouter({});
+      await runParallel(nodes, edges, makeEngine());
+      expect(calls.map(c => c.model)).toEqual(['judge']);
+    } finally {
+      cost.mockRestore();
+    }
+  });
+
+  it('a mock loop judge calls no model and runs the loop to its limit', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const nodes = [
+      node('p', 'prompt', { text: 'draft' }),
+      node('loop', 'loop', {
+        maxIterations: 3,
+        breakCondition: { type: 'llm-judge', prompt: 'Good enough?', provider: 'fake', model: 'judge', mode: 'mock' },
+      }),
+      node('body', 'agent', { mode: 'mock', prompt: 'Improve it' }),
+      node('out', 'result'),
+    ];
+    const edges = [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')];
+
+    await runParallel(nodes, edges, engine);
+
+    expect(calls).toHaveLength(0);
+    expect(t.started.filter(id => id === 'body')).toHaveLength(3);
+    expect(t.logs.some(l => l.includes('Iteration 1 of 3 - Continuing [MOCK judge: no model call]'))).toBe(true);
+    expect(t.logs.some(l => l.includes('reached max iterations (3)'))).toBe(true);
+  });
+
+  it('the LLM Judge Router template makes no model call as shipped', async () => {
+    const engine = makeEngine();
+    const { nodes, edges } = BUILT_IN_TEMPLATES.find(tpl => tpl.id === 'llm-judge-router')!.buildWorkflow('fake/judge');
+    await runParallel(nodes, edges, engine);
+    expect(calls).toHaveLength(0);
   });
 });

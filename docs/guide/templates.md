@@ -38,7 +38,7 @@ A prompt routes to one of two agents based on whether keywords like "weather" or
 
 ## LLM Judge Router
 
-Instead of keywords, a GPT-4o-mini judge evaluates whether the input describes an urgent issue or a standard request, then routes accordingly. Swap in a cheaper model on the router to reduce per-evaluation cost. This pattern handles inputs that keyword matching can not, nuanced language and paraphrasing.
+Instead of keywords, an LLM judge evaluates whether the input describes an urgent issue or a standard request, then routes accordingly. Like the agents, the judge loads in mock mode, where it takes the first route without calling a model; switch to Live to see it decide. This pattern handles inputs that keyword matching can not, nuanced language and paraphrasing.
 
 ## Refine Loop
 
