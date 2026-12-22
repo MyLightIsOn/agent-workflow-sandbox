@@ -345,6 +345,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       if (node.type === 'router') {
         return { ...base, data: { ...base.data, executedRoute: undefined } };
       }
+      if (node.type === 'result') {
+        return { ...base, data: { ...base.data, empty: undefined } };
+      }
       return base;
     }));
     get().setEdges(get().edges.map(edge => ({

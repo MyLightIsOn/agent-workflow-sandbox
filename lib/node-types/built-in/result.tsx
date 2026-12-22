@@ -53,7 +53,7 @@ const ResultProperties = ({
         ) : (
           <Textarea
             rows={12}
-            value={d.preview || '(No output yet)'}
+            value={d.preview || (d.empty ? '(Nothing reached this node in the last run)' : '(No output yet)')}
             readOnly
             className="font-mono text-xs bg-muted/40 resize-none"
             placeholder="Output will appear here after execution..."
