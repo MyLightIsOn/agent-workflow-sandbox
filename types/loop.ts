@@ -59,6 +59,12 @@ export interface LLMJudgeBreakCondition {
   prompt: string; // Prompt asking LLM if loop should break
   model: string; // Model to use for judging (e.g., "gpt-6-luna")
   provider: string; // Provider name (e.g., "openai")
+  /**
+   * Whether the judge calls its model. A 'mock' judge makes no call and never
+   * breaks, so the loop runs to its iteration limit. Unset means 'live', as for
+   * a router's judge (see RouterData.judgeMode).
+   */
+  mode?: 'mock' | 'live';
 }
 
 /**

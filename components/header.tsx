@@ -2,7 +2,7 @@
 import React from "react";
 import Toolbar from "./toolbar";
 import { CompareControls } from "./toolbar/compare-controls";
-import { useWorkflowStore } from "@/lib/store/workflow-store";
+import { modelCallMode, useWorkflowStore } from "@/lib/store/workflow-store";
 
 function Header({
   onRun,
@@ -40,9 +40,10 @@ function Header({
   const setAgentsMode = useWorkflowStore(s => s.setAgentsMode);
   const requestLive = useWorkflowStore(s => s.requestLive);
 
-  // One switch for every agent: 'mixed' when they differ, null without agents
+  // One switch for everything that calls a model (agents and LLM judges):
+  // 'mixed' when they differ, null when nothing does
   const agentModes = new Set(
-    nodes.filter(n => n.type === 'agent').map(n => (n.data as { mode?: 'mock' | 'live' }).mode ?? 'mock'),
+    nodes.map(modelCallMode).filter((mode): mode is 'mock' | 'live' => mode !== null),
   );
   const agentsMode = agentModes.size === 0 ? null : agentModes.size > 1 ? 'mixed' : [...agentModes][0];
 

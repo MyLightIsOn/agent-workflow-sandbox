@@ -197,7 +197,7 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       const router: TypedNode = {
         id: crypto.randomUUID(), type: 'router', position: { x: 210, y: 132 },
         data: {
-          name: 'Priority Router', strategy: 'llm-judge', judgeModel: model,
+          name: 'Priority Router', strategy: 'llm-judge', judgeModel: model, judgeMode: 'mock',
           routes: [
             { id: routeUrgentId, label: 'Urgent Issue', condition: { type: 'llm-judge', judgePrompt: 'Is this message describing a security emergency, account compromise, or critical incident that requires immediate attention?' } },
             { id: routeStandardId, label: 'Standard Request', condition: { type: 'llm-judge', judgePrompt: 'Is this a routine support request or general inquiry that can be handled through normal business process?' } },

@@ -5,6 +5,7 @@ import { Textarea } from "../ui/textarea";
 import type { RouterData, Route, KeywordCondition, SentimentCondition, LLMJudgeCondition, JSONFieldCondition } from "@/types/router";
 import { Plus, Trash2 } from "lucide-react";
 import { getAllModels } from "@/lib/providers";
+import { JudgeMode } from "./judge-mode";
 
 export function RouterProperties({
   data,
@@ -102,7 +103,9 @@ export function RouterProperties({
             onChange({
               strategy: newStrategy,
               // Reset routes when changing strategy
-              routes: []
+              routes: [],
+              // A new LLM judge starts in mock, like a new agent
+              ...(newStrategy === 'llm-judge' ? { judgeMode: 'mock' as const, mockRoute: undefined } : {}),
             });
           }}
         >
@@ -121,6 +124,30 @@ export function RouterProperties({
             : 'Route based on JSON field value comparison'}
         </div>
       </div>
+
+      {data.strategy === 'llm-judge' && (
+        <JudgeMode
+          mode={data.judgeMode ?? 'live'}
+          onMock={() => onChange({ judgeMode: 'mock' })}
+          mockHint="Makes no model call. Takes the route chosen below."
+        />
+      )}
+
+      {data.strategy === 'llm-judge' && (data.judgeMode ?? 'live') === 'mock' && (
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Route taken in mock mode</label>
+          <select
+            className="field"
+            value={data.mockRoute && (data.mockRoute === 'default' || data.routes?.some(r => r.id === data.mockRoute)) ? data.mockRoute : (data.routes?.[0]?.id ?? '')}
+            onChange={(e) => onChange({ mockRoute: e.target.value })}
+          >
+            {(data.routes ?? []).map((route) => (
+              <option key={route.id} value={route.id}>{route.label}</option>
+            ))}
+            {data.defaultRoute && <option value="default">Default route</option>}
+          </select>
+        </div>
+      )}
 
       {/* LLM Judge Model Selector */}
       {data.strategy === 'llm-judge' && (

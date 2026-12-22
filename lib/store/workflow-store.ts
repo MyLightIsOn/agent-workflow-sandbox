@@ -77,15 +77,18 @@ interface WorkflowState {
    * left behind: console, compare columns, stats, memory and audit trail.
    */
   replaceWorkflow: (workflow: { nodes: TypedNode[]; edges: Edge[]; name?: string }) => void;
-  /** Switches every agent in the workflow between mock and live */
-  setAgentsMode: (mode: 'mock' | 'live', agentIds?: string[]) => void;
   /**
-   * Agents waiting for the user to confirm the switch to live (`agentIds`
-   * omitted: every agent). Null when no confirmation is open.
+   * Switches everything that calls a model (agents and LLM judges) between mock
+   * and live: on the given nodes, or on the whole workflow.
    */
-  pendingLive: { agentIds?: string[] } | null;
+  setAgentsMode: (mode: 'mock' | 'live', nodeIds?: string[]) => void;
+  /**
+   * Nodes waiting for the user to confirm the switch to live (`nodeIds`
+   * omitted: the whole workflow). Null when no confirmation is open.
+   */
+  pendingLive: { nodeIds?: string[] } | null;
   /** Switches agents to live, after the cost warning unless it was dismissed for good */
-  requestLive: (agentIds?: string[]) => void;
+  requestLive: (nodeIds?: string[]) => void;
   confirmLive: () => void;
   cancelLive: () => void;
   /** Start a run. The store owns the whole status lifecycle; callers just call this. */
@@ -231,6 +234,35 @@ export function hasFailedNodes(stats: RunStats): boolean {
  */
 let activeRun: { control: { current: ExecutionStatus }; detach: () => void } | null = null;
 
+/**
+ * A node with everything on it that calls a model set to `mode`: an agent, a
+ * router's LLM judge, or a loop's LLM judge break condition. Other nodes are
+ * returned unchanged.
+ */
+export function withModelCallMode(node: TypedNode, mode: 'mock' | 'live'): TypedNode {
+  const data = node.data as Record<string, unknown>;
+  if (node.type === 'agent') return { ...node, data: { ...data, mode } as NodeData };
+  if (node.type === 'router' && data.strategy === 'llm-judge') {
+    return { ...node, data: { ...data, judgeMode: mode } as NodeData };
+  }
+  const condition = data.breakCondition as { type?: string } | undefined;
+  if (node.type === 'loop' && condition?.type === 'llm-judge') {
+    return { ...node, data: { ...data, breakCondition: { ...condition, mode } } as NodeData };
+  }
+  return node;
+}
+
+/** The mode of whatever on this node calls a model, or null if nothing does */
+export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
+  const data = node.data as Record<string, unknown>;
+  if (node.type === 'agent') return (data.mode as 'mock' | 'live' | undefined) ?? 'mock';
+  // An LLM judge saved without a mode always called its model
+  if (node.type === 'router' && data.strategy === 'llm-judge') return (data.judgeMode as 'mock' | 'live' | undefined) ?? 'live';
+  const condition = data.breakCondition as { type?: string; mode?: 'mock' | 'live' } | undefined;
+  if (node.type === 'loop' && condition?.type === 'llm-judge') return condition.mode ?? 'live';
+  return null;
+}
+
 const LIVE_WARNING_KEY = 'liveWarningDismissed';
 
 /** Whether the user ticked "Don't show this again" on the switch-to-live warning */
@@ -283,23 +315,19 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     ),
   })),
 
-  setAgentsMode: (mode, agentIds) => set(state => ({
-    nodes: state.nodes.map(n =>
-      n.type === 'agent' && (!agentIds || agentIds.includes(n.id))
-        ? { ...n, data: { ...n.data, mode } as NodeData }
-        : n
-    ),
+  setAgentsMode: (mode, nodeIds) => set(state => ({
+    nodes: state.nodes.map(n => (!nodeIds || nodeIds.includes(n.id)) ? withModelCallMode(n, mode) : n),
   })),
 
   pendingLive: null,
-  requestLive: (agentIds) => {
-    if (isLiveWarningDismissed()) get().setAgentsMode('live', agentIds);
-    else set({ pendingLive: { agentIds } });
+  requestLive: (nodeIds) => {
+    if (isLiveWarningDismissed()) get().setAgentsMode('live', nodeIds);
+    else set({ pendingLive: { nodeIds } });
   },
   confirmLive: () => {
     const pending = get().pendingLive;
     if (!pending) return;
-    get().setAgentsMode('live', pending.agentIds);
+    get().setAgentsMode('live', pending.nodeIds);
     set({ pendingLive: null });
   },
   cancelLive: () => set({ pendingLive: null }),

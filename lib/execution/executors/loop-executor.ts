@@ -49,6 +49,7 @@ export const loopExecutor: NodeExecutor = {
     context.loopExited[nodeId] = shouldBreak;
 
     const name = data.name || 'Loop';
+    const mockJudge = data.breakCondition?.type === 'llm-judge' && data.breakCondition.mode === 'mock';
 
     if (shouldBreak) {
       const reason = reachedMaxIterations
@@ -76,7 +77,7 @@ export const loopExecutor: NodeExecutor = {
     context.loopIterations[nodeId] = iteration;
     context.emitter.emit({
       type: 'log:append',
-      message: `🔁 ${name}: Iteration ${iteration} of ${maxIterations} - Continuing`,
+      message: `🔁 ${name}: Iteration ${iteration} of ${maxIterations} - Continuing${mockJudge ? ' [MOCK judge: no model call]' : ''}`,
     });
 
     return {

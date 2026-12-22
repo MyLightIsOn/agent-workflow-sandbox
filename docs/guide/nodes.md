@@ -98,6 +98,8 @@ Each route defines a target sentiment (positive, negative, or neutral) and a con
 
 Each route provides a custom prompt that asks an LLM whether the input matches the route's intent. Set a judge model on the router (format: `provider/model-id`). More flexible than keywords but costs tokens on every evaluation.
 
+The judge has its own **Judge mode**. In **Mock** it makes no model call and takes the route set under **Route taken in mock mode**; in **Live** it calls the judge model. A new LLM Judge router starts in mock.
+
 **Strategy: JSON Field**
 
 Each route extracts a specific field from a JSON input using dot-notation (e.g. `user.role`) and compares it to a target value using an operator: equals, contains, gt (greater than), or lt (less than).
@@ -120,7 +122,7 @@ The Loop node repeats a section of the workflow up to a maximum number of iterat
 |---|---|
 | Always | Loop runs exactly Max Iterations times with no early exit |
 | Keyword | Exits early if the loop body's output contains any of the specified keywords. A keyword on a line of its own at the end of the output is removed from what the loop passes on |
-| LLM Judge | Exits early if an LLM evaluates a custom prompt as true (requires model + provider) |
+| LLM Judge | Exits early if an LLM evaluates a custom prompt as true (requires model + provider). In mock **Judge mode** it makes no model call and never breaks |
 
 ## Memory
 
