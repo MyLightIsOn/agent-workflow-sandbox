@@ -22,6 +22,9 @@ const RUN_STATE_FIELDS = [
   'chunks', // chunker: the pieces of the last run's input
 ] as const
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * Removes everything a run leaves behind — execution states, the route a router
  * took, loop counters, branch highlighting — so a saved workflow opens clean.
@@ -32,6 +35,12 @@ export function stripRunState(workflow: { nodes: TypedNode[]; edges: Edge[] }): 
     for (const field of RUN_STATE_FIELDS) delete data[field]
     if (node.type === 'loop') data.currentIteration = 0
     if (node.type === 'result') data.preview = ''
+    // Two settings a run also writes to: the keys a Memory node stored, the decisions reviewers took
+    if (node.type === 'memory' && data.mode !== 'read') data.keys = []
+    if (node.type === 'human-review' && isRecord(data.multiReview) && 'decisions' in data.multiReview) {
+      const { decisions: _decisions, ...settings } = data.multiReview
+      data.multiReview = settings
+    }
     // React Flow bookkeeping that should not travel with the file
     const { selected: _selected, dragging: _dragging, measured: _measured, ...rest } = node as TypedNode & { selected?: boolean; dragging?: boolean; measured?: unknown }
     return { ...rest, data } as TypedNode
@@ -66,6 +75,10 @@ export function withRunStateFrom(
     for (const field of RUN_STATE_FIELDS) if (field in from) data[field] = from[field]
     if (node.type === 'loop' && 'currentIteration' in from) data.currentIteration = from.currentIteration
     if (node.type === 'result' && 'preview' in from) data.preview = from.preview
+    if (node.type === 'memory' && data.mode !== 'read' && from.mode !== 'read' && 'keys' in from) data.keys = from.keys
+    if (node.type === 'human-review' && isRecord(data.multiReview) && isRecord(from.multiReview) && 'decisions' in from.multiReview) {
+      data.multiReview = { ...data.multiReview, decisions: from.multiReview.decisions }
+    }
     return {
       ...node,
       data,

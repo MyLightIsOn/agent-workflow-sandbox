@@ -4,7 +4,7 @@ import { withRunStateFrom } from '@/lib/parseWorkflow';
 
 /** How many steps can be undone; the oldest is dropped past this */
 export const HISTORY_LIMIT = 100;
-/** Edits to one node's settings closer together than this are one step (a burst of typing) */
+/** Edits to one node's settings, or moves of the same nodes, closer together than this are one step */
 export const MERGE_WINDOW_MS = 500;
 
 export interface WorkflowHistory {
@@ -19,26 +19,31 @@ type Store = typeof useWorkflowStore;
 
 const graphOf = (state: Graph): Graph => ({ nodes: state.nodes, edges: state.edges });
 
+const alone = (node: Graph['nodes'][number]): Graph => ({ nodes: [node], edges: [] });
+
 /**
- * The id of the node whose settings are the only difference between two
- * graphs, or null when the change is anything else.
+ * Names an edit that can go on for a while, so the next one like it joins the
+ * same step: typing in one node's settings (`data:<id>`), or nudging the same
+ * nodes with the arrow keys (`move:<ids>`). Null for any other change.
  */
-function editedNode(before: Graph, after: Graph): string | null {
+function continuousEdit(before: Graph, after: Graph): string | null {
   if (before.nodes.length !== after.nodes.length) return null;
   if (!sameGraph({ nodes: [], edges: before.edges }, { nodes: [], edges: after.edges })) return null;
-  let edited: string | null = null;
+  const edited: string[] = [];
+  const moved: string[] = [];
   for (let i = 0; i < before.nodes.length; i++) {
     const from = before.nodes[i];
     const to = after.nodes[i];
     if (from === to) continue;
     if (from.id !== to.id) return null;
-    if (sameGraph({ nodes: [from], edges: [] }, { nodes: [to], edges: [] })) continue;
-    // Anything but `data` (a move, a change of type) is not typing
-    const withNewData = { ...from, data: to.data } as typeof from;
-    if (edited !== null || !sameGraph({ nodes: [withNewData], edges: [] }, { nodes: [to], edges: [] })) return null;
-    edited = to.id;
+    if (sameGraph(alone(from), alone(to))) continue;
+    if (sameGraph(alone({ ...from, data: to.data } as typeof from), alone(to))) edited.push(to.id);
+    else if (sameGraph(alone({ ...from, position: to.position } as typeof from), alone(to))) moved.push(to.id);
+    else return null;
   }
-  return edited;
+  if (edited.length === 1 && moved.length === 0) return `data:${edited[0]}`;
+  if (moved.length > 0 && edited.length === 0) return `move:${moved.join(',')}`;
+  return null;
 }
 
 /**
@@ -56,8 +61,8 @@ export function startWorkflowHistory(store: Store = useWorkflowStore): WorkflowH
   let restoring = false;
   /** True until the end of the tick a step was recorded in: one action can update the store more than once */
   let stepOpen = false;
-  /** The node the last step edited, for merging a burst of typing */
-  let lastEdit: { nodeId: string; at: number } | null = null;
+  /** The continuous edit the last step was, for merging a burst of typing or a held arrow key */
+  let lastEdit: { kind: string; at: number } | null = null;
 
   const publish = () => {
     const canUndo = undoStack.length > 0;
@@ -89,17 +94,17 @@ export function startWorkflowHistory(store: Store = useWorkflowStore): WorkflowH
     }
 
     const now = Date.now();
-    const nodeId = editedNode(committed, next);
-    const moreTyping = nodeId !== null && lastEdit?.nodeId === nodeId && now - lastEdit.at < MERGE_WINDOW_MS;
-    if (!stepOpen && !moreTyping) {
+    const kind = continuousEdit(committed, next);
+    const more = kind !== null && lastEdit?.kind === kind && now - lastEdit.at < MERGE_WINDOW_MS;
+    if (!stepOpen && !more) {
       undoStack.push(committed);
       if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
       stepOpen = true;
       queueMicrotask(() => { stepOpen = false; });
-      lastEdit = nodeId === null ? null : { nodeId, at: now };
+      lastEdit = kind === null ? null : { kind, at: now };
     } else if (lastEdit) {
-      // Part of the step before it. Typing keeps the step open; anything else ends the burst
-      lastEdit = nodeId === lastEdit.nodeId ? { nodeId, at: now } : null;
+      // Part of the step before it. More of the same keeps the burst going; anything else ends it
+      lastEdit = kind === lastEdit.kind ? { kind, at: now } : null;
     }
     redoStack = [];
     committed = next;
