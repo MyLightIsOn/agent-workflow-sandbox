@@ -89,6 +89,12 @@ export interface ExecutionEngine {
    * a UI can show them while the run is still in progress.
    */
   onStart?: (run: { memory: MemoryManager; auditLog: AuditLog }) => void;
+  /**
+   * Current version of a node. The runner works from a snapshot taken at run
+   * start; before retrying a failed node it asks for the node again, so a fix
+   * made while the error prompt was open (new prompt, uploaded file) is used.
+   */
+  getNode?: (nodeId: Id) => TypedNode | undefined;
 }
 
 interface NodeExecutionContext {
@@ -641,7 +647,10 @@ export async function runParallel(
         }
 
         if (action === 'retry') {
-          // Leave the node un-executed: the next wave picks it up again
+          // Leave the node un-executed: the next wave picks it up again, with
+          // whatever was changed on it while the error prompt was open
+          const fresh = engine.getNode?.(nodeId);
+          if (fresh) nodesById[nodeId] = fresh;
           emitter.emit({ type: 'log:append', message: `🔄 Retrying ${nodeName}...` });
         } else {
           // Skip: downstream nodes run without this node's output
