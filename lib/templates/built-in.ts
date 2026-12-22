@@ -330,19 +330,19 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
     node_types: ['prompt', 'tool', 'agent', 'result'],
     buildWorkflow: () => {
       const prompt: TypedNode = {
-        id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 90 },
+        id: crypto.randomUUID(), type: 'prompt', position: { x: 30, y: 48 },
         data: { name: 'Instructions', text: 'Analyze the user data from the API and identify any patterns' },
       } as TypedNode;
       const fetchTool: TypedNode = {
-        id: crypto.randomUUID(), type: 'tool', position: { x: 210, y: 90 },
+        id: crypto.randomUUID(), type: 'tool', position: { x: 30, y: 168 },
         data: { name: 'Fetch Users API', kind: 'http', config: { method: 'GET', url: 'https://jsonplaceholder.typicode.com/users', headers: [] } },
       } as TypedNode;
       const analyst: TypedNode = {
-        id: crypto.randomUUID(), type: 'agent', position: { x: 390, y: 90 },
+        id: crypto.randomUUID(), type: 'agent', position: { x: 210, y: 108 },
         data: { name: 'Data Analyst', model: 'openai/gpt-4o-mini', prompt: 'You fetched the following JSON data from an API:\n\n{{input}}\n\nAnalyze this data and provide:\n1. A brief summary of what the dataset contains\n2. 2-3 interesting observations or patterns\n3. A short conclusion', mode: 'mock', streaming: true },
       } as TypedNode;
       const result: TypedNode = {
-        id: crypto.randomUUID(), type: 'result', position: { x: 570, y: 90 },
+        id: crypto.randomUUID(), type: 'result', position: { x: 390, y: 108 },
         data: { name: 'Analysis', preview: '' },
       } as TypedNode;
       return {
