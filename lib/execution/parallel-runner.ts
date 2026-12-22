@@ -617,7 +617,7 @@ export async function runParallel(
             // The body still runs once, as ordinary downstream nodes
             loopExited[nodeId] = true;
             openLoops.add(nodeId);
-            emitter.emit({ type: 'node:data', nodeId, patch: { executedExit: true } });
+            emitter.emit({ type: 'node:data', nodeId, patch: { executedExit: true, exitReason: 'no-return' } });
           } else if (!loopExited[nodeId]) {
             // Run the body (again), then come back to this loop node
             resetLoopBody(nodeId);
