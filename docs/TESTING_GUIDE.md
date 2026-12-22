@@ -166,7 +166,7 @@ Same setup as Test 8, but click **Skip** instead.
 **Expected:**
 - Console: `⏭️ Skipped [name].`
 - That node stays red; execution continues to the next node
-- Downstream nodes receive no input from the skipped node
+- Downstream nodes receive no input from the skipped node; one with no other input is not run (`⏭️ [name] not run: nothing reached it.`)
 
 ---
 

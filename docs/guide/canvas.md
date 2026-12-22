@@ -55,10 +55,10 @@ An agent whose provider has no key says so under its model. An agent whose model
 
 ## Error recovery
 
-When a node fails, the run waits and an **error panel** appears in the corner of the canvas with three options. The canvas and the properties panel stay usable while it is open, so you can fix the failed node first.
+When a node fails, the run waits and an **error panel** appears in the corner of the canvas with three options. The canvas and the properties panel stay usable while it is open, so you can fix the failed node first. If the panel covers something, drag it by its header.
 
 - **Retry**: re-execute the failed node as it is now (after fixing a prompt, choosing another model or uploading a file)
-- **Skip**: leave the node in an error state and continue with downstream nodes
+- **Skip**: leave the node in an error state and continue with downstream nodes. A node left with no input at all is not run (the console says so), so a live agent is not paid to read nothing; a node that has another input still runs
 - **Abort**: cancel the entire run and reset all nodes to idle
 
 A run in which a node failed and was skipped is recorded in History as `error`, not `completed`, and its console ends with "Done with 1 skipped error" in place of "Done". A Result node that the skip left with nothing to show says "No input received" and does not turn green. Time spent waiting at the error panel, or paused, is not counted in the run's duration in History.

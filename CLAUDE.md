@@ -238,12 +238,12 @@ The console (`components/console/index.tsx`) implements smart auto-scrolling:
 
 ### Error Recovery Flow
 1. When node execution throws error, set `executionState: 'error'` and `executionError: message`
-2. Call `setCurrentError({ nodeId, nodeName, message })` to show the error panel (`components/error-dialog.tsx`). It is not modal: the canvas and properties panel stay usable while the run waits
+2. Call `setCurrentError({ nodeId, nodeName, message })` to show the error panel (`components/error-dialog.tsx`). It is not modal: the canvas and properties panel stay usable while the run waits, and it can be dragged by its header off a node it covers
 3. The runner emits `error-recovery:request` and waits on `errorRecoveryAction.current` (compare mode uses `errorPolicy: 'skip'` and never asks)
 4. The error dialog sets `errorRecoveryAction.current`
 5. Handle action:
    - **retry**: The node is left un-executed and the next wave runs it again. The runner works from a snapshot of the nodes, so it first asks `engine.getNode` for the node as it is now
-   - **skip**: Leave node in 'error', continue to next node
+   - **skip**: Leave node in 'error', continue to next node. A downstream node left with no input at all is not run (`isStarved` in the runner); a Result still runs and reports that nothing reached it
    - **abort**: Reset all nodes, exit execution loop
 
 ### State Update Batching
