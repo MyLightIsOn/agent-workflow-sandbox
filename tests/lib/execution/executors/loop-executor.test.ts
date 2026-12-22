@@ -5,7 +5,7 @@ import { MemoryManager } from '@/lib/execution/memory-manager';
 import { AuditLog } from '@/lib/execution/audit-log';
 import type { ExecutorContext } from '@/lib/execution/node-executor';
 
-import '@/lib/execution/executors/loop-executor';
+import { stripStopWord } from '@/lib/execution/executors/loop-executor';
 
 function makeContext(overrides?: Partial<ExecutorContext>): ExecutorContext {
   return {
@@ -165,5 +165,21 @@ describe('loop-executor', () => {
     });
 
     expect(result.dataPatch?.executedExit).toBe(true);
+  });
+});
+
+describe('stripStopWord', () => {
+  it('removes a stop word on a line of its own at the end', () => {
+    expect(stripStopWord('Final copy.\n\nAPPROVED', ['APPROVED'])).toBe('Final copy.');
+    expect(stripStopWord('Final copy.\n**Approved.**\n', ['APPROVED'])).toBe('Final copy.');
+  });
+
+  it('leaves a stop word inside the text alone', () => {
+    expect(stripStopWord('This draft is APPROVED by legal.', ['APPROVED'])).toBe('This draft is APPROVED by legal.');
+    expect(stripStopWord('APPROVED', ['APPROVED'])).toBe('APPROVED');
+  });
+
+  it('respects case sensitivity', () => {
+    expect(stripStopWord('Copy\napproved', ['APPROVED'], true)).toBe('Copy\napproved');
   });
 });
