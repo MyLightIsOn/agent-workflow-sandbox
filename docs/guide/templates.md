@@ -4,7 +4,7 @@ Visit the **Templates** page to load any of the pre-built workflows below. Each 
 
 **Save as Template** in the toolbar stores the current workflow, with a name and description, under your own templates on the same page.
 
-The built-in agents use `openai/gpt-4o-mini` in mock mode. Switch an agent to Live (and pick another model if you like) to run it for real.
+The built-in agents start in mock mode, on the [default model](canvas.md#default-model) for the API keys you have: with only an Anthropic key, for example, they load with Claude Haiku 4.5. To run a template for real, switch **Mock / Live** next to the Run button to **Live**; it sets every agent in the workflow at once.
 
 | Template | Nodes | Demonstrates |
 |---|---|---|

@@ -1,3 +1,4 @@
+import { getDefaultModel } from '@/lib/providers/default-model';
 import React from "react";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -36,11 +37,12 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
       };
       onChange({ breakCondition: condition });
     } else if (type === 'llm-judge') {
+      const [defaultProvider, defaultModel] = getDefaultModel().split('/', 2);
       const condition: LLMJudgeBreakCondition = {
         type: 'llm-judge',
         prompt: '',
-        model: 'gpt-4o-mini',
-        provider: 'openai'
+        model: defaultModel,
+        provider: defaultProvider
       };
       onChange({ breakCondition: condition });
     }

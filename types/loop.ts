@@ -57,7 +57,7 @@ export interface KeywordBreakCondition {
 export interface LLMJudgeBreakCondition {
   type: 'llm-judge';
   prompt: string; // Prompt asking LLM if loop should break
-  model: string; // Model to use for judging (e.g., "gpt-4o-mini")
+  model: string; // Model to use for judging (e.g., "gpt-6-luna")
   provider: string; // Provider name (e.g., "openai")
 }
 

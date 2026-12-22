@@ -20,7 +20,7 @@ At least one key is needed to test live execution. Mock mode tests require no ke
 
 | Provider | Where to get it | Cost per test |
 |----------|----------------|---------------|
-| OpenAI | platform.openai.com/api-keys | ~$0.001 (gpt-4o-mini) |
+| OpenAI | platform.openai.com/api-keys | ~$0.001 (gpt-6-luna) |
 | Anthropic | console.anthropic.com | ~$0.003 (claude-haiku-4-5) |
 | Google AI | aistudio.google.com | Free tier available |
 | Ollama | ollama.ai (local install) | Free |
@@ -95,7 +95,7 @@ All nodes cycle through states: **neutral (idle) → purple striped outline (exe
 2. Build: **Prompt → Agent → Result**
 3. Set the Prompt text to: `"Explain recursion in one paragraph."`
 4. Configure Agent:
-   - Model: `openai/gpt-4o-mini`
+   - Model: `openai/gpt-6-luna`
    - Mode: **Live**
    - Streaming: **on**
 5. Click **Run ▶**
@@ -147,7 +147,7 @@ Same workflow as Test 4, but uncheck **Streaming** on the agent.
 ### Test 8: Retry After Error
 
 1. Open Settings, set an intentionally invalid OpenAI key
-2. Build: **Agent (live, gpt-4o-mini) → Result**
+2. Build: **Agent (live, gpt-6-luna) → Result**
 3. Click **Run ▶**
 4. Error dialog appears — do **not** click anything yet
 5. Go to Settings, fix the API key
@@ -456,7 +456,7 @@ When review panel appears, approve with 2 of the 3 reviewers.
 
 1. Click **Compare** in the toolbar (turns active)
 2. A second row of controls appears — configure two providers:
-   - Provider 1: `openai/gpt-4o-mini`
+   - Provider 1: `openai/gpt-6-luna`
    - Provider 2: `anthropic/claude-haiku-4-5` (or any second model)
 3. Build a simple **Prompt → Agent → Result** workflow
 4. Click **Run ▶**

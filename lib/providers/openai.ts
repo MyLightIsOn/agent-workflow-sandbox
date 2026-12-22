@@ -36,19 +36,43 @@ class OpenAIProvider implements ModelProvider {
   }
 
   /**
+   * Makes a request with the caller's temperature where the model takes one.
+   * Reasoning models only run at their default temperature and answer anything
+   * else with a 400. Models known to do so (`fixedTemperature`) are never sent
+   * one; any other model that rejects it is asked again without it.
+   */
+  private async withTemperature<T>(
+    params: CompletionParams,
+    request: (temperature: number | undefined) => Promise<T>,
+  ): Promise<T> {
+    const fixed = this.models.find((m) => m.id === params.model)?.fixedTemperature;
+    if (fixed || params.temperature === undefined) return request(undefined);
+    try {
+      return await request(params.temperature);
+    } catch (error: unknown) {
+      const rejected = error instanceof Error && 'status' in error &&
+        (error as { status: number }).status === 400 && /temperature/i.test(error.message);
+      if (!rejected) throw error;
+      console.warn(`[openai] ${params.model} does not accept temperature ${params.temperature}; retrying at its default.`);
+      return request(undefined);
+    }
+  }
+
+  /**
    * Request a non-streaming completion from OpenAI.
    */
   async complete(params: CompletionParams): Promise<CompletionResponse> {
     const client = this.createClient(params.apiKey);
 
     try {
-      const response = await client.chat.completions.create({
+      const response = await this.withTemperature(params, (temperature) => client.chat.completions.create({
         model: params.model,
         messages: params.messages,
-        temperature: params.temperature,
-        max_tokens: params.maxTokens,
+        temperature,
+        // `max_tokens` is rejected by current models
+        max_completion_tokens: params.maxTokens,
         stream: false,
-      }, { signal: params.signal });
+      }, { signal: params.signal }));
 
       const content = response.choices[0]?.message?.content || "";
       const usage: TokenUsage = {
@@ -75,14 +99,15 @@ class OpenAIProvider implements ModelProvider {
     const client = this.createClient(params.apiKey);
 
     try {
-      const stream = await client.chat.completions.create({
+      const stream = await this.withTemperature(params, (temperature) => client.chat.completions.create({
         model: params.model,
         messages: params.messages,
-        temperature: params.temperature,
-        max_tokens: params.maxTokens,
+        temperature,
+        // `max_tokens` is rejected by current models
+        max_completion_tokens: params.maxTokens,
         stream: true,
         stream_options: { include_usage: true },
-      }, { signal: params.signal });
+      }, { signal: params.signal }));
 
       let totalUsage: TokenUsage | undefined;
 

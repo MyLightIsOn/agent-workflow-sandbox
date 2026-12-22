@@ -92,7 +92,7 @@ export const initialWorkflowState = {
   runAuditLog: null as AuditLog | null,
   compareMode: false,
   compareProviders: [
-    { model: 'openai/gpt-4o', displayName: 'GPT-4o', isLocked: false },
+    { model: 'openai/gpt-6.2-sol', displayName: 'GPT-6.2 Sol', isLocked: false },
     { model: 'anthropic/claude-sonnet-4-6', displayName: 'Claude Sonnet 4.6', isLocked: false },
   ] as CompareProvider[],
   compareLogs: [[], []] as string[][],

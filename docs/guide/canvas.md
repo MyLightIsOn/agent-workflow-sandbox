@@ -37,6 +37,16 @@ The console auto-scrolls to follow new output. If you manually scroll up while a
 
 The **Memory** tab shows the values a run stored and how they changed. The **Audit trail** tab lists router decisions, human reviews and memory writes, and can export them as JSON. Both cover the current page session only.
 
+## Mock and live
+
+Every agent runs in mock mode (a canned reply, no API call) or live mode (a real call that costs money). Set it per agent in the properties panel, or use the **Mock / Live** switch next to the Run button to set every agent in the workflow at once. The switch shows neither option selected when agents differ.
+
+## Default model
+
+Built-in templates and new agents start with a default model: the inexpensive model of the first provider you have a key for (OpenAI: GPT-6 Luna, Anthropic: Claude Haiku 4.5, Google: Gemini 2.5 Flash, tried in that order). To prefer one provider, choose it under **Default model** in Settings. Workflows you saved or imported keep the models they were saved with.
+
+An agent whose provider has no key says so under its model. An agent whose model is no longer in the list (a saved workflow that names a retired model) shows a warning; choose another model before running it live.
+
 ## Error recovery
 
 When a node fails, the run waits and an **error panel** appears in the corner of the canvas with three options. The canvas and the properties panel stay usable while it is open, so you can fix the failed node first.
