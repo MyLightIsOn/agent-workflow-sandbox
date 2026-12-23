@@ -1,5 +1,7 @@
 # API keys
 
+> **On the demo site:** there is no Settings button and no key is used, because every agent runs in mock mode. See [the demo site](canvas.md#the-demo-site).
+
 To run live LLM calls, click the **Settings** button in the toolbar (the row that also contains Run, Export JSON, and Import JSON). Enter your API keys for any providers you want to use:
 
 | Provider | Where to get a key |
