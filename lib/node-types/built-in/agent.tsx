@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { isDemo } from '@/lib/demo';
 import { ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -78,41 +79,50 @@ function AgentPropertiesInner({
             This model is not in the app&apos;s list. It may have been retired by the provider; choose another before running live.
           </div>
         )}
-        {missingKey && (
+        {missingKey && !isDemo() && (
           <div className={`text-[11px] ${mode === 'live' ? 'text-warning' : 'text-muted-foreground/80'}`}>
             No API key for {currentProvider}. {mode === 'live' ? 'This agent will fail until one is added in Settings.' : 'Add one in Settings to run this agent live.'}
           </div>
         )}
       </div>
 
-      <div className="grid gap-1.5">
-        <label className="text-xs text-muted-foreground">Mode</label>
-        <div className="grid h-8 grid-cols-2 rounded-md border border-input p-0.5" role="radiogroup" aria-label="Mode">
-          {(['mock', 'live'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => {
-                // Going live costs money: the store asks first (see LiveConfirmDialog)
-                if (m === 'live' && mode !== 'live' && selectedId) requestLive([selectedId]);
-                else if (m !== 'live') onChange({ mode: m });
-              }}
-              className={`rounded text-xs font-medium capitalize transition-colors ${
-                mode === m
-                  ? m === 'live' ? 'bg-success/15 text-success' : 'bg-accent text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {m}
-            </button>
-          ))}
+      {isDemo() ? (
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Mode</label>
+          <div className="text-[11px] text-muted-foreground/80">
+            Mock: returns a scripted reply. The demo calls no model.
+          </div>
         </div>
-        <div className="text-[11px] text-muted-foreground/80">
-          {mode === 'live' ? 'Calls the provider API and tracks cost.' : 'Returns a canned response. No API calls.'}
+      ) : (
+        <div className="grid gap-1.5">
+          <label className="text-xs text-muted-foreground">Mode</label>
+          <div className="grid h-8 grid-cols-2 rounded-md border border-input p-0.5" role="radiogroup" aria-label="Mode">
+            {(['mock', 'live'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => {
+                  // Going live costs money: the store asks first (see LiveConfirmDialog)
+                  if (m === 'live' && mode !== 'live' && selectedId) requestLive([selectedId]);
+                  else if (m !== 'live') onChange({ mode: m });
+                }}
+                className={`rounded text-xs font-medium capitalize transition-colors ${
+                  mode === m
+                    ? m === 'live' ? 'bg-success/15 text-success' : 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className="text-[11px] text-muted-foreground/80">
+            {mode === 'live' ? 'Calls the provider API and tracks cost.' : 'Returns a canned response. No API calls.'}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="grid gap-1.5">
         <label className="flex items-center gap-2 cursor-pointer">

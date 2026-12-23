@@ -835,6 +835,27 @@ Navigate to `/templates` with an empty canvas.
 
 ---
 
+### Test 67: Demo Build
+
+Build and start with the demo flag: `NEXT_PUBLIC_DEMO=1 pnpm build`, then `NEXT_PUBLIC_DEMO=1 pnpm start`. Use a browser profile that has not seen the site. Run `pnpm build` again afterwards so the build on disk is not the demo.
+
+1. Open the editor
+2. Look at the nav bar and the toolbar
+3. Load **Web Search Pipeline** from Templates and press Run
+4. Select the agent, then a router with the LLM judge strategy
+5. Import a workflow file that has a live agent
+6. Open `/history` and `/api/runs/stats` by address
+
+**Expected:**
+1. The welcome dialog says this is the demo site and that no model is called
+2. A "Demo" badge; no History link, Save as Template, Compare, Settings or Mock / Live switch
+3. The run finishes with "Done"; the search step shows sample results that say they are made up
+4. Mode is shown as text ("Mock"), with nothing to switch
+5. The agent shows "mock" on the canvas
+6. The page says history is not available in the demo; the API answers 404
+
+---
+
 ## Checklist
 
 ### Core Setup
@@ -928,3 +949,4 @@ Navigate to `/templates` with an empty canvas.
 - [ ] Test 64: Save Template Disabled State
 - [ ] Test 65: Saved Workflows
 - [ ] Test 66: Undo and Redo
+- [ ] Test 67: Demo Build

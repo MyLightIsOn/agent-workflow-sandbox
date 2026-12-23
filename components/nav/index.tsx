@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { isDemo } from '@/lib/demo'
 
 const LINKS = [
   { href: '/', label: 'Editor' },
@@ -24,6 +25,8 @@ function LogoMark() {
 
 export function Nav() {
   const pathname = usePathname()
+  // The demo keeps no run history
+  const links = isDemo() ? LINKS.filter(link => link.href !== '/history') : LINKS
 
   return (
     <nav className="flex h-12 shrink-0 items-center gap-8 border-b border-border bg-card px-4">
@@ -33,8 +36,16 @@ export function Nav() {
           agent-workflow<span className="text-muted-foreground font-normal">-sandbox</span>
         </span>
       </Link>
+      {isDemo() && (
+        <span
+          className="-ml-5 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info"
+          title="This is the public demo: agents run in mock mode and no model is called"
+        >
+          Demo
+        </span>
+      )}
       <div className="flex h-full items-center gap-1">
-        {LINKS.map(({ href, label }) => {
+        {links.map(({ href, label }) => {
           const active = href === '/' ? pathname === '/' : pathname?.startsWith(href)
           return (
             <Link

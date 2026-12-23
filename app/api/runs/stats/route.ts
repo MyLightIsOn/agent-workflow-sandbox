@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
+import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { getRunStats, getRunTrend, getModelUsage } from '@/lib/db/runs-repo';
 
 export async function GET() {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   try {
     const db = getDb();
     const stats = getRunStats(db);

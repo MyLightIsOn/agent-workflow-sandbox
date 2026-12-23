@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { listTemplates, insertTemplate, type TemplateRow } from '@/lib/db/templates-repo';
 
 export async function GET() {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   try {
     const templates = listTemplates(getDb());
     return NextResponse.json({ templates });
@@ -21,6 +24,8 @@ interface CreateTemplateBody {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   let body: CreateTemplateBody;
   try {
     body = await req.json();

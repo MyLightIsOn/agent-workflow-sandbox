@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { isDemo } from '@/lib/demo';
 
 let _db: Database.Database | null = null;
 
@@ -45,6 +46,8 @@ export function migrate(db: Database.Database): void {
  * Server-only — never import this in client components.
  */
 export function getDb(): Database.Database {
+  // The routes answer before they get here; this is the backstop
+  if (isDemo()) throw new Error('There is no database in the demo');
   if (_db) return _db;
 
   const dataDir = path.join(process.cwd(), 'data');

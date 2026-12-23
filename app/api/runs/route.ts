@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { listRuns, countRuns, insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 
 export async function GET(req: NextRequest) {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   const { searchParams } = req.nextUrl;
   const status = searchParams.get('status') ?? undefined;
   const search = searchParams.get('search') ?? undefined;
@@ -38,6 +41,8 @@ interface CreateRunBody {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   let body: CreateRunBody;
   try {
     body = await req.json();

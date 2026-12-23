@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { getRunById } from '@/lib/db/runs-repo';
 
@@ -6,6 +7,8 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   const { id } = await params;
   try {
     const run = getRunById(getDb(), id);

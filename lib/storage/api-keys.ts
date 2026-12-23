@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo';
 /**
  * API key storage utilities.
  * Priority: environment variable > localStorage
@@ -59,6 +60,8 @@ export function isEnvKey(provider: string): boolean {
  * @returns The API key string, or empty string if not found
  */
 export function getApiKey(provider: string): string {
+  // The demo calls no model, whatever is in the build or the browser
+  if (isDemo()) return '';
   const envKey = getEnvApiKey(provider);
   if (envKey) return envKey;
   if (typeof window === 'undefined') return '';

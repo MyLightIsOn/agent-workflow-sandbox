@@ -2,11 +2,13 @@
 
 A visual editor for building multi-agent AI workflows, running them, and comparing how different models handle them.
 
+**[Try the demo](https://agent-workflow-sandbox.vercel.app)** in your browser: load a template and press Run. The demo runs in mock mode only, so no model is called; for real models, run it on your own machine as described below.
+
 ![The editor with a workflow that has just run](docs/screenshot.png)
 
 You drag nodes onto a canvas, connect them, and press Run. Agents call OpenAI, Anthropic, Google AI or a local Ollama model. Without any API keys, every agent runs in mock mode, so you can try the whole thing for free.
 
-This is a personal project. It runs on your own machine and is not a hosted product.
+This is a personal project. Apart from the mock-mode demo, it runs on your own machine and is not a hosted product.
 
 ## What it does
 

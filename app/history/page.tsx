@@ -5,6 +5,7 @@ import { TrendCharts } from '@/components/history/trend-charts';
 import { RunTable } from '@/components/history/run-table';
 import { RunDetailDrawer } from '@/components/history/run-detail-drawer';
 import { ImportButton } from '@/components/history/import-button';
+import { isDemo, REPO_URL } from '@/lib/demo';
 
 interface StatsResponse {
   total: number;
@@ -28,7 +29,27 @@ const EMPTY_STATS: StatsResponse = {
   models: [],
 };
 
+/** The demo saves no runs: the address still works, and says why it is empty */
+function DemoNotice() {
+  return (
+    <div className="px-6 py-8 max-w-6xl mx-auto space-y-2">
+      <h1 className="text-xl font-semibold tracking-tight text-foreground">Run History</h1>
+      <p className="text-[13px] text-muted-foreground">
+        Run history is not available in the demo. To keep a record of every run, with timing and cost,{' '}
+        <a href={REPO_URL} className="text-primary hover:underline" target="_blank" rel="noreferrer">
+          run the app on your own machine
+        </a>
+        .
+      </p>
+    </div>
+  );
+}
+
 export default function HistoryPage() {
+  return isDemo() ? <DemoNotice /> : <History />;
+}
+
+function History() {
   const [stats, setStats] = useState<StatsResponse>(EMPTY_STATS);
   const [statsLoading, setStatsLoading] = useState(true);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);

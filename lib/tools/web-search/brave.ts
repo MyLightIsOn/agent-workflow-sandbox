@@ -2,6 +2,7 @@
 import type { Tool, ToolResult } from "../base";
 import type { WebSearchConfig } from "@/types/tool";
 import { htmlToPlainText } from "./plain-text";
+import { isDemo } from "@/lib/demo";
 
 interface SearchResult {
   title: string;
@@ -17,6 +18,20 @@ export function formatResults(results: SearchResult[]): string {
     .join("\n\n");
 }
 
+/** What a search returns in the demo, which has no search key: made up, and says so */
+function sampleResults(query: string): ToolResult {
+  const output = [
+    `Sample results for "${query}". Web search is off in the demo, so these are made up.`,
+    "",
+    formatResults([
+      { title: "Example result one", url: "https://example.com/one", snippet: `A placeholder for the first page a search for "${query}" would return.` },
+      { title: "Example result two", url: "https://example.com/two", snippet: "A placeholder for the second result." },
+      { title: "Example result three", url: "https://example.com/three", snippet: "A placeholder for the third result." },
+    ]),
+  ].join("\n");
+  return { success: true, output, summary: "sample results (demo)", metadata: { resultCount: 3, query } };
+}
+
 export const braveSearchTool: Tool = {
   id: "web-search",
   name: "Web Search",
@@ -25,6 +40,7 @@ export const braveSearchTool: Tool = {
   async execute(input: string, config: unknown): Promise<ToolResult> {
     const cfg = config as WebSearchConfig;
     const query = input.trim() || "general search";
+    if (isDemo()) return sampleResults(query);
 
     try {
       const response = await fetch("/api/search", {

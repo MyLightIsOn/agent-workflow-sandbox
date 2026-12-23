@@ -1,5 +1,6 @@
 'use client';
 import { getDefaultModel } from '@/lib/providers/default-model';
+import { isDemo } from '@/lib/demo';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
@@ -37,7 +38,14 @@ export default function TemplatesPage() {
   const workflowName = useWorkflowStore((s) => s.workflowName);
   const router = useRouter();
 
+  // Saved templates live in the server's database, which the demo does not have
+  const demo = isDemo();
+
   const fetchUserTemplates = useCallback(() => {
+    if (demo) {
+      setLoading(false);
+      return () => {};
+    }
     const controller = new AbortController();
     setLoading(true);
     fetch('/api/templates', { signal: controller.signal })
@@ -46,7 +54,7 @@ export default function TemplatesPage() {
       .catch((err) => { if (err.name !== 'AbortError') console.error(err); })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, []);
+  }, [demo]);
 
   useEffect(() => {
     const cancel = fetchUserTemplates();
@@ -93,15 +101,15 @@ export default function TemplatesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Workflow Templates</h1>
-          <p className="text-[13px] text-muted-foreground mt-0.5">Start from a built-in template or one you&apos;ve saved</p>
+          <p className="text-[13px] text-muted-foreground mt-0.5">{demo ? 'Start from a built-in template' : <>Start from a built-in template or one you&apos;ve saved</>}</p>
         </div>
-        <button
+        {!demo && <button
           onClick={() => setSaveOpen(true)}
           disabled={nodes.length === 0}
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/25%)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Save Current Workflow
-        </button>
+        </button>}
       </div>
 
       {/* Built-in templates */}
@@ -122,7 +130,7 @@ export default function TemplatesPage() {
       </section>
 
       {/* User templates */}
-      <section>
+      {!demo && <section>
         <h2 className="eyebrow mb-3">My Templates</h2>
         {loading ? (
           <p className="text-sm text-muted-foreground/70">Loading…</p>
@@ -155,7 +163,7 @@ export default function TemplatesPage() {
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       <SaveTemplateModal
         open={saveOpen}

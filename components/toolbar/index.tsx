@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { Button } from "../ui/button";
 import type { ExecutionStatus } from "@/lib/execution/parallel-runner";
+import { isDemo } from "@/lib/demo";
 
 function Divider() {
   return <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />;
@@ -59,6 +60,8 @@ function ToolBar({
   const isRunning = executionStatus === 'running';
   const isPaused = executionStatus === 'paused';
   const isIdle = executionStatus === 'idle' || executionStatus === 'cancelled';
+  // The demo runs in mock mode only and keeps nothing on the server
+  const demo = isDemo();
 
   return (
     <div className="flex items-center gap-0.5">
@@ -105,14 +108,16 @@ function ToolBar({
       <Button variant="ghost" onClick={onExport}>
         <Download /> Export JSON
       </Button>
-      <Button
-        variant="ghost"
-        onClick={onSaveAsTemplate}
-        disabled={!canSaveAsTemplate}
-        title={canSaveAsTemplate ? 'Save current workflow as a template' : 'Add nodes to the canvas first'}
-      >
-        <BookmarkPlus /> Save as Template
-      </Button>
+      {!demo && (
+        <Button
+          variant="ghost"
+          onClick={onSaveAsTemplate}
+          disabled={!canSaveAsTemplate}
+          title={canSaveAsTemplate ? 'Save current workflow as a template' : 'Add nodes to the canvas first'}
+        >
+          <BookmarkPlus /> Save as Template
+        </Button>
+      )}
       <Button variant="ghost" onClick={onClear} title="Remove every node from the canvas">
         <Trash2 /> Clear
       </Button>
@@ -120,27 +125,31 @@ function ToolBar({
       <Divider />
 
       {/* Views */}
-      <Button
-        variant="ghost"
-        onClick={onToggleCompare}
-        aria-pressed={compareMode}
-        className={compareMode ? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary' : ''}
-        title="Run the same workflow against several models side by side"
-      >
-        <Columns2 /> Compare
-      </Button>
+      {!demo && (
+        <Button
+          variant="ghost"
+          onClick={onToggleCompare}
+          aria-pressed={compareMode}
+          className={compareMode ? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary' : ''}
+          title="Run the same workflow against several models side by side"
+        >
+          <Columns2 /> Compare
+        </Button>
+      )}
       <Button variant="ghost" disabled={!statsAvailable} onClick={onStatsToggle} title="Run stats">
         <Activity /> Stats
       </Button>
-      <Button variant="ghost" size="icon" onClick={onSettings} title="Settings" aria-label="Settings">
-        <Settings />
-      </Button>
+      {!demo && (
+        <Button variant="ghost" size="icon" onClick={onSettings} title="Settings" aria-label="Settings">
+          <Settings />
+        </Button>
+      )}
 
       <Divider />
 
       {/* Run controls */}
       <div className="flex items-center gap-1.5 pl-1">
-        {agentsMode && (
+        {agentsMode && !demo && (
           <div
             role="radiogroup"
             aria-label="Mode for all agents"

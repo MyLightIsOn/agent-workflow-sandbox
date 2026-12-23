@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 
@@ -22,6 +23,8 @@ interface ImportPayload {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   let payload: ImportPayload;
   try {
     payload = await req.json();
