@@ -74,7 +74,7 @@ function AgentPropertiesInner({
             </optgroup>
           ))}
         </select>
-        {unlisted && (
+        {unlisted && !isDemo() && (
           <div className="text-[11px] text-warning">
             This model is not in the app&apos;s list. It may have been retired by the provider; choose another before running live.
           </div>

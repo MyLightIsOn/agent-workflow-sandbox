@@ -1,4 +1,5 @@
 import { registerNodeExecutor } from '../node-executor';
+import { isDemo } from '@/lib/demo';
 import { pickMockResponse } from '../mock-responses';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult, ExecutorContext } from '../node-executor';
 import type { AgentData } from '@/types/agent';
@@ -88,7 +89,8 @@ export const agentExecutor: NodeExecutor = {
   async execute(input: NodeExecutionInput): Promise<NodeExecutionResult> {
     const data = input.nodeData as AgentData;
     const { context, inputs, nodeId } = input;
-    const mode = data.mode || 'mock';
+    // The store sets every agent to mock in the demo; this is the backstop
+    const mode = isDemo() ? 'mock' : data.mode || 'mock';
     const agentName = data.name || 'Agent';
     const modelStr = context.options?.providerOverride ?? data.model ?? 'model';
 
@@ -109,7 +111,9 @@ export const agentExecutor: NodeExecutor = {
       const callIndex = context.mockCalls?.[nodeId] ?? 0;
       if (context.mockCalls) context.mockCalls[nodeId] = callIndex + 1;
       const output = pickMockResponse(data.mockResponses, callIndex)
-        ?? `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties, or switch to Live for a real answer.]`;
+        ?? (isDemo()
+          ? `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties.]`
+          : `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties, or switch to Live for a real answer.]`);
       writeMemory(data, nodeId, output, context);
       context.emitter.emit({
         type: 'log:append',

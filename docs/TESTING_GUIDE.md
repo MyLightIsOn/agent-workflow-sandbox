@@ -837,7 +837,7 @@ Navigate to `/templates` with an empty canvas.
 
 ### Test 67: Demo Build
 
-Build and start with the demo flag: `NEXT_PUBLIC_DEMO=1 pnpm build`, then `NEXT_PUBLIC_DEMO=1 pnpm start`. Use a browser profile that has not seen the site. Run `pnpm build` again afterwards so the build on disk is not the demo.
+Build and start with the demo flag: `NEXT_PUBLIC_DEMO=1 pnpm build`, then `NEXT_PUBLIC_DEMO=1 pnpm start`. The build stops if a provider key is set in `.env.local`; move the file aside first. Use a browser profile that has not seen the site. Run `pnpm build` again afterwards so the build on disk is not the demo.
 
 1. Open the editor
 2. Look at the nav bar and the toolbar

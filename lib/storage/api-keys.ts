@@ -1,4 +1,4 @@
-import { isDemo } from '@/lib/demo';
+import { isDemo } from '../demo';
 /**
  * API key storage utilities.
  * Priority: environment variable > localStorage

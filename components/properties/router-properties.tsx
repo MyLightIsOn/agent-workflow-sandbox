@@ -1,4 +1,5 @@
 import React from "react";
+import { isDemo } from '@/lib/demo';
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
@@ -120,7 +121,7 @@ export function RouterProperties({
             : data.strategy === 'sentiment'
             ? 'Route based on sentiment classification'
             : data.strategy === 'llm-judge'
-            ? 'Route based on LLM classification (requires API key)'
+            ? (isDemo() ? 'Route based on LLM classification (in the demo, the route picked for mock runs)' : 'Route based on LLM classification (requires API key)')
             : 'Route based on JSON field value comparison'}
         </div>
       </div>
