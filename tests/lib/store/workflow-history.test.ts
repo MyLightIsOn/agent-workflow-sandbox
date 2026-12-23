@@ -274,6 +274,29 @@ describe('grouping', () => {
     expect(dataOf('b').text).toBe('');
   });
 
+  it('does not merge a change to another setting of the same node', async () => {
+    open([node('a', 'agent', { prompt: '', model: 'one' })]); await tick();
+    getStore().updateNodeData('a', { prompt: 'x' } as never); await tick();
+    getStore().updateNodeData('a', { prompt: 'xy' } as never); await tick();
+    getStore().updateNodeData('a', { model: 'two' } as never); await tick();
+
+    h.undo();
+    expect(dataOf('a')).toMatchObject({ prompt: 'xy', model: 'one' });
+    h.undo();
+    expect(dataOf('a')).toMatchObject({ prompt: '', model: 'one' });
+    expect(h.undo()).toBe(false);
+  });
+
+  it('does not merge typing into a field after typing in another', async () => {
+    open([node('a', 'agent', { prompt: '', systemPrompt: '' })]); await tick();
+    getStore().updateNodeData('a', { prompt: 'x' } as never); await tick();
+    getStore().updateNodeData('a', { systemPrompt: 'y' } as never); await tick();
+    getStore().updateNodeData('a', { systemPrompt: 'yz' } as never); await tick();
+
+    h.undo();
+    expect(dataOf('a')).toMatchObject({ prompt: 'x', systemPrompt: '' });
+  });
+
   it('does not merge typing into the step that added the node', async () => {
     getStore().setNodes([node('a', 'prompt', { text: '' })]); await tick();
     getStore().updateNodeData('a', { text: 'x' } as never); await tick();

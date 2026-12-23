@@ -27,9 +27,11 @@ function isTextField(target: unknown): boolean {
  * Shift+Cmd/Ctrl+Z and Ctrl+Y redo. Null for anything else, and while the
  * cursor is in a text field, where the key press belongs to the field. A
  * dropdown or checkbox keeps focus after a click but has no undo of its own,
- * so there the shortcut acts on the workflow.
+ * so there the shortcut acts on the workflow. Null too while a dialog covers
+ * the canvas: the workflow should not change behind it.
  */
-export function undoShortcut(event: ShortcutEvent): 'undo' | 'redo' | null {
+export function undoShortcut(event: ShortcutEvent, { modalOpen = false } = {}): 'undo' | 'redo' | null {
+  if (modalOpen) return null;
   if (event.altKey || !(event.metaKey || event.ctrlKey)) return null;
   if (isTextField(event.target)) return null;
   const key = event.key.toLowerCase();
