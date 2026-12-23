@@ -1,5 +1,7 @@
 # Run history and stats
 
+> **On the demo site:** runs are not saved and there is no History page. The Stats panel still works. See [the demo site](canvas.md#the-demo-site).
+
 After a run, **Stats** in the toolbar opens a panel with latency, token counts and cost per node.
 
 Every single (non-compare) run is saved automatically. The **History** page shows:

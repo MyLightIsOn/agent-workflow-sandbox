@@ -30,6 +30,10 @@ const components: Components = {
   p: ({ children }) => <p className="mt-3 text-[14px] leading-relaxed text-foreground/85">{children}</p>,
   ul: ({ children }) => <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-foreground/85">{children}</ul>,
   ol: ({ children }) => <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[14px] leading-relaxed text-foreground/85">{children}</ol>,
+  // A note set apart from the text, such as what differs on the demo site
+  blockquote: ({ children }) => (
+    <blockquote className="mt-4 rounded-md border border-border bg-card px-3 pb-2.5 [&>p]:mt-2.5 [&>p]:text-[13px]">{children}</blockquote>
+  ),
   strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
   a: ({ href = '', children }) => {
     const resolved = resolveGuideHref(href)

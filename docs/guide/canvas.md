@@ -54,7 +54,15 @@ The **Memory** tab shows the values a run stored and how they changed. The **Aud
 
 Every agent runs in mock mode (a canned reply, no API call) or live mode (a real call that costs money). So does an LLM judge on a router or a loop: in mock mode a router's judge takes the route you pick for mock runs (the first route unless you change it), and a loop's judge never breaks, so the loop runs to its iteration limit. Set the mode per node in the properties panel, or use the **Mock / Live** switch next to the Run button to set every agent and judge in the workflow at once. The switch shows neither option selected when they differ.
 
-On the public demo site there is no live mode: every agent and judge runs in mock, a web search returns sample results, and Settings, Compare, run history and saved templates are switched off. A workflow you import there is set to mock when it opens.
+## The demo site
+
+The public demo is the same editor with everything that needs a server or an API key switched off, so some of what this guide describes is not there:
+
+- There is no live mode. Every agent and LLM judge runs in mock, and the **Mock / Live** switch and the per-node mode controls are not shown. A workflow you import is set to mock when it opens.
+- **Settings**, **Compare** and **Save as Template** are not in the toolbar, and there is no **History** page. Runs are not saved; **Stats** still works for the run on the canvas.
+- A Web Search tool returns sample results that say they are made up.
+
+Everything else works: the built-in templates, editing, undo, import and export, and your workflows are saved in your browser. To use real models, run the app on your own machine as the README describes.
 
 A workflow saved before judges had a mode keeps its judges live, as they always were; the switch shows that, and setting it to Mock stops the calls.
 

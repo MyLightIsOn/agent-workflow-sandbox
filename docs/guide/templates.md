@@ -1,5 +1,7 @@
 # Workflow templates
 
+> **On the demo site:** the built-in templates load and run in mock mode only, Save as Template is not available, and the web search templates use sample results. See [the demo site](canvas.md#the-demo-site).
+
 Visit the **Templates** page to load any of the pre-built workflows below. Each one loads into the canvas as a new workflow you can modify. The workflow you had open is not lost: it stays in the list of [saved workflows](canvas.md#saved-workflows).
 
 **Save as Template** in the toolbar stores the current workflow, with a name and description, under your own templates on the same page.
