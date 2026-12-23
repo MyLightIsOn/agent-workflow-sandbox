@@ -4,6 +4,7 @@ import type { LoopData } from '@/types/loop';
 import { shouldBreakLoop } from '../loop-evaluator';
 import type { LLMBreakUsage } from '../loop-evaluator';
 import { recordModelCall } from '../events';
+import { getMockPacing, mockPause } from '../mock-pacing';
 
 /**
  * Removes a stop word that stands on a line of its own at the end of the text
@@ -34,6 +35,11 @@ export const loopExecutor: NodeExecutor = {
 
     const maxIterations = data.maxIterations || 10;
     const reachedMaxIterations = completedPasses >= maxIterations;
+
+    // A mock judge is asked nothing, but takes a moment where a live one would be deciding
+    if (data.breakCondition?.type === 'llm-judge' && data.breakCondition.mode === 'mock' && completedPasses > 0 && !reachedMaxIterations) {
+      await mockPause(getMockPacing().judgeMs, context);
+    }
 
     // The break condition is checked before every pass, including the first
     let judgeUsage: LLMBreakUsage | undefined;

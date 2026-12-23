@@ -52,7 +52,7 @@ The **Memory** tab shows the values a run stored and how they changed. The **Aud
 
 ## Mock and live
 
-Every agent runs in mock mode (a canned reply, no API call) or live mode (a real call that costs money). So does an LLM judge on a router or a loop: in mock mode a router's judge takes the route you pick for mock runs (the first route unless you change it), and a loop's judge never breaks, so the loop runs to its iteration limit. Set the mode per node in the properties panel, or use the **Mock / Live** switch next to the Run button to set every agent and judge in the workflow at once. The switch shows neither option selected when they differ.
+Every agent runs in mock mode (a canned reply, no API call) or live mode (a real call that costs money). A mock reply takes a second or two to arrive and types out in the console when the agent has Streaming on, so a mock run looks like a live one; the line is marked `[MOCK]`. So does an LLM judge on a router or a loop: in mock mode a router's judge takes the route you pick for mock runs (the first route unless you change it), and a loop's judge never breaks, so the loop runs to its iteration limit. Set the mode per node in the properties panel, or use the **Mock / Live** switch next to the Run button to set every agent and judge in the workflow at once. The switch shows neither option selected when they differ.
 
 ## The demo site
 

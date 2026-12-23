@@ -1,5 +1,6 @@
 import { registerNodeExecutor } from '../node-executor';
 import { isDemo } from '@/lib/demo';
+import { getMockPacing, mockPause, typingFrames, typingMs } from '../mock-pacing';
 import { pickMockResponse } from '../mock-responses';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult, ExecutorContext } from '../node-executor';
 import type { AgentData } from '@/types/agent';
@@ -114,11 +115,30 @@ export const agentExecutor: NodeExecutor = {
         ?? (isDemo()
           ? `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties.]`
           : `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties, or switch to Live for a real answer.]`);
+      const header = `🤖 ${agentName} (${modelStr}) [MOCK]`;
+      const pacing = getMockPacing();
+      if (pacing.thinkMs <= 0 && pacing.streamMs <= 0) {
+        writeMemory(data, nodeId, output, context);
+        context.emitter.emit({ type: 'log:append', message: `${header}\n${output}` });
+        return { output };
+      }
+
+      // Paced like a live call, so the run can be watched: a wait, then the
+      // reply typed out if the agent streams, or shown whole if it does not
+      const logId = createLogId(nodeId);
+      context.emitter.emit({ type: 'log:append', id: logId, message: `${header}\n⏳ Scripted reply on its way...` });
+      await mockPause(pacing.thinkMs, context);
+      if (data.streaming) {
+        const frames = typingFrames(output, pacing);
+        for (const frame of frames.slice(0, -1)) {
+          context.emitter.emit({ type: 'log:update', id: logId, message: `${header}\n${frame}▌` });
+          await mockPause(pacing.tickMs, context);
+        }
+      } else {
+        await mockPause(typingMs(output, pacing), context);
+      }
+      context.emitter.emit({ type: 'log:update', id: logId, message: `${header}\n${output}` });
       writeMemory(data, nodeId, output, context);
-      context.emitter.emit({
-        type: 'log:append',
-        message: `🤖 ${agentName} (${modelStr}) [MOCK]\n${output}`,
-      });
       return { output };
     }
 
