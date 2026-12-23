@@ -1,0 +1,183 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { Edge } from '@xyflow/react';
+import type { TypedNode } from '@/types';
+import { isDemo } from '@/lib/demo';
+import { useWorkflowStore, initialWorkflowState, modelCallMode, setLiveWarningDismissed } from '@/lib/store/workflow-store';
+import { getApiKey } from '@/lib/storage/api-keys';
+import { braveSearchTool } from '@/lib/tools/web-search/brave';
+import { getDb } from '@/lib/db/index';
+import * as runs from '@/app/api/runs/route';
+import * as run from '@/app/api/runs/[id]/route';
+import * as runExport from '@/app/api/runs/[id]/export/route';
+import * as runImport from '@/app/api/runs/import/route';
+import * as runStats from '@/app/api/runs/stats/route';
+import * as templates from '@/app/api/templates/route';
+import * as template from '@/app/api/templates/[id]/route';
+import * as search from '@/app/api/search/route';
+
+// What a build made with NEXT_PUBLIC_DEMO=1 must not do, whatever the UI shows
+
+const getStore = () => useWorkflowStore.getState();
+
+const node = (id: string, type: string, data: Record<string, unknown> = {}): TypedNode =>
+  ({ id, type, position: { x: 0, y: 0 }, data: { name: id, ...data } } as unknown as TypedNode);
+const edge = (source: string, target: string): Edge => ({ id: `${source}-${target}`, source, target });
+
+const liveWorkflow = () => ({
+  nodes: [
+    node('prompt', 'prompt', { text: 'hello' }),
+    node('agent', 'agent', { model: 'openai/gpt-6-luna', prompt: 'Say hi', mode: 'live' }),
+    node('router', 'router', { strategy: 'llm-judge', judgeMode: 'live', routes: [] }),
+    node('result', 'result'),
+  ],
+  edges: [edge('prompt', 'agent'), edge('agent', 'result')],
+});
+
+const modes = () => getStore().nodes.map(modelCallMode).filter(Boolean);
+
+const demo = (on: boolean) => vi.stubEnv('NEXT_PUBLIC_DEMO', on ? '1' : '');
+
+beforeEach(() => {
+  getStore().cancel();
+  useWorkflowStore.setState({ ...initialWorkflowState });
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('isDemo', () => {
+  it.each([['1', true], ['true', true], ['', false], ['0', false], ['false', false]])(
+    'reads NEXT_PUBLIC_DEMO=%j as %s',
+    (value, expected) => {
+      vi.stubEnv('NEXT_PUBLIC_DEMO', value);
+      expect(isDemo()).toBe(expected);
+    },
+  );
+
+  it('is off when the variable is not set', () => {
+    expect(isDemo()).toBe(false);
+  });
+});
+
+describe('the demo: no live model calls', () => {
+  beforeEach(() => demo(true));
+
+  it('does not switch agents to live', () => {
+    useWorkflowStore.setState({ nodes: [node('agent', 'agent', { mode: 'mock' })] });
+    getStore().setAgentsMode('live');
+    expect(modes()).toEqual(['mock']);
+  });
+
+  it('does not ask about going live, even with the warning dismissed', () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', { getItem: () => '1', setItem: () => {} });
+    setLiveWarningDismissed(true);
+    useWorkflowStore.setState({ nodes: [node('agent', 'agent', { mode: 'mock' })] });
+
+    getStore().requestLive();
+
+    expect(getStore().pendingLive).toBeNull();
+    expect(modes()).toEqual(['mock']);
+  });
+
+  it('opens a workflow with live agents and judges in mock', () => {
+    getStore().replaceWorkflow(liveWorkflow());
+    expect(modes()).toEqual(['mock', 'mock']);
+  });
+
+  it('runs a workflow that is somehow live in mock, and saves nothing to the server', async () => {
+    // As restored from browser storage written before the demo flag existed
+    const { nodes, edges } = liveWorkflow();
+    useWorkflowStore.setState({ nodes: nodes.filter(n => n.id !== 'router'), edges });
+
+    await getStore().run();
+
+    expect(modes()).toEqual(['mock']);
+    expect(getStore().executionStatus).toBe('idle');
+    expect(getStore().currentError).toBeNull();
+    expect(getStore().logs.at(-1)).toContain('Done');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('has no API keys', () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', { getItem: () => 'sk-proj-AbC123dEf456GhI789' });
+    expect(getApiKey('openai')).toBe('');
+  });
+
+  it('does not open Settings or Compare', () => {
+    getStore().setSettingsOpen(true);
+    getStore().setCompareMode(true);
+    expect(getStore().settingsOpen).toBe(false);
+    expect(getStore().compareMode).toBe(false);
+  });
+
+  it('answers a web search with sample results, without the server', async () => {
+    const result = await braveSearchTool.execute('weather in Lisbon', { maxResults: 5 });
+    expect(result.success).toBe(true);
+    expect(result.output).toMatch(/sample results/i);
+    expect(result.output).toContain('weather in Lisbon');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('the demo: no server storage', () => {
+  beforeEach(() => demo(true));
+
+  it('does not open the database', () => {
+    expect(() => getDb()).toThrow(/demo/i);
+  });
+
+  const request = (method = 'GET') =>
+    new Request('http://localhost/api', { method, ...(method !== 'GET' && method !== 'DELETE' && { body: '{}' }) }) as never;
+  const context = { params: Promise.resolve({ id: 'x' }) };
+
+  it.each([
+    ['GET /api/runs', () => runs.GET(request())],
+    ['POST /api/runs', () => runs.POST(request('POST'))],
+    ['GET /api/runs/[id]', () => run.GET(request(), context)],
+    ['DELETE /api/runs/[id]', () => run.DELETE(request('DELETE'), context)],
+    ['GET /api/runs/[id]/export', () => runExport.GET(request(), context)],
+    ['POST /api/runs/import', () => runImport.POST(request('POST'))],
+    ['GET /api/runs/stats', () => runStats.GET()],
+    ['GET /api/templates', () => templates.GET()],
+    ['POST /api/templates', () => templates.POST(request('POST'))],
+    ['DELETE /api/templates/[id]', () => template.DELETE(request('DELETE'), context)],
+    ['POST /api/search', () => search.POST(request('POST'))],
+  ])('%s answers 404', async (_name, call) => {
+    const response = await (call as () => Promise<Response> | Response)();
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'Not available in the demo' });
+  });
+});
+
+describe('outside the demo', () => {
+  beforeEach(() => demo(false));
+
+  it('switches agents to live as before', () => {
+    useWorkflowStore.setState({ nodes: [node('agent', 'agent', { mode: 'mock' })] });
+    getStore().setAgentsMode('live');
+    expect(modes()).toEqual(['live']);
+  });
+
+  it('keeps the modes of a workflow that is opened', () => {
+    getStore().replaceWorkflow(liveWorkflow());
+    expect(modes()).toEqual(['live', 'live']);
+  });
+
+  it('reads a key saved in Settings', () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', { getItem: () => 'sk-proj-AbC123dEf456GhI789' });
+    expect(getApiKey('openai')).toBe('sk-proj-AbC123dEf456GhI789');
+  });
+
+  it('opens Settings and Compare', () => {
+    getStore().setSettingsOpen(true);
+    getStore().setCompareMode(true);
+    expect(getStore().settingsOpen).toBe(true);
+    expect(getStore().compareMode).toBe(true);
+  });
+});

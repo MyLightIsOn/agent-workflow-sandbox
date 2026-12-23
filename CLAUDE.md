@@ -41,8 +41,13 @@ Copy `.env.example` to `.env.local`. All values are optional; without keys, agen
 - `NEXT_PUBLIC_OPENAI_API_KEY`, `NEXT_PUBLIC_ANTHROPIC_API_KEY`, `NEXT_PUBLIC_GOOGLE_API_KEY`: LLM keys, read in the browser (the `NEXT_PUBLIC_` prefix is required; they are inlined into the client bundle)
 - `NEXT_PUBLIC_OLLAMA_BASE_URL`: optional, defaults to `http://localhost:11434`
 - `BRAVE_API_KEY`: server-side only, used by the web-search tool route
+- `NEXT_PUBLIC_DEMO`: `1` only in the build for the public demo site (see below)
 
 A key from the environment takes priority over one saved in Settings. Placeholder values from the template are ignored.
+
+### Demo build
+
+A build made with `NEXT_PUBLIC_DEMO=1` is the public, read-only demo: mock mode only, no Settings, Compare, run history or saved templates. `isDemo()` (`lib/demo.ts`) is the one check, and the rules are enforced below the UI, so hiding a control is never the only thing in the way: the store refuses to go live, open Settings or enter Compare, sets a workflow to mock when it is opened and again when it runs, and posts no run; `getApiKey` returns nothing; web search returns labelled sample results; every API route answers 404 through `demoBlocked()` (`lib/demo-guard.ts`) and `getDb` throws. A new API route needs the `demoBlocked()` lines, and a new way to call a model or reach the server needs a rule here and a test in `tests/lib/demo.test.ts`. The welcome dialog and a "Demo" badge in the nav say which site this is. Set the variable on the hosted project only, and never together with a provider key.
 
 `better-sqlite3` is a native module; it is listed under `pnpm.onlyBuiltDependencies` in `package.json` so pnpm builds it on install.
 

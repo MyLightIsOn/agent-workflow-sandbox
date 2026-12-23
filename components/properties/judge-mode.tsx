@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
+import { isDemo } from '@/lib/demo';
 
 /**
  * Mock / Live control for an LLM judge (a router's, or a loop's break
@@ -19,6 +20,15 @@ export function JudgeMode({
 }) {
   const selectedId = useWorkflowStore(s => s.selectedId);
   const requestLive = useWorkflowStore(s => s.requestLive);
+
+  if (isDemo()) {
+    return (
+      <div className="grid gap-1.5">
+        <label className="text-xs text-muted-foreground">Judge mode</label>
+        <div className="text-[11px] text-muted-foreground/80">Mock: the demo calls no model. {mockHint}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-1.5">

@@ -1,5 +1,6 @@
 'use client';
 import { create } from 'zustand';
+import { isDemo } from '@/lib/demo';
 import type { Edge } from '@xyflow/react';
 import type { TypedNode, NodeData, RunStats, ModelCall } from '@/types';
 import type { ExecutionStatus, RunOptions, ExecutionEngine } from '@/lib/execution/parallel-runner';
@@ -289,6 +290,10 @@ export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
   return null;
 }
 
+/** Every agent and LLM judge set to mock; nodes that call no model, or are mock already, are left as they are */
+const allMock = (nodes: TypedNode[]): TypedNode[] =>
+  nodes.map(n => (modelCallMode(n) === 'live' ? withModelCallMode(n, 'mock') : n));
+
 const LIVE_WARNING_KEY = 'liveWarningDismissed';
 
 /** Whether the user ticked "Don't show this again" on the switch-to-live warning */
@@ -319,7 +324,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   setCurrentError: (error) => set(state => ({
     currentError: typeof error === 'function' ? error(state.currentError) : error,
   })),
-  setCompareMode: (mode) => set({ compareMode: mode }),
+  setCompareMode: (mode) => set({ compareMode: mode && !isDemo() }),
   setCompareProviders: (providers) => set({ compareProviders: providers }),
   setCompareLogs: (updater) => set(state => ({
     compareLogs: typeof updater === 'function' ? updater(state.compareLogs) : updater,
@@ -327,7 +332,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   setRunStats: (stats) => set({ runStats: stats }),
   setStatsOpen: (open) => set({ statsOpen: open }),
   setConsoleMarkdown: (on) => set({ consoleMarkdown: on }),
-  setSettingsOpen: (open) => set({ settingsOpen: open }),
+  setSettingsOpen: (open) => set({ settingsOpen: open && !isDemo() }),
   setWorkflowName: (name) => set({ workflowName: name }),
   setWorkflowId: (id) => set({ workflowId: id }),
   setSaveError: (message) => set({ saveError: message }),
@@ -343,12 +348,17 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     ),
   })),
 
-  setAgentsMode: (mode, nodeIds) => set(state => ({
-    nodes: state.nodes.map(n => (!nodeIds || nodeIds.includes(n.id)) ? withModelCallMode(n, mode) : n),
-  })),
+  setAgentsMode: (mode, nodeIds) => {
+    // The demo has no live mode
+    if (mode === 'live' && isDemo()) return;
+    set(state => ({
+      nodes: state.nodes.map(n => (!nodeIds || nodeIds.includes(n.id)) ? withModelCallMode(n, mode) : n),
+    }));
+  },
 
   pendingLive: null,
   requestLive: (nodeIds) => {
+    if (isDemo()) return;
     if (isLiveWarningDismissed()) get().setAgentsMode('live', nodeIds);
     else set({ pendingLive: { nodeIds } });
   },
@@ -367,7 +377,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       if (ref.current === 'running' || ref.current === 'paused') ref.current = 'cancelled';
     });
     set(state => ({
-      nodes,
+      nodes: isDemo() ? allMock(nodes) : nodes,
       edges,
       workflowName: name ?? state.workflowName,
       workflowId: id ?? crypto.randomUUID(),
@@ -420,6 +430,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   run: async (options?: RunOptions) => {
     // Prevent double-run
     if (activeRun) return;
+
+    // A workflow can reach the demo's canvas live (saved in this browser before
+    // the site was a demo, or put back by undo): it still runs in mock
+    if (isDemo() && get().nodes.some(n => modelCallMode(n) === 'live')) {
+      set(state => ({ nodes: allMock(state.nodes) }));
+    }
 
     // Every run gets a fresh control object (see activeRun)
     const executionControl: { current: ExecutionStatus } = { current: 'running' };
@@ -534,6 +550,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
           node_name: (n.data as { name?: string }).name ?? n.type ?? null,
           output: collectedOutputs.get(n.id) ?? null,
         }));
+
+      // The demo keeps no run history
+      if (isDemo()) return;
 
       fetch('/api/runs', {
         method: 'POST',
