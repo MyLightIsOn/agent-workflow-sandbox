@@ -180,6 +180,13 @@ input[type='radio'] {
 .react-flow__edge-path {
   stroke-width: 1.5;
 }
+/* An edge carrying output into a node that is running: marching ants in the running colour.
+   !important because a branch a router took has its colour set inline */
+.react-flow__edge.edge--flowing .react-flow__edge-path {
+  stroke: var(--running) !important;
+  stroke-width: 2 !important;
+  opacity: 1 !important;
+}
 .react-flow__handle {
   background: var(--handle);
   transition: background-color 120ms ease, box-shadow 120ms ease;
@@ -225,7 +232,7 @@ input[type='radio'] {
   height: 24px;
   transform: translate(-50%, -50%);
   color: oklch(1 0 0 / 82%);
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   pointer-events: none;
 }
 .node-glyph__caption {

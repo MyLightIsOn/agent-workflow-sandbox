@@ -339,7 +339,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - `useReactFlow` hook in ViewPort provides `screenToFlowPosition` for drop handling
 - Node positions are absolute coordinates, managed by React Flow
 - Handle convention: input (target) on the left edge, output (source) on the right edge. Handles are neutral grey; they turn blue on hover, and every input turns blue while a connection is being dragged. The branch a router or loop took turns green. Router routes leave from the right, with the default route at the bottom; Loop has `continue` on the right and `exit` at the bottom. `NodeChrome` keeps the older handle ids (`top-source`, `bottom-target`, …) as invisible, non-connectable handles so saved workflows still render
-- Nodes are positioned by their centre (`nodeOrigin` in `components/viewport/index.tsx`), so shapes of different sizes line up; template positions are centres. Branch names (router routes, loop `continue` / `exit`) are drawn as edge labels, derived in the viewport and never saved. The edge returning from a loop body to its loop is drawn by `components/viewport/loop-back-edge.tsx`, also derived in the viewport
+- Nodes are positioned by their centre (`nodeOrigin` in `components/viewport/index.tsx`), so shapes of different sizes line up; template positions are centres. Branch names (router routes, loop `continue` / `exit`) are drawn as edge labels, derived in the viewport and never saved. So are the marching ants on edges that feed a node while it runs (`flowingEdgeIds` in `lib/execution/flowing-edges.ts`, styled by `.edge--flowing`). The edge returning from a loop body to its loop is drawn by `components/viewport/loop-back-edge.tsx`, also derived in the viewport
 
 ## Technology Stack
 
