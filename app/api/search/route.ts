@@ -1,8 +1,11 @@
 // app/api/search/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { demoBlocked } from '@/lib/demo-guard';
 import { cleanEnvValue } from "@/lib/storage/api-keys";
 
 export async function POST(req: NextRequest) {
+  const blocked = demoBlocked();
+  if (blocked) return blocked;
   // A placeholder left over from .env.example counts as not configured
   const apiKey = cleanEnvValue(process.env.BRAVE_API_KEY);
   if (!apiKey) {

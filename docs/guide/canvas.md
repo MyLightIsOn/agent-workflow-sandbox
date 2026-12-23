@@ -54,6 +54,8 @@ The **Memory** tab shows the values a run stored and how they changed. The **Aud
 
 Every agent runs in mock mode (a canned reply, no API call) or live mode (a real call that costs money). So does an LLM judge on a router or a loop: in mock mode a router's judge takes the route you pick for mock runs (the first route unless you change it), and a loop's judge never breaks, so the loop runs to its iteration limit. Set the mode per node in the properties panel, or use the **Mock / Live** switch next to the Run button to set every agent and judge in the workflow at once. The switch shows neither option selected when they differ.
 
+On the public demo site there is no live mode: every agent and judge runs in mock, a web search returns sample results, and Settings, Compare, run history and saved templates are switched off. A workflow you import there is set to mock when it opens.
+
 A workflow saved before judges had a mode keeps its judges live, as they always were; the switch shows that, and setting it to Mock stops the calls.
 
 Switching to live, with the toolbar switch or on one agent or judge, first shows what that will cost: the models the agents and LLM judges will call with their prices, and a warning if a provider has no API key. Tick **Don't show this again** to skip it in future; **Show the cost warning before switching agents to live** in Settings turns it back on.
