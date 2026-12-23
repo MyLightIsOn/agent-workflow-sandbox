@@ -232,7 +232,7 @@ input[type='radio'] {
   height: 24px;
   transform: translate(-50%, -50%);
   color: oklch(1 0 0 / 82%);
-  stroke-width: 1.5;
+  stroke-width: 1.6;
   pointer-events: none;
 }
 .node-glyph__caption {
