@@ -54,6 +54,12 @@ describe('undoShortcut', () => {
     expect(undoShortcut(press({ metaKey: true, target: { tagName: 'DIV', isContentEditable: true } }))).toBeNull();
   });
 
+  it('leaves the workflow alone while a dialog is open', () => {
+    expect(undoShortcut(press({ metaKey: true }), { modalOpen: true })).toBeNull();
+    expect(undoShortcut(press({ metaKey: true, shiftKey: true }), { modalOpen: true })).toBeNull();
+    expect(undoShortcut(press({ metaKey: true }), { modalOpen: false })).toBe('undo');
+  });
+
   it('works when the target is null', () => {
     expect(undoShortcut(press({ metaKey: true, target: null }))).toBe('undo');
   });

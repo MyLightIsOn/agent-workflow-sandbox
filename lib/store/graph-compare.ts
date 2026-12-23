@@ -51,9 +51,12 @@ function sameFields(a: Record<string, unknown>, b: Record<string, unknown>): boo
   return true;
 }
 
-const sameList = (a: readonly object[], b: readonly object[]): boolean =>
-  a.length === b.length &&
-  a.every((item, i) => sameFields(item as Record<string, unknown>, b[i] as Record<string, unknown>));
+const bare = (node: TypedNode) => stripRunState({ nodes: [node], edges: [] }).nodes[0] as unknown as Record<string, unknown>;
+const bareEdge = (edge: Edge) => stripRunState({ nodes: [], edges: [edge] }).edges[0] as unknown as Record<string, unknown>;
+
+/** Only an item that was replaced is copied and compared; the rest of the graph is passed over by identity */
+const sameList = <T extends object>(a: readonly T[], b: readonly T[], strip: (item: T) => Record<string, unknown>): boolean =>
+  a === b || (a.length === b.length && a.every((item, i) => item === b[i] || sameFields(strip(item), strip(b[i]))));
 
 /**
  * True when two versions of the canvas are the same workflow: they differ, if
@@ -61,9 +64,12 @@ const sameList = (a: readonly object[], b: readonly object[]): boolean =>
  * separates an edit from a run for the undo history.
  */
 export function sameGraph(a: Graph, b: Graph): boolean {
-  if (a.nodes === b.nodes && a.edges === b.edges) return true;
-  if (a.nodes.length !== b.nodes.length || a.edges.length !== b.edges.length) return false;
-  const left = stripRunState(a);
-  const right = stripRunState(b);
-  return sameList(left.nodes, right.nodes) && sameList(left.edges, right.edges);
+  return sameList(a.nodes, b.nodes, bare) && sameList(a.edges, b.edges, bareEdge);
+}
+
+/** The settings of a node that differ between two versions of it, run state left out */
+export function changedSettings(a: TypedNode, b: TypedNode): string[] {
+  const left = bare(a).data as Record<string, unknown>;
+  const right = bare(b).data as Record<string, unknown>;
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].filter(key => !sameValue(left[key], right[key]));
 }

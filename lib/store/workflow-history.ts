@@ -1,10 +1,10 @@
 import { useWorkflowStore } from './workflow-store';
-import { sameGraph, type Graph } from './graph-compare';
-import { withRunStateFrom } from '@/lib/parseWorkflow';
+import { changedSettings, sameGraph, type Graph } from './graph-compare';
+import { stripRunState, withRunStateFrom } from '@/lib/parseWorkflow';
 
 /** How many steps can be undone; the oldest is dropped past this */
 export const HISTORY_LIMIT = 100;
-/** Edits to one node's settings, or moves of the same nodes, closer together than this are one step */
+/** Edits to one setting of a node, or moves of the same nodes, closer together than this are one step */
 export const MERGE_WINDOW_MS = 500;
 
 export interface WorkflowHistory {
@@ -23,13 +23,14 @@ const alone = (node: Graph['nodes'][number]): Graph => ({ nodes: [node], edges: 
 
 /**
  * Names an edit that can go on for a while, so the next one like it joins the
- * same step: typing in one node's settings (`data:<id>`), or nudging the same
- * nodes with the arrow keys (`move:<ids>`). Null for any other change.
+ * same step: typing in one setting of a node (`data:<id>:<setting>`), or nudging
+ * the same nodes with the arrow keys (`move:<ids>`). Null for any other change.
  */
 function continuousEdit(before: Graph, after: Graph): string | null {
   if (before.nodes.length !== after.nodes.length) return null;
   if (!sameGraph({ nodes: [], edges: before.edges }, { nodes: [], edges: after.edges })) return null;
   const edited: string[] = [];
+  let settings: string[] = [];
   const moved: string[] = [];
   for (let i = 0; i < before.nodes.length; i++) {
     const from = before.nodes[i];
@@ -37,11 +38,14 @@ function continuousEdit(before: Graph, after: Graph): string | null {
     if (from === to) continue;
     if (from.id !== to.id) return null;
     if (sameGraph(alone(from), alone(to))) continue;
-    if (sameGraph(alone({ ...from, data: to.data } as typeof from), alone(to))) edited.push(to.id);
+    if (sameGraph(alone({ ...from, data: to.data } as typeof from), alone(to))) {
+      edited.push(to.id);
+      settings = changedSettings(from, to);
+    }
     else if (sameGraph(alone({ ...from, position: to.position } as typeof from), alone(to))) moved.push(to.id);
     else return null;
   }
-  if (edited.length === 1 && moved.length === 0) return `data:${edited[0]}`;
+  if (edited.length === 1 && moved.length === 0) return `data:${edited[0]}:${settings.join(',')}`;
   if (moved.length > 0 && edited.length === 0) return `move:${moved.join(',')}`;
   return null;
 }
@@ -53,6 +57,7 @@ function continuousEdit(before: Graph, after: Graph): string | null {
  * that edits the graph needs to know about it.
  */
 export function startWorkflowHistory(store: Store = useWorkflowStore): WorkflowHistory {
+  /** Without run state, so a step does not hold on to the output of a run long gone */
   let undoStack: Graph[] = [];
   let redoStack: Graph[] = [];
   /** The graph as of the last recorded step: what the next step goes back to */
@@ -97,7 +102,7 @@ export function startWorkflowHistory(store: Store = useWorkflowStore): WorkflowH
     const kind = continuousEdit(committed, next);
     const more = kind !== null && lastEdit?.kind === kind && now - lastEdit.at < MERGE_WINDOW_MS;
     if (!stepOpen && !more) {
-      undoStack.push(committed);
+      undoStack.push(stripRunState(committed));
       if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
       stepOpen = true;
       queueMicrotask(() => { stepOpen = false; });
@@ -125,7 +130,7 @@ export function startWorkflowHistory(store: Store = useWorkflowStore): WorkflowH
   const step = (from: Graph[], to: Graph[]): boolean => {
     if (from.length === 0 || busy()) return false;
     const snapshot = from.pop()!;
-    to.push(committed);
+    to.push(stripRunState(committed));
 
     const current = store.getState();
     const restored = withRunStateFrom(snapshot, graphOf(current));

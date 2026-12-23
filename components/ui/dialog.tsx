@@ -32,7 +32,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
         onClick={() => onOpenChange(false)}
       />
       {/* Dialog content */}
-      <div className="relative z-50">{children}</div>
+      <div role="dialog" aria-modal="true" className="relative z-50">{children}</div>
     </div>
   );
 }

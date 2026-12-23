@@ -43,13 +43,13 @@ There is no undo. A node or edge deleted by mistake cannot be brought back, and 
 - **Recording:** on a store change where the graph differs (run state and view state ignored), the graph as it was before the change is pushed onto the undo stack and the redo stack is emptied.
 - **Grouping:**
   - Nothing is recorded while any node has `dragging` set; the step is recorded when the drag ends, with the pre-drag graph.
-  - Consecutive changes that touch only the same single node's data and arrive within about 500 ms of each other merge into one step. So do consecutive position-only changes to the same nodes within the same window (a held arrow key; added after review), and store updates made in the same tick (React Flow deletes a node and its edges in two updates).
+  - Consecutive changes that touch only the same setting of the same single node and arrive within about 500 ms of each other merge into one step (per setting rather than per node since the follow-up). So do consecutive position-only changes to the same nodes within the same window (a held arrow key; added after review), and store updates made in the same tick (React Flow deletes a node and its edges in two updates).
 - **Limit:** 100 steps; the oldest is dropped.
 - **Undo / redo:** restores the snapshot's nodes and edges. For a node that exists both now and in the snapshot, the current run fields (`executionState`, `executionError`, output previews and the like, whatever `stripRunState` removes) are kept. The restore itself is not recorded as a new step.
 - **Clear:** stays on the same `workflowId`, so it is an ordinary step and can be undone.
 - **Canvas swap:** a change of `workflowId` empties both stacks.
 - **Runs:** while `executionStatus` is `running` or `paused`, `undo()` and `redo()` do nothing and the buttons are disabled. Edits made while the run waits at the error panel are still recorded and can be undone once the run ends.
-- **Shortcuts:** a `keydown` listener on the editor page. When focus is in a text input, textarea or contenteditable element, the event is left alone so the browser's own text undo works. (Amended after review: a select, checkbox or other control with no text undo of its own does not block the shortcut.) Ctrl+Y also redoes on Windows / Linux.
+- **Shortcuts:** a `keydown` listener on the editor page. When focus is in a text input, textarea or contenteditable element, the event is left alone so the browser's own text undo works. (Amended after review: a select, checkbox or other control with no text undo of its own does not block the shortcut.) Ctrl+Y also redoes on Windows / Linux. While a modal dialog is open the shortcut does nothing to the workflow (added in the follow-up).
 - **Toolbar:** Undo and Redo icon buttons with titles that name the shortcut, disabled when there is nothing to undo or redo or a run is in progress.
 - **Selection:** if the selected node no longer exists after a restore, the selection is cleared.
 

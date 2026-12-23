@@ -11,7 +11,8 @@ export function WorkflowHistory() {
   useEffect(() => {
     const history = getWorkflowHistory();
     const onKeyDown = (event: KeyboardEvent) => {
-      const action = undoShortcut(event);
+      const modalOpen = document.querySelector('[aria-modal="true"]') !== null;
+      const action = undoShortcut(event, { modalOpen });
       if (!action) return;
       // Ours even when there is nothing to undo, so the browser does not act on it instead
       event.preventDefault();
