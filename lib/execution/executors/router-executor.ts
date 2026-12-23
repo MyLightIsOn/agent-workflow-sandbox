@@ -4,6 +4,7 @@ import type { RouterData } from '@/types/router';
 import { evaluateRoutes } from '../route-evaluator';
 import type { LLMJudgeResult } from '../route-evaluator';
 import { recordModelCall } from '../events';
+import { getMockPacing, mockPause } from '../mock-pacing';
 
 export const routerExecutor: NodeExecutor = {
   type: 'router',
@@ -27,6 +28,9 @@ export const routerExecutor: NodeExecutor = {
       : data.mockRoute === 'default' && data.defaultRoute
         ? null
         : (data.routes?.find(r => r.id === data.mockRoute) ?? data.routes?.[0])?.id ?? null;
+
+    // No model to wait for, but a judge that answers in no time does not look like one
+    if (mockJudge) await mockPause(getMockPacing().judgeMs, context);
 
     const selectedRouteId = mockJudge ? mockRouteId : await evaluateRoutes(routerInput, data, (result) => {
       llmJudgeResult = llmJudgeResult

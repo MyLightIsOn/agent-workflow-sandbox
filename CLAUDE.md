@@ -166,6 +166,7 @@ lib/
     node-executor.ts    # NodeExecutor interface + registry; shared ExecutionStatus/RunOptions types
     executors/          # One executor per node type
     events.ts           # ExecutionEventEmitter, log line ids (createLogId, createLogReducer)
+    mock-pacing.ts      # How long mock replies and mock judges take; typing-out frames
     memory-manager.ts   # MemoryManager class (workflow + global scopes)
     audit-log.ts        # AuditLog class
     levels.ts           # Groups nodes into parallel execution levels
@@ -427,7 +428,7 @@ The application supports multiple LLM providers through a unified abstraction la
 One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts` (the inexpensive one). `lib/providers/default-model.ts` picks the default for the user: the provider chosen in Settings if it has a key, otherwise the first provider with a key (OpenAI, Anthropic, Google). Built-in templates take that model as an argument (`buildWorkflow(model)`), and a new agent dropped on the canvas gets it too. Nothing rewrites the model of a saved template or an imported workflow.
 
 ### Agent Execution Modes
-- **Mock Mode**: Returns a scripted or canned response, no API calls, free. A stock reply only says that no model was called (it does not repeat the prompt, which could trip a loop's stop word or a router keyword), so a loop or router downstream needs scripted replies to take a realistic path. Every agent in the built-in templates has a script (`MOCK` in `lib/templates/built-in.ts`)
+- **Mock Mode**: Returns a scripted or canned response, no API calls, free. It is paced so a run can be watched (`lib/execution/mock-pacing.ts`): a mock agent waits, then types its reply out in the console if Streaming is on, and a mock judge takes a moment; `mockPause` stops with the run's abort signal. `tests/setup.ts` turns the waits off for unit tests. A stock reply only says that no model was called (it does not repeat the prompt, which could trip a loop's stop word or a router keyword), so a loop or router downstream needs scripted replies to take a realistic path. Every agent in the built-in templates has a script (`MOCK` in `lib/templates/built-in.ts`)
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 - Templates always load in mock mode. The Mock / Live switch next to Run sets every agent and LLM judge at once (`setAgentsMode` in the store; `withModelCallMode` / `modelCallMode` say what on a node calls a model)
 - Going live goes through `requestLive` in the store, which opens `LiveConfirmDialog` (models, prices, missing keys; content from `summarizeLive` in `lib/execution/live-summary.ts`) unless the user dismissed it for good.
