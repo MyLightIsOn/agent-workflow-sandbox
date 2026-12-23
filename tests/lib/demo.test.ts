@@ -14,6 +14,13 @@ import * as runStats from '@/app/api/runs/stats/route';
 import * as templates from '@/app/api/templates/route';
 import * as template from '@/app/api/templates/[id]/route';
 import * as search from '@/app/api/search/route';
+import { OllamaProvider } from '@/lib/providers/ollama';
+import { getNodeExecutor } from '@/lib/execution/node-executor';
+import { ExecutionEventEmitter } from '@/lib/execution/events';
+import { MemoryManager } from '@/lib/execution/memory-manager';
+import { AuditLog } from '@/lib/execution/audit-log';
+import { demoBuildProblems } from '@/lib/demo-build-check';
+import '@/lib/execution/executors/agent-executor';
 
 // What a build made with NEXT_PUBLIC_DEMO=1 must not do, whatever the UI shows
 
@@ -121,6 +128,72 @@ describe('the demo: no live model calls', () => {
     expect(result.output).toMatch(/sample results/i);
     expect(result.output).toContain('weather in Lisbon');
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('the demo: below the store', () => {
+  beforeEach(() => demo(true));
+
+  const runAgent = (data: Record<string, unknown>) =>
+    getNodeExecutor('agent')!.execute({
+      nodeId: 'n1',
+      nodeType: 'agent',
+      nodeData: { name: 'Agent', prompt: 'Say hi', ...data },
+      inputs: [],
+      context: {
+        emitter: new ExecutionEventEmitter(),
+        workflowMemory: new MemoryManager('workflow'),
+        auditLog: new AuditLog(),
+        executionControl: { current: 'running' as const },
+        loopIterations: {},
+        loopExited: {},
+      },
+    } as never);
+
+  it('runs a live agent that reaches the executor as mock, Ollama included', async () => {
+    const result = await runAgent({ mode: 'live', model: 'ollama/llama3' });
+    expect(result.output).toContain('no model was called');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not suggest Live in the stock mock reply', async () => {
+    const result = await runAgent({ mode: 'mock', model: 'openai/gpt-6-luna' });
+    expect(result.output).toContain('no model was called');
+    expect(result.output).not.toMatch(/live/i);
+  });
+
+  it('does not look for Ollama on the visitor\'s machine', async () => {
+    new OllamaProvider();
+    await Promise.resolve();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('demoBuildProblems', () => {
+  const key = 'sk-proj-AbC123dEf456GhI789';
+
+  it('has nothing to say about a build that is not the demo', () => {
+    expect(demoBuildProblems({ NEXT_PUBLIC_OPENAI_API_KEY: key, BRAVE_API_KEY: key })).toEqual([]);
+  });
+
+  it('has nothing to say about a demo build with no keys', () => {
+    expect(demoBuildProblems({ NEXT_PUBLIC_DEMO: '1', NEXT_PUBLIC_OPENAI_API_KEY: '', NEXT_PUBLIC_ANTHROPIC_API_KEY: 'sk-ant-...' })).toEqual([]);
+  });
+
+  it.each(['NEXT_PUBLIC_OPENAI_API_KEY', 'NEXT_PUBLIC_ANTHROPIC_API_KEY', 'NEXT_PUBLIC_GOOGLE_API_KEY'])(
+    'names %s when a demo build has it set',
+    (name) => {
+      expect(demoBuildProblems({ NEXT_PUBLIC_DEMO: '1', [name]: key })).toEqual([name]);
+    },
+  );
+});
+
+describe('outside the demo: below the store', () => {
+  it('looks for Ollama as before', async () => {
+    demo(false);
+    new OllamaProvider();
+    await Promise.resolve();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 

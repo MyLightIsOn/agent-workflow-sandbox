@@ -13,6 +13,7 @@ import type {
   TokenUsage,
 } from "./base";
 import { registerProvider } from "./registry";
+import { isDemo } from "@/lib/demo";
 
 const OLLAMA_BASE_URL = "http://localhost:11434";
 
@@ -69,6 +70,8 @@ export class OllamaProvider implements ModelProvider {
   private initializationError: string | null = null;
 
   constructor() {
+    // The demo calls no model, and a public site has no business asking the visitor's machine what it runs
+    if (isDemo()) return;
     // Initialize models asynchronously
     this.initializeModels().catch((error) => {
       this.initializationError = error.message;
