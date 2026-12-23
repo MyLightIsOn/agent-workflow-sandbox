@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Markdown } from '@/components/docs/markdown'
 import { GUIDES, isGuideSlug, readGuide } from '@/lib/docs/guides'
+import { isDemo } from '@/lib/demo'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -53,6 +54,16 @@ export default async function GuidePage({ params }: Props) {
         </div>
       </aside>
       <article className="min-w-0 max-w-3xl flex-1 pb-16">
+        {isDemo() && (
+          <p className="mb-6 rounded-md border border-info/30 bg-info/10 px-3 py-2.5 text-[13px] leading-relaxed text-foreground/90">
+            <span className="font-medium text-foreground">You are on the demo site.</span> This guide describes the
+            full app. Live models, Settings, Compare, run history and saved templates are not available here; see{' '}
+            <Link href="/docs/canvas#the-demo-site" className="text-primary underline-offset-2 hover:underline">
+              the demo site
+            </Link>
+            .
+          </p>
+        )}
         <Markdown source={source} />
         {next && (
           <p className="mt-12 border-t border-border pt-6 text-[13px] text-muted-foreground">

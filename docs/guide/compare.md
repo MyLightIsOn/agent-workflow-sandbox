@@ -1,5 +1,7 @@
 # Compare Mode
 
+> **On the demo site:** Compare Mode is not available. See [the demo site](canvas.md#the-demo-site).
+
 Compare Mode runs the same workflow against multiple LLM providers simultaneously and shows their outputs side by side. Use it to evaluate quality differences between models, validate that a cheaper model matches a more expensive one, or stress-test a prompt across providers.
 
 ## Activating Compare Mode
