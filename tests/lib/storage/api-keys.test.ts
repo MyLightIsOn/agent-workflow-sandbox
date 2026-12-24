@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { isPlaceholderKey, cleanEnvValue } from '@/lib/storage/api-keys';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { isPlaceholderKey, cleanEnvValue, getApiKey, isEnvKey } from '@/lib/storage/api-keys';
 
 describe('isPlaceholderKey', () => {
   it.each([
@@ -30,5 +30,29 @@ describe('cleanEnvValue', () => {
 
   it('trims real values', () => {
     expect(cleanEnvValue('  sk-proj-AbC123  ')).toBe('sk-proj-AbC123');
+  });
+});
+
+// An endpoint may be named like something every object inherits
+describe('a provider named constructor', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const browser = (items: Record<string, string>) => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', { getItem: (key: string) => items[key] ?? null });
+  };
+
+  it('has the key saved for it', () => {
+    browser({ apiKey_constructor: 'saved-key' });
+    expect(getApiKey('constructor')).toBe('saved-key');
+  });
+
+  it('has no key when none is saved', () => {
+    browser({});
+    expect(getApiKey('constructor')).toBe('');
+  });
+
+  it('has no key from the environment', () => {
+    expect(isEnvKey('constructor')).toBe(false);
   });
 });

@@ -43,7 +43,8 @@ const providerEnvKeyMap: Record<string, string> = {
  * Get the env var value for a provider, if set.
  */
 function getEnvApiKey(provider: string): string {
-  return providerEnvKeyMap[provider] || '';
+  // Own entries only: an endpoint may be named like something every object inherits
+  return Object.hasOwn(providerEnvKeyMap, provider) ? providerEnvKeyMap[provider] : '';
 }
 
 /**
