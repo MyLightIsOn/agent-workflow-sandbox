@@ -65,6 +65,8 @@ export class OllamaProvider implements ModelProvider {
   name = "ollama";
   models: ModelConfig[] = [];
   supportsStreaming = true;
+  requiresApiKey = false;
+  pricing = "free" as const;
 
   private initialized = false;
   private initializationError: string | null = null;

@@ -75,6 +75,11 @@ export interface ModelProvider {
   name: string;
   models: ModelConfig[];
   supportsStreaming: boolean;
+  /** false for a provider that runs without a key (Ollama, an endpoint). Unset means true */
+  requiresApiKey?: boolean;
+  /** 'listed': a model has a price when it is in `models`. 'free': every model costs nothing.
+   *  'unknown': no model has a known price. Unset means 'listed' */
+  pricing?: 'listed' | 'free' | 'unknown';
 
   /**
    * Request a non-streaming completion from the provider.

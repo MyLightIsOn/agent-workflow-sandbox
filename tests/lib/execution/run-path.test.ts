@@ -1055,3 +1055,126 @@ describe('model calls', () => {
     }
   });
 });
+
+// --- Providers without a key, and providers that do not exist -----------------
+
+describe('providers', () => {
+  registerProvider({ ...fakeProvider, name: 'nokey', requiresApiKey: false, calculateCost: () => 0 });
+
+  // A key is stored for every provider but `nokey`
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'apiKey_nokey' ? null : 'test-key'),
+      setItem: () => {},
+      removeItem: () => {},
+    });
+  });
+
+  const errorsOf = (engine: Engine) => {
+    const errors: Record<string, string> = {};
+    engine.emitter.on('node:error', e => { errors[e.nodeId] = e.error; });
+    return errors;
+  };
+
+  it('runs a live agent on a provider that needs no key', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+
+    await runParallel([node('a', 'agent', { mode: 'live', model: 'nokey/vendor/model-x', prompt: 'Hi' })], [], engine);
+
+    expect(t.errored).toEqual([]);
+    expect(t.outputs.a).toBe('reply from vendor/model-x');
+    expect(calls.map(c => c.model)).toEqual(['vendor/model-x']);
+  });
+
+  const judgeRouter = (judgeModel: string) => [
+    node('p', 'prompt', { text: 'help' }),
+    node('route', 'router', {
+      strategy: 'llm-judge',
+      judgeModel,
+      routes: [{ id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Urgent?' } }],
+    }),
+    node('urgent', 'result'),
+  ];
+  const judgeEdges = [edge('p', 'route'), edge('route', 'urgent', 'r1')];
+
+  it('runs a live router judge on a provider that needs no key', async () => {
+    behaviour['vendor/judge'] = { reply: 'Urgent' };
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+
+    await runParallel(judgeRouter('nokey/vendor/judge'), judgeEdges, engine);
+
+    expect(t.errored).toEqual([]);
+    expect(t.started).toContain('urgent');
+    expect(calls.map(c => c.model)).toEqual(['vendor/judge']);
+  });
+
+  const judgeLoop = (provider: string) => [
+    node('p', 'prompt', { text: 'draft' }),
+    node('loop', 'loop', {
+      maxIterations: 3,
+      breakCondition: { type: 'llm-judge', prompt: 'Good enough?', provider, model: 'vendor/judge' },
+    }),
+    node('body', 'agent', { mode: 'mock', prompt: 'Improve' }),
+    node('out', 'result'),
+  ];
+  const loopEdges = [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')];
+
+  it('runs a live loop judge on a provider that needs no key', async () => {
+    behaviour['vendor/judge'] = { reply: 'BREAK' };
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+
+    await runParallel(judgeLoop('nokey'), loopEdges, engine);
+
+    expect(calls.map(c => c.model)).toEqual(['vendor/judge']);
+    expect(t.started).not.toContain('body');
+    expect(t.logs.some(l => l.includes('break condition met'))).toBe(true);
+  });
+
+  it('fails a loop whose judge provider does not exist', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const errors = errorsOf(engine);
+
+    await runParallel(judgeLoop('gone'), loopEdges, engine);
+
+    expect(errors.loop).toBe('No provider called `gone`. Add it as an endpoint in Settings.');
+  });
+
+  it('fails a router whose judge provider does not exist', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const errors = errorsOf(engine);
+
+    await runParallel(judgeRouter('gone/some-model'), judgeEdges, engine);
+
+    expect(errors.route).toBe('No provider called `gone`. Add it as an endpoint in Settings.');
+  });
+
+  it('fails an agent whose provider does not exist', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const errors = errorsOf(engine);
+
+    await runParallel([node('a', 'agent', { mode: 'live', model: 'gone/some-model', prompt: 'Hi' })], [], engine);
+
+    expect(errors.a).toBe('No provider called `gone`. Add it as an endpoint in Settings.');
+  });
+
+  it('fails an agent whose model has no slash', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const errors = errorsOf(engine);
+
+    await runParallel([node('a', 'agent', { mode: 'live', model: 'gpt-4o', prompt: 'Hi' })], [], engine);
+
+    expect(errors.a).toBe('Write the model as provider/model-id.');
+  });
+
+  it('fails a router whose judge model has no slash', async () => {
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const errors = errorsOf(engine);
+
+    await runParallel(judgeRouter('gpt-4o'), judgeEdges, engine);
+
+    expect(errors.route).toBe('Write the model as provider/model-id.');
+  });
+});

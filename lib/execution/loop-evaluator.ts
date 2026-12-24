@@ -9,6 +9,7 @@ import type { LoopBreakCondition, KeywordBreakCondition, LLMJudgeBreakCondition 
 import { isAlwaysBreakCondition, isKeywordBreakCondition, isLLMJudgeBreakCondition } from "@/types/loop";
 import { getProvider } from "@/lib/providers/registry";
 import { getApiKey } from "@/lib/storage/api-keys";
+import { needsApiKey, unknownProviderMessage } from "@/lib/providers/model-lookup";
 import type { Message } from "@/lib/providers/base";
 
 /** Tokens and cost of one LLM judge call */
@@ -100,6 +101,8 @@ export function evaluateKeywordBreak(
  * @param iteration - The current iteration number
  * @param onLLMUsage - Optional callback with the tokens and cost of the call
  * @returns Promise<boolean> - true if LLM says "BREAK", false if "CONTINUE"
+ *   (also when there is no key or the call fails)
+ * @throws if no provider has the condition's provider name
  */
 export async function evaluateLLMBreak(
   input: string,
@@ -108,17 +111,17 @@ export async function evaluateLLMBreak(
   onLLMUsage?: (usage: LLMBreakUsage) => void,
   onLLMCall?: (call: LLMBreakCall) => void
 ): Promise<boolean> {
-  try {
-    // Get provider
-    const provider = getProvider(condition.provider);
-    if (!provider) {
-      console.error(`[Loop Evaluator] Provider "${condition.provider}" not found`);
-      return false; // Continue loop on error
-    }
+  // Outside the try: a provider that does not exist fails the loop node, as it
+  // does an agent or a router. It is not an error that another pass could get past
+  const provider = getProvider(condition.provider);
+  if (!provider) {
+    throw new Error(unknownProviderMessage(condition.provider));
+  }
 
+  try {
     // Get API key
     const apiKey = getApiKey(condition.provider);
-    if (!apiKey) {
+    if (!apiKey && needsApiKey(condition.provider)) {
       console.error(`[Loop Evaluator] No API key found for provider "${condition.provider}"`);
       return false; // Continue loop on error
     }

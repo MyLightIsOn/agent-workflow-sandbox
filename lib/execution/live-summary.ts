@@ -4,6 +4,7 @@
  */
 
 import type { TypedNode } from '@/types';
+import { getProvider } from '@/lib/providers';
 import { parseModel } from '@/lib/providers/model-id';
 import { allModels } from '@/lib/providers/pricing';
 
@@ -19,7 +20,7 @@ export interface LiveModelUse {
   outputPricePerMillion: number | null;
   /** The model is in the app's list (a retired model named by an old workflow is not) */
   listed: boolean;
-  /** The provider has an API key (always true for Ollama, which needs none) */
+  /** The provider has an API key (always true for one that needs none) */
   hasKey: boolean;
 }
 
@@ -41,6 +42,7 @@ function describe(model: string, usedBy: string[], hasKey: (provider: string) =>
   const provider = parsed?.provider ?? model;
   const id = parsed?.id;
   const config = allModels.find((m) => m.provider === provider && m.id === id);
+  const registered = getProvider(provider);
   return {
     model,
     displayName: config?.displayName ?? id ?? model,
@@ -48,8 +50,8 @@ function describe(model: string, usedBy: string[], hasKey: (provider: string) =>
     usedBy,
     inputPricePerMillion: config?.inputPricePerMillion ?? null,
     outputPricePerMillion: config?.outputPricePerMillion ?? null,
-    listed: provider === 'ollama' || config !== undefined,
-    hasKey: provider === 'ollama' || hasKey(provider),
+    listed: registered?.pricing === 'free' || config !== undefined,
+    hasKey: registered?.requiresApiKey === false || hasKey(provider),
   };
 }
 

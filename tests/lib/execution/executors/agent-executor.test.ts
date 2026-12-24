@@ -135,15 +135,18 @@ describe('agent-executor (mock mode)', () => {
       model: 'hf.co/org/model',
     });
 
-    await getNodeExecutor('agent')!.execute({
-      nodeId: 'n1',
-      nodeType: 'agent',
-      nodeData: { name: 'Agent', mode: 'live', model: 'ollama/hf.co/org/model', prompt: 'Hi' },
-      inputs: [],
-      context: makeContext(),
-    });
+    try {
+      await getNodeExecutor('agent')!.execute({
+        nodeId: 'n1',
+        nodeType: 'agent',
+        nodeData: { name: 'Agent', mode: 'live', model: 'ollama/hf.co/org/model', prompt: 'Hi' },
+        inputs: [],
+        context: makeContext(),
+      });
 
-    expect(complete).toHaveBeenCalledWith(expect.objectContaining({ model: 'hf.co/org/model' }));
-    complete.mockRestore();
+      expect(complete).toHaveBeenCalledWith(expect.objectContaining({ model: 'hf.co/org/model' }));
+    } finally {
+      complete.mockRestore();
+    }
   });
 });

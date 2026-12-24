@@ -9,6 +9,7 @@ import type { AgentData } from '@/types/agent';
 import { getAllModels } from '@/lib/providers';
 import { getDefaultModel, isListedModel } from '@/lib/providers/default-model';
 import { parseModel } from '@/lib/providers/model-id';
+import { needsApiKey } from '@/lib/providers/model-lookup';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
@@ -45,7 +46,7 @@ function AgentPropertiesInner({
   // Read on the client only: keys live in localStorage
   const [missingKey, setMissingKey] = useState(false);
   useEffect(() => {
-    setMissingKey(currentProvider !== 'ollama' && getApiKey(currentProvider) === '');
+    setMissingKey(needsApiKey(currentProvider) && getApiKey(currentProvider) === '');
   }, [currentProvider]);
   const mode = data.mode || 'mock';
   const streaming = data.streaming || false;
