@@ -16,6 +16,8 @@ import type {
 export const UNREACHABLE_MESSAGE =
   'Could not reach the server. A local server has to allow requests from this page (CORS).';
 
+const NOT_A_COMPLETION = "The server's reply was not a chat completion. Check the base URL.";
+
 /** The SDK insists on a key; a local server ignores whatever it is sent */
 const PLACEHOLDER_KEY = 'not-needed';
 
@@ -47,11 +49,37 @@ function toUsage(usage: OpenAI.CompletionUsage | null | undefined): TokenUsage {
   };
 }
 
-/** An abort is an APIUserAbortError, not a connection error, so it passes through */
-function toUserError(error: unknown): unknown {
-  return error instanceof OpenAI.APIConnectionError
-    ? new Error(UNREACHABLE_MESSAGE, { cause: error })
-    : error;
+/** The reason a reply body gives, wherever the server puts it */
+function serverMessage(body: unknown): string | undefined {
+  const { error, message, detail } = (body ?? {}) as Record<string, unknown>;
+  const reason = (error as { message?: unknown } | null | undefined)?.message ?? error ?? message ?? detail;
+  if (reason === undefined || reason === null || reason === '') return undefined;
+  return typeof reason === 'string' ? reason : JSON.stringify(reason);
+}
+
+/** A 200 reply that holds no completion. `reason` is the server's text, already redacted */
+class NotACompletionError extends Error {
+  constructor(reason: string | undefined) {
+    super(reason ? `${NOT_A_COMPLETION} ${reason}` : NOT_A_COMPLETION);
+  }
+}
+
+/**
+ * The SDK reads an error's text only from under `error`, and reports a body without that
+ * key as no body. Such a reply is handed to the SDK with its `message` or `detail` there.
+ */
+function withErrorKey(send: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const response = await send(input, init);
+    if (response.ok) return response;
+    const body: unknown = await response.clone().json().catch(() => undefined);
+    const message = serverMessage(body);
+    if (!message || (body as { error?: unknown }).error) return response;
+    return new Response(JSON.stringify({ error: { message } }), {
+      status: response.status,
+      headers: response.headers,
+    });
+  };
 }
 
 /**
@@ -68,7 +96,7 @@ async function withFallbacks<T>(extras: Extras, request: (extras: Extras) => Pro
     try {
       return await request(attempts[i]);
     } catch (error) {
-      if (statusOf(error) !== 400 || i === attempts.length - 1) throw toUserError(error);
+      if (statusOf(error) !== 400 || i === attempts.length - 1) throw error;
     }
   }
 }
@@ -97,10 +125,37 @@ export class OpenAICompatibleProvider implements ModelProvider {
       organization: null,
       project: null,
       defaultHeaders: NO_SDK_HEADERS,
-      fetch: this.fetch,
+      // Looked up at call time, and called unbound, as a browser requires of `fetch`
+      fetch: withErrorKey(this.fetch ?? ((input, init) => fetch(input, init))),
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
     });
+  }
+
+  /**
+   * What to throw for a failed request. A server or proxy may echo the key or the address
+   * in its message, and a run stores the message, so both are taken out of the server's
+   * text. This file's own messages are left as written.
+   */
+  private userError(error: unknown, apiKey: string): unknown {
+    // An abort is an APIUserAbortError, not a connection error, so it passes through
+    if (error instanceof OpenAI.APIConnectionError) {
+      return new Error(UNREACHABLE_MESSAGE, { cause: error });
+    }
+    if (!(error instanceof Error) || error instanceof NotACompletionError) return error;
+    const message = this.redact(error.message, apiKey);
+    // A new error, because the old one's stack and body still hold what was taken out
+    return message === error.message ? error : new Error(message);
+  }
+
+  private redact(text: string, apiKey: string): string {
+    const withoutUrl = text.replaceAll(this.baseUrl.replace(/\/+$/, ''), '[base URL]');
+    return apiKey ? withoutUrl.replaceAll(apiKey, '[API key]') : withoutUrl;
+  }
+
+  private notACompletion(body: unknown, apiKey: string): NotACompletionError {
+    const reason = serverMessage(body);
+    return new NotACompletionError(reason && this.redact(reason, apiKey));
   }
 
   /** The parts of the request body that are the same with and without streaming */
@@ -114,42 +169,63 @@ export class OpenAICompatibleProvider implements ModelProvider {
   }
 
   async complete(params: CompletionParams): Promise<CompletionResponse> {
-    const client = this.createClient(params.apiKey);
-    const response = await withFallbacks({ temperature: params.temperature }, (extras) =>
-      client.chat.completions.create(
-        { ...this.body(params), ...extras, stream: false },
-        { signal: params.signal },
-      ),
-    );
+    try {
+      const client = this.createClient(params.apiKey);
+      const response = await withFallbacks({ temperature: params.temperature }, (extras) =>
+        client.chat.completions.create(
+          { ...this.body(params), ...extras, stream: false },
+          { signal: params.signal },
+        ),
+      );
+      // A server may report a failure with a 200, and a wrong base URL may answer anything
+      const choice = response.choices?.[0];
+      if (!choice) throw this.notACompletion(response, params.apiKey);
 
-    return {
-      content: response.choices?.[0]?.message?.content || '',
-      usage: toUsage(response.usage),
-      model: response.model || params.model,
-    };
+      return {
+        content: choice.message?.content || '',
+        usage: toUsage(response.usage),
+        model: response.model || params.model,
+      };
+    } catch (error) {
+      throw this.userError(error, params.apiKey);
+    }
   }
 
   async *stream(params: CompletionParams): AsyncIterator<StreamChunk> {
-    const client = this.createClient(params.apiKey);
-    const stream = await withFallbacks(
-      { temperature: params.temperature, stream_options: { include_usage: true } },
-      (extras) =>
-        client.chat.completions.create(
-          { ...this.body(params), ...extras, stream: true },
-          { signal: params.signal },
-        ),
-    );
+    try {
+      const client = this.createClient(params.apiKey);
+      const { data: chunks, response } = await withFallbacks(
+        { temperature: params.temperature, stream_options: { include_usage: true } },
+        (extras) =>
+          client.chat.completions
+            .create({ ...this.body(params), ...extras, stream: true }, { signal: params.signal })
+            .withResponse(),
+      );
+      // A plain JSON reply holds no events; a copy is kept for the reason it may give
+      const plain = response.headers.get('content-type')?.startsWith('application/json')
+        ? response.clone()
+        : undefined;
 
-    let usage = toUsage(undefined);
-    for await (const chunk of stream) {
-      if (chunk.usage) usage = toUsage(chunk.usage);
-      const delta = chunk.choices?.[0]?.delta?.content;
-      if (delta) yield { delta, done: false };
+      let usage = toUsage(undefined);
+      let replied = false;
+      for await (const chunk of chunks) {
+        if (chunk.usage) usage = toUsage(chunk.usage);
+        const choice = chunk.choices?.[0];
+        if (!choice) continue;
+        replied = true;
+        const delta = choice.delta?.content;
+        if (delta) yield { delta, done: false };
+      }
+
+      // The SDK ends an aborted stream quietly; a cut-off reply must not look finished
+      if (params.signal?.aborted) return;
+      if (!replied) {
+        throw this.notACompletion(await plain?.json().catch(() => undefined), params.apiKey);
+      }
+      yield { delta: '', done: true, usage };
+    } catch (error) {
+      throw this.userError(error, params.apiKey);
     }
-
-    // The SDK ends an aborted stream quietly; a cut-off reply must not look finished
-    if (params.signal?.aborted) return;
-    yield { delta: '', done: true, usage };
   }
 
   async refreshModels(apiKey: string, signal?: AbortSignal): Promise<number> {
@@ -158,9 +234,11 @@ export class OpenAICompatibleProvider implements ModelProvider {
       // Not `models.list()`, which reads any other shape as an empty list
       response = await this.createClient(apiKey).get('/models', { signal });
     } catch (error) {
-      if (statusOf(error) === undefined) throw toUserError(error);
-      throw new Error(`Could not list the models of ${this.name}: ${(error as Error).message}`, {
-        cause: error,
+      const thrown = this.userError(error, apiKey);
+      if (statusOf(error) === undefined) throw thrown;
+      // `thrown` is the original only when nothing had to be taken out of it
+      throw new Error(`Could not list the models of ${this.name}: ${(thrown as Error).message}`, {
+        cause: thrown,
       });
     }
 
