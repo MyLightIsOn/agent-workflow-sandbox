@@ -74,7 +74,7 @@ The system has 10 node types (see `components/nodes/index.tsx`):
 - **Prompt**: Input node providing initial text/instructions
 - **Document**: File upload node (PDF, TXT, MD, code files) with automatic text extraction
 - **Chunker**: Splits document content into chunks (fixed size or semantic)
-- **Agent**: Executes LLM prompts with a specified model (OpenAI, Anthropic, Google AI, Ollama)
+- **Agent**: Executes LLM prompts with any `provider/model-id` (OpenAI, Anthropic, Google AI, Ollama, or an OpenAI-compatible endpoint)
 - **Tool**: Executes real integrations — Web Search (Brave API), HTTP requests, JavaScript code (WebContainers), mock Database queries
 - **Router**: Conditional branching — keyword, sentiment, LLM-as-Judge, or JSON-field strategies
 - **Loop**: Iterates a workflow section up to N times; supports keyword or LLM-judge break conditions
@@ -150,7 +150,8 @@ components/
   workflow-menu/        # Saved workflows list next to the name (new, switch, rename, delete)
   workflow-persistence.tsx  # Starts autosave from the root layout; renders nothing
   workflow-history.tsx  # Starts the undo history from the editor and listens for the shortcuts; renders nothing
-  settings/             # API key management modal
+  settings/             # Settings modal: API keys, OpenAI-compatible endpoints, default model
+  model-picker.tsx      # Model field with suggestions; any ID can be typed (agent, judges, Compare, endpoint cards)
   error-dialog.tsx      # Error recovery dialog (Retry, Skip, Abort)
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
   annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer
@@ -173,7 +174,16 @@ lib/
     compare-runner.ts   # N-provider parallel compare runs
     route-evaluator.ts  # Router strategy evaluation (keyword, sentiment, LLM-judge, JSON)
     loop-evaluator.ts   # Loop break condition evaluation
-  providers/            # LLM provider abstractions (OpenAI, Anthropic, Google, Ollama)
+    judge.ts            # Shared by both LLM judges: JUDGE_MAX_TOKENS, empty-reply check
+    live-summary.ts     # What going live will call and cost
+  providers/            # LLM provider abstractions (OpenAI, Anthropic, Google, Ollama, OpenAI-compatible)
+    model-id.ts         # parseModel / formatModel
+    model-lookup.ts     # What the registry knows about a model string (key needed, price known)
+    model-picker.ts     # Suggestions and the note under the model field
+    openai-compatible.ts  # Provider for one user-added endpoint
+    endpoint-sync.ts    # Keeps the registry in step with stored endpoints
+    default-model.ts    # Which model templates and new agents start with
+  settings/             # Endpoint card logic (endpoint-form.ts) and saving (save-endpoints.ts)
   tools/                # Tool dispatch (web-search, http, code-exec, database)
   db/                   # SQLite via better-sqlite3 (runs-repo, templates-repo, getDb/migrate)
   store/
@@ -190,7 +200,7 @@ lib/
   document/             # PDF parsing and chunking
   templates/
     built-in.ts         # BUILT_IN_TEMPLATES static array (11 entries)
-  storage/              # API key management (localStorage), saved workflows (IndexedDB), stash for a closing tab
+  storage/              # API keys and endpoints (localStorage), saved workflows (IndexedDB), stash for a closing tab
   docs/                 # GUIDES list, guide file loader, link and heading-id helpers
   annotation/           # Annotation storage (localStorage) and CSV/JSON export
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
@@ -371,7 +381,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - **Nodes won't execute**: Verify nodes are connected with visible arrows
 - **Cycle detected error**: Remove circular connections between nodes
 - **Long execution time**: Large documents or complex prompts take longer; consider chunking
-- **High costs**: Switch to cheaper models (gpt-6-luna, claude-haiku-4-5) or use mock mode
+- **High costs**: Switch to cheaper models (gpt-6-luna, claude-haiku-5-5, gemini-3.5-flash-lite) or use mock mode
 
 ### Document Issues
 - **PDF extraction fails**: Some PDFs have image-only text; try OCR or different file
@@ -415,14 +425,28 @@ The application supports multiple LLM providers through a unified abstraction la
   - `validateApiKey()`: Validates API key
   - `calculateCost()`: Cost from token usage; returns 0 for a model that is not in the pricing table
   - `CompletionParams.signal`: `AbortSignal` that every provider passes to its SDK or `fetch` call
-- **Registry** (`lib/providers/registry.ts`): Centralized provider lookup by ID
-- **Pricing** (`lib/providers/pricing.ts`): Cost calculation for all models
+  - `requiresApiKey` (optional): `false` for Ollama and endpoints; unset means true. Use it (through `needsApiKey`), never a provider-name check
+  - `pricing` (optional): `'listed'` (a model has a price when it is in `models`; the default), `'free'` (Ollama) or `'unknown'` (endpoints)
+- **Model strings** (`lib/providers/model-id.ts`): `provider/model-id`, split by `parseModel` on the first slash only, so an ID may contain slashes; `formatModel` is the inverse. Never `split('/')` a model string
+- **Lookup** (`lib/providers/model-lookup.ts`): `needsApiKey`, `findModelConfig`, `hasKnownPrice` and the unknown-provider message, all from the registry. Whether a model is priced is `hasKnownPrice`, not whether it is listed
+- **Registry** (`lib/providers/registry.ts`): Centralized provider lookup by name. Endpoints are added and removed at run time (`registerProvider` / `unregisterProvider`)
+- **Pricing** (`lib/providers/pricing.ts`): The built-in models and their prices
+- **LLM judges** (`lib/execution/judge.ts`): both judges ask for up to `JUDGE_MAX_TOKENS`, since a thinking model spends from the same limit; a live reply with no text fails the node with `The judge model returned no text.`
 
 ### Supported Providers
-1. **OpenAI** (3 models): gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
-2. **Anthropic** (3 models): claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5-20251001
-3. **Google AI** (2 models): gemini-2.5-pro, gemini-2.5-flash
+1. **OpenAI** (4 models): gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna (default)
+2. **Anthropic** (7 models): claude-fable-5-2, claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5 (default), claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5-20251001
+3. **Google AI** (4 models): gemini-4-carbon, gemini-4-neon, gemini-helium, gemini-3.5-flash-lite (default)
 4. **Ollama** (local models): Dynamic model discovery, no API key required
+5. **OpenAI-compatible endpoints** (added by the user in Settings): any number, each registered as a provider under its own name
+
+The listed models are suggestions: any ID can be typed for a registered provider. An unlisted model runs and costs $0 as far as the app knows.
+
+### OpenAI-compatible endpoints
+- An endpoint is `{ name, baseUrl, defaultModel? }` in localStorage (`lib/storage/endpoints.ts`); its key is stored with the other keys under its name (`getApiKey(name)`). The name is the model prefix and is fixed once saved. The list is per browser and is not part of an exported workflow
+- `lib/providers/openai-compatible.ts`: one `OpenAICompatibleProvider` per endpoint, using the `openai` SDK with a `baseURL`. Sends `max_tokens`; on a 400 retries without `stream_options`, then without the temperature; removes the SDK's `x-stainless-*` headers (CORS preflights); redacts the key and base URL from the server's error text. `models` comes from the server's `/models` list, and a failure to fetch it leaves typing to work
+- `lib/providers/endpoint-sync.ts`: `syncEndpointProviders()` makes the registry match storage and leaves built-in providers alone. It runs when `lib/providers` is first imported in the browser and when Settings is saved
+- A saved key applies only while the base URL's origin is unchanged (`applicableKey` in `lib/settings/endpoint-form.ts`)
 
 ### Default model
 One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts` (the inexpensive one). An endpoint the user added may name a default model too (`Endpoint.defaultModel`). `lib/providers/default-model.ts` picks the default for the user, in this order: the provider chosen in Settings, if it is a hosted provider with a key or an endpoint with a default model; the first hosted provider with a key (OpenAI, Anthropic, Google); the first endpoint with a default model; and with none of those, the chosen hosted provider or OpenAI, as a label only. A stored choice that is not usable (a removed endpoint) is skipped, not erased. Built-in templates take that model as an argument (`buildWorkflow(model)`), and a new agent dropped on the canvas gets it too. Nothing rewrites the model of a saved template or an imported workflow.
@@ -437,9 +461,11 @@ One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts
 ### Adding a New Provider
 1. Create provider class implementing the `ModelProvider` interface in `lib/providers/your-provider.ts`
 2. Implement `complete()`, `stream()`, `validateApiKey()` and `calculateCost()`, passing `params.signal` through
-3. Add pricing info to `lib/providers/pricing.ts`
+3. Add pricing info to `lib/providers/pricing.ts`. Set `requiresApiKey: false` if it needs no key, and `pricing` if its prices are not listed, instead of adding a provider-name check
 4. Register in `lib/providers/index.ts` with `registerProvider()`
-5. Add to model selector in agent properties UI, mark one model `isDefault`, and add the provider to `DEFAULT_PROVIDER_ORDER` if templates should be able to default to it
+5. The model picker suggests its `models` by itself. Mark one `isDefault`, and add the provider to `DEFAULT_PROVIDER_ORDER` if templates should be able to default to it. Add its name to `RESERVED_PROVIDER_NAMES` (`lib/storage/endpoints.ts`)
+
+A server that speaks the OpenAI chat API needs no code: the user adds it as an endpoint.
 
 ## Document Processing
 
@@ -487,8 +513,8 @@ The app has one dark theme, defined as CSS variables in `app/globals.css` and ex
 Multi-model LLM support, document processing, streaming, error recovery, and execution controls are fully implemented and tested.
 
 Key features:
-- 4 LLM providers (OpenAI, Anthropic, Google AI, Ollama)
-- 7 hosted models plus any local Ollama model
+- 4 built-in LLM providers (OpenAI, Anthropic, Google AI, Ollama), plus OpenAI-compatible endpoints
+- 15 listed hosted models, local Ollama models, and any typed model ID
 - Document upload with PDF extraction
 - Document chunking (fixed and semantic)
 - Streaming token display
