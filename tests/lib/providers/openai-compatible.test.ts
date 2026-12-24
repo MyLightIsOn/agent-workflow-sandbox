@@ -1,3 +1,4 @@
+import OpenAI from 'openai';
 import { describe, expect, it } from 'vitest';
 import type { CompletionParams, StreamChunk } from '@/lib/providers/base';
 import { OpenAICompatibleProvider, UNREACHABLE_MESSAGE } from '@/lib/providers/openai-compatible';
@@ -242,6 +243,17 @@ describe('OpenAICompatibleProvider streaming', () => {
     await expect(provider.complete(params({ signal: abort.signal }))).rejects.toThrow('aborted');
   });
 
+  it('passes an abort on as it is, whatever the key', async () => {
+    const abort = new AbortController();
+    const { provider } = fakeServer(() => {
+      abort.abort();
+      throw new DOMException('Aborted', 'AbortError');
+    });
+
+    await expect(provider.complete(params({ apiKey: 'was aborted', signal: abort.signal })))
+      .rejects.toBeInstanceOf(OpenAI.APIUserAbortError);
+  });
+
   it('reports an unreachable server when a completion cannot be sent', async () => {
     const offline = new TypeError('Failed to fetch');
     const { provider } = fakeServer(offline, offline);
@@ -293,6 +305,12 @@ describe('OpenAICompatibleProvider error messages', () => {
     await expect(provider.complete(params())).rejects.toThrow('404 model not found');
     await expect(collect(provider.stream(params()))).rejects.toThrow('404 model not found');
     await expect(provider.refreshModels('k')).rejects.toThrow('404 model not found');
+  });
+
+  it('does not take a very short key out of the message, which it would garble', async () => {
+    const { provider } = fakeServer(json({ error: { message: 'model not found' } }, 404));
+
+    await expect(provider.complete(params({ apiKey: 'o' }))).rejects.toThrow('404 model not found');
   });
 
   it('leaves the API key and the base URL out of a message the server echoes them in', async () => {

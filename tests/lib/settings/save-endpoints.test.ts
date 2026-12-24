@@ -113,6 +113,22 @@ describe('saveEndpointCards', () => {
     expect(sentKeys()).not.toContain('Bearer old');
   });
 
+  it('never has the old key next to the new address in storage, where another tab could read it', () => {
+    saveEndpointCards([withKey(card(), 'old')]);
+    const moved = withKey({ ...storedCards()[0], baseUrl: 'https://other.example/v1' }, 'new');
+
+    const { setItem } = localStorage;
+    const keysAtListWrite: (string | null)[] = [];
+    localStorage.setItem = (key, value) => {
+      if (key === 'endpoints') keysAtListWrite.push(localStorage.getItem('apiKey_local'));
+      setItem(key, value);
+    };
+    saveEndpointCards([moved]);
+
+    expect(keysAtListWrite).toEqual([null]);
+    expect(getApiKey('local')).toBe('new');
+  });
+
   it('keeps the key when only the path changed', async () => {
     saveEndpointCards([withKey(card({ baseUrl: 'http://localhost:1234' }), 'k')]);
     await settle();
