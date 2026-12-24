@@ -24,7 +24,7 @@ A pill takes [any model ID](nodes.md#choosing-a-model), including one on an [end
 
 - `Write the model as provider/model-id.`: the provider or the model ID is missing.
 - ``No provider called `x`. Add it as an endpoint in Settings.``: there is no built-in provider or endpoint of that name.
-- `No API key for x.`: add one in Settings before running.
+- `No API key for x. This will fail until one is added in Settings.`: the provider needs a key and has none.
 - `No price is known for this model, so its cost shows as $0.`: the model runs; only its price is unknown.
 
 ## Shadow Test Mode
