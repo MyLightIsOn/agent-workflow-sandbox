@@ -5,7 +5,8 @@ import { runParallel, type ExecutionEngine } from '@/lib/execution/parallel-runn
 import { runCompare } from '@/lib/execution/compare-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
 import { registerNodeExecutor } from '@/lib/execution/node-executor';
-import { registerProvider } from '@/lib/providers/registry';
+import { registerProvider, unregisterProvider } from '@/lib/providers/registry';
+import { syncEndpointProviders } from '@/lib/providers';
 import type { CompletionParams, ModelProvider, StreamChunk } from '@/lib/providers/base';
 import { buildMessages } from '@/lib/execution/executors/agent-executor';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
@@ -1176,5 +1177,57 @@ describe('providers', () => {
     await runParallel(judgeRouter('gpt-4o'), judgeEdges, engine);
 
     expect(errors.route).toBe('Write the model as provider/model-id.');
+  });
+});
+
+// --- Stored endpoints ----------------------------------------------------
+
+describe('stored endpoints', () => {
+  it('runs a live agent and a live judge on a stored endpoint whose model ID has slashes', async () => {
+    const stored = JSON.stringify([{ name: 'local', baseUrl: 'http://localhost:1234/v1' }]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'endpoints' ? stored : null) });
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+      if (String(input).endsWith('/models')) return json({ data: [] });
+      const { model } = JSON.parse(String(init?.body)) as { model: string };
+      sent.push(model);
+      return json({
+        model,
+        choices: [{ message: { role: 'assistant', content: model.endsWith('judge') ? 'Urgent' : 'endpoint reply' } }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      });
+    });
+
+    try {
+      expect(syncEndpointProviders()).toEqual(['local']);
+      const engine = makeEngine();
+      const t = track(engine);
+
+      const { stats } = await runParallel(
+        [
+          node('a', 'agent', { mode: 'live', model: 'local/meta-llama/llama-3.1-70b', prompt: 'Do the thing' }),
+          node('route', 'router', {
+            strategy: 'llm-judge',
+            judgeModel: 'local/meta-llama/judge',
+            routes: [{ id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Urgent?' } }],
+          }),
+          node('urgent', 'result'),
+        ],
+        [edge('a', 'route'), edge('route', 'urgent', 'r1')],
+        engine,
+      );
+
+      expect(t.errored).toEqual([]);
+      expect(sent).toEqual(['meta-llama/llama-3.1-70b', 'meta-llama/judge']);
+      expect(t.outputs.a).toBe('endpoint reply');
+      expect(t.started).toContain('urgent');
+      expect(stats.nodes.map(n => n.costUsd ?? 0)).toEqual([0, 0, 0]);
+      expect(stats.totalCostUsd).toBe(0);
+    } finally {
+      unregisterProvider('local');
+      vi.unstubAllGlobals();
+    }
   });
 });
