@@ -19,6 +19,14 @@ export function registerProvider(provider: ModelProvider): void {
 }
 
 /**
+ * Remove a provider from the global registry. Does nothing if there is none.
+ * @param name The provider name to remove
+ */
+export function unregisterProvider(name: string): void {
+  providers.delete(name);
+}
+
+/**
  * Get a provider by name from the registry.
  * @param name The provider name to lookup
  * @returns The provider instance, or undefined if not found

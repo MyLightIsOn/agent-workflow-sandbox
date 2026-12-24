@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { registerProvider, getProvider, getAllModels } from '@/lib/providers/registry'
+import { registerProvider, unregisterProvider, getProvider, getAllModels } from '@/lib/providers/registry'
 import type { ModelProvider, CompletionParams, CompletionResponse, StreamChunk, TokenUsage } from '@/lib/providers/base'
 // Import index.ts to trigger auto-registration of built-in providers (OpenAI, Anthropic, Google, Ollama)
 import '@/lib/providers/index'
@@ -27,6 +27,13 @@ describe('provider registry', () => {
     const mock = makeMockProvider('test-provider', ['test-model'])
     registerProvider(mock)
     expect(getProvider('test-provider')).toBe(mock)
+  })
+
+  it('removes a provider by name', () => {
+    registerProvider(makeMockProvider('to-remove', ['gone-model']))
+    unregisterProvider('to-remove')
+    expect(getProvider('to-remove')).toBeUndefined()
+    expect(getAllModels().map(m => m.id)).not.toContain('gone-model')
   })
 
   it('returns undefined for an unregistered provider', () => {
