@@ -27,7 +27,7 @@ Click any node to open its **properties panel** on the right sidebar. Changes ta
 
 Click **Run** in the toolbar. The executor sorts the graph, then runs nodes in dependency order. Nodes that do not depend on each other run at the same time:
 
-1. A node's outline turns into slow-moving **purple stripes** while it executes.
+1. A node's outline turns into slow-moving stripes while it executes: **purple** for an agent, **yellow** for any other node. The edges feeding it march in the same colour.
 2. Nodes turn **green** when complete.
 3. Nodes turn **red** if an error occurs, and show the error message on the card.
 
