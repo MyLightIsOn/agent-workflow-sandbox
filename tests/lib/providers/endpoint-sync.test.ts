@@ -6,6 +6,14 @@ import { saveEndpoints, type Endpoint } from '@/lib/storage/endpoints';
 import { setApiKey } from '@/lib/storage/api-keys';
 import type { ModelProvider } from '@/lib/providers/base';
 
+// Importing the providers makes Ollama look for its models at once, so `fetch`
+// has to be a stub before the imports run
+const noOllamaModels = vi.hoisted(() => {
+  const reply = () => new Response(JSON.stringify({ models: [] }));
+  vi.stubGlobal('fetch', async () => reply());
+  return reply;
+});
+
 const BUILT_IN = ['openai', 'anthropic', 'google', 'ollama'];
 
 const local: Endpoint = { name: 'local', baseUrl: 'http://localhost:1234/v1' };
@@ -27,7 +35,9 @@ beforeEach(() => {
     removeItem: (key: string) => void items.delete(key),
   });
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async () => modelList());
+  fetchMock.mockImplementation(async (input) =>
+    String(input).endsWith('/api/tags') ? noOllamaModels() : modelList(),
+  );
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -135,6 +145,7 @@ describe('syncEndpointProviders', () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
+    const consoles = (['log', 'warn', 'error'] as const).map((method) => vi.spyOn(console, method));
     try {
       saveEndpoints([local]);
 
@@ -144,7 +155,9 @@ describe('syncEndpointProviders', () => {
 
       expect(fetchMock).toHaveBeenCalled();
       expect(unhandled).not.toHaveBeenCalled();
+      for (const spy of consoles) expect(spy).not.toHaveBeenCalled();
     } finally {
+      for (const spy of consoles) spy.mockRestore();
       process.off('unhandledRejection', unhandled);
     }
   });
