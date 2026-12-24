@@ -10,7 +10,7 @@ Replies can take a while.
 
 ## Setup
 
-You need Node.js 20 or later and pnpm.
+You need Node.js 24 (the version in `.nvmrc`; 20 or later should work) and pnpm.
 
 ```bash
 git clone https://github.com/MyLightIsOn/agent-workflow-sandbox.git
@@ -21,7 +21,7 @@ pnpm dev        # http://localhost:3000
 
 No API keys are needed. Agents run in mock mode without them. To run live models, copy `.env.example` to `.env.local` and fill in the keys you want.
 
-`better-sqlite3` is a native module that pnpm builds on install. If you see "Could not locate the bindings file", run `pnpm rebuild better-sqlite3`.
+`better-sqlite3` is a native module that pnpm builds on install. If you see "Could not locate the bindings file", or "compiled against a different Node.js version" after switching Node versions, run `pnpm rebuild better-sqlite3`.
 
 ## Before you open a pull request
 
