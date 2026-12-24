@@ -1,16 +1,14 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { isDemo } from '@/lib/demo';
 import { ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ModelPicker } from '@/components/model-picker';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
-import { getAllModels } from '@/lib/providers';
 import { getDefaultModel } from '@/lib/providers/default-model';
-import { parseModel } from '@/lib/providers/model-id';
-import { findModelConfig, hasKnownPrice, needsApiKey } from '@/lib/providers/model-lookup';
-import { getApiKey } from '@/lib/storage/api-keys';
+import { findModelConfig } from '@/lib/providers/model-lookup';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
 import { agentExecutor } from '@/lib/execution/executors/agent-executor';
@@ -26,29 +24,8 @@ function AgentPropertiesInner({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const selectedId = useWorkflowStore(s => s.selectedId);
   const requestLive = useWorkflowStore(s => s.requestLive);
-  const allModels = getAllModels();
-
-  const modelsByProvider = allModels.reduce((acc, model) => {
-    if (!acc[model.provider]) {
-      acc[model.provider] = [];
-    }
-    acc[model.provider].push(model);
-    return acc;
-  }, {} as Record<string, typeof allModels>);
-
   const currentModel = data.model || getDefaultModel();
-  const currentProvider = parseModel(currentModel)?.provider ?? currentModel;
-  // A saved workflow can name a model the provider has since retired
-  // (a free provider's models all count; an endpoint's are those its server listed)
-  const unlisted = !findModelConfig(currentModel) && !hasKnownPrice(currentModel);
-  const fixedTemperature = allModels.find(
-    (m) => `${m.provider}/${m.id}` === currentModel,
-  )?.fixedTemperature === true;
-  // Read on the client only: keys live in localStorage
-  const [missingKey, setMissingKey] = useState(false);
-  useEffect(() => {
-    setMissingKey(needsApiKey(currentProvider) && getApiKey(currentProvider) === '');
-  }, [currentProvider]);
+  const fixedTemperature = findModelConfig(currentModel)?.fixedTemperature === true;
   const mode = data.mode || 'mock';
   const streaming = data.streaming || false;
   const temperature = data.temperature ?? 0.7;
@@ -58,35 +35,12 @@ function AgentPropertiesInner({
     <>
       <div className="grid gap-1.5">
         <label className="text-xs text-muted-foreground">Model</label>
-        <select
-          className="field"
+        <ModelPicker
+          key={selectedId}
+          ariaLabel="Model"
           value={currentModel}
-          onChange={(e) => onChange({ model: e.target.value })}
-        >
-          {unlisted && <option value={currentModel}>{currentModel} (not in the model list)</option>}
-          {Object.entries(modelsByProvider).map(([provider, models]) => (
-            <optgroup
-              key={provider}
-              label={provider.charAt(0).toUpperCase() + provider.slice(1)}
-            >
-              {models.map((model) => (
-                <option key={model.id} value={`${provider}/${model.id}`}>
-                  {model.displayName}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        {unlisted && !isDemo() && (
-          <div className="text-[11px] text-warning">
-            This model is not in the app&apos;s list. It may have been retired by the provider; choose another before running live.
-          </div>
-        )}
-        {missingKey && !isDemo() && (
-          <div className={`text-[11px] ${mode === 'live' ? 'text-warning' : 'text-muted-foreground/80'}`}>
-            No API key for {currentProvider}. {mode === 'live' ? 'This agent will fail until one is added in Settings.' : 'Add one in Settings to run this agent live.'}
-          </div>
-        )}
+          onChange={(model) => onChange({ model })}
+        />
       </div>
 
       {isDemo() ? (
