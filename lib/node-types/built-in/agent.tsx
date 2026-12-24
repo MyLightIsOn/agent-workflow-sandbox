@@ -8,7 +8,7 @@ import { ModelPicker } from '@/components/model-picker';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
 import { getDefaultModel } from '@/lib/providers/default-model';
-import { findModelConfig } from '@/lib/providers/model-lookup';
+import { hasFixedTemperature } from '@/lib/providers/model-lookup';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
 import { agentExecutor } from '@/lib/execution/executors/agent-executor';
@@ -25,7 +25,7 @@ function AgentPropertiesInner({
   const selectedId = useWorkflowStore(s => s.selectedId);
   const requestLive = useWorkflowStore(s => s.requestLive);
   const currentModel = data.model || getDefaultModel();
-  const fixedTemperature = findModelConfig(currentModel)?.fixedTemperature === true;
+  const fixedTemperature = hasFixedTemperature(currentModel);
   const mode = data.mode || 'mock';
   const streaming = data.streaming || false;
   const temperature = data.temperature ?? 0.7;

@@ -10,6 +10,7 @@ import { isAlwaysBreakCondition, isKeywordBreakCondition, isLLMJudgeBreakConditi
 import { getProvider } from "@/lib/providers/registry";
 import { getApiKey } from "@/lib/storage/api-keys";
 import { needsApiKey, unknownProviderMessage } from "@/lib/providers/model-lookup";
+import { formatModel } from "@/lib/providers/model-id";
 import type { Message } from "@/lib/providers/base";
 import { JUDGE_MAX_TOKENS, judgeReply } from "./judge";
 
@@ -102,8 +103,9 @@ export function evaluateKeywordBreak(
  * @param iteration - The current iteration number
  * @param onLLMUsage - Optional callback with the tokens and cost of the call
  * @returns Promise<boolean> - true if LLM says "BREAK", false if "CONTINUE"
- *   (also when there is no key or the call fails)
- * @throws if no provider has the condition's provider name, or the reply has no text
+ *   (also when the call fails)
+ * @throws if no provider has the condition's provider name, it needs a key and has none,
+ *   or the reply has no text
  */
 export async function evaluateLLMBreak(
   input: string,
@@ -112,22 +114,20 @@ export async function evaluateLLMBreak(
   onLLMUsage?: (usage: LLMBreakUsage) => void,
   onLLMCall?: (call: LLMBreakCall) => void
 ): Promise<boolean> {
-  // Outside the try: a provider that does not exist fails the loop node, as it
-  // does an agent or a router. It is not an error that another pass could get past
+  // Outside the try: a provider that does not exist or has no key fails the loop node,
+  // as it does an agent or a router. Another pass could not get past it, and would
+  // pay for the live agents in the loop's body
   const provider = getProvider(condition.provider);
   if (!provider) {
     throw new Error(unknownProviderMessage(condition.provider));
   }
+  const apiKey = getApiKey(condition.provider);
+  if (!apiKey && needsApiKey(condition.provider)) {
+    throw new Error(`No API key found for provider "${condition.provider}"`);
+  }
 
   let content: string;
   try {
-    // Get API key
-    const apiKey = getApiKey(condition.provider);
-    if (!apiKey && needsApiKey(condition.provider)) {
-      console.error(`[Loop Evaluator] No API key found for provider "${condition.provider}"`);
-      return false; // Continue loop on error
-    }
-
     // Construct prompt for LLM
     const llmPrompt = `${condition.prompt}
 
@@ -140,7 +140,7 @@ Should we break the loop? Respond with only "BREAK" or "CONTINUE".`;
     const messages: Message[] = [{ role: "user", content: llmPrompt }];
     const temperature = 0.3; // Low temperature for consistent decisions
     const maxTokens = JUDGE_MAX_TOKENS;
-    onLLMCall?.({ model: `${condition.provider}/${condition.model}`, messages, temperature, maxTokens });
+    onLLMCall?.({ model: formatModel(condition.provider, condition.model), messages, temperature, maxTokens });
 
     // Call LLM (non-streaming)
     const response = await provider.complete({
