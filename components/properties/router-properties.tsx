@@ -5,7 +5,8 @@ import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import type { RouterData, Route, KeywordCondition, SentimentCondition, LLMJudgeCondition, JSONFieldCondition } from "@/types/router";
 import { Plus, Trash2 } from "lucide-react";
-import { getAllModels } from "@/lib/providers";
+import { useWorkflowStore } from "@/lib/store/workflow-store";
+import { ModelPicker } from "../model-picker";
 import { JudgeMode } from "./judge-mode";
 
 export function RouterProperties({
@@ -15,7 +16,7 @@ export function RouterProperties({
   data: RouterData;
   onChange: (patch: Partial<RouterData>) => void;
 }) {
-  const models = getAllModels();
+  const selectedId = useWorkflowStore(s => s.selectedId);
 
   const addRoute = () => {
     let condition: KeywordCondition | SentimentCondition | LLMJudgeCondition | JSONFieldCondition;
@@ -154,18 +155,12 @@ export function RouterProperties({
       {data.strategy === 'llm-judge' && (
         <div className="grid gap-1.5">
           <label className="text-xs text-muted-foreground">Judge Model</label>
-          <select
-            className="field"
+          <ModelPicker
+            key={selectedId}
+            ariaLabel="Judge model"
             value={data.judgeModel || ''}
-            onChange={(e) => onChange({ judgeModel: e.target.value })}
-          >
-            <option value="">Select a model...</option>
-            {models.map((model) => (
-              <option key={model.id} value={`${model.provider}/${model.id}`}>
-                {model.displayName}
-              </option>
-            ))}
-          </select>
+            onChange={(judgeModel) => onChange({ judgeModel })}
+          />
           <div className="text-xs text-muted-foreground">
             The LLM model used to classify inputs for all routes
           </div>

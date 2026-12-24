@@ -4,7 +4,8 @@ import React from "react";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import type { LoopData, AlwaysBreakCondition, KeywordBreakCondition, LLMJudgeBreakCondition } from "@/types/loop";
-import { getAllModels } from "@/lib/providers";
+import { useWorkflowStore } from "@/lib/store/workflow-store";
+import { ModelPicker } from "../model-picker";
 import { JudgeMode } from "./judge-mode";
 
 interface LoopPropertiesProps {
@@ -13,18 +14,9 @@ interface LoopPropertiesProps {
 }
 
 export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
+  const selectedId = useWorkflowStore(s => s.selectedId);
   const maxIterations = data.maxIterations || 10;
   const breakConditionType = data.breakCondition?.type || 'always';
-
-  // Get all available models for LLM judge
-  const allModels = getAllModels();
-  const modelsByProvider = allModels.reduce((acc, model) => {
-    if (!acc[model.provider]) {
-      acc[model.provider] = [];
-    }
-    acc[model.provider].push(model);
-    return acc;
-  }, {} as Record<string, typeof allModels>);
 
   // Handle break condition type change
   const handleBreakConditionTypeChange = (type: string) => {
@@ -181,12 +173,14 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
 
           <div className="grid gap-1.5">
             <label className="text-xs text-muted-foreground">Model</label>
-            <select
-              className="field"
+            <ModelPicker
+              key={selectedId}
+              ariaLabel="Judge model"
               value={formatModel(data.breakCondition.provider, data.breakCondition.model)}
-              onChange={(e) => {
+              onChange={(model) => {
                 if (data.breakCondition && data.breakCondition.type === 'llm-judge') {
-                  const parsed = parseModel(e.target.value);
+                  // The condition stores the two parts, so a malformed model cannot be kept
+                  const parsed = parseModel(model);
                   if (!parsed) return;
                   const updatedCondition: LLMJudgeBreakCondition = {
                     ...data.breakCondition,
@@ -196,20 +190,7 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
                   onChange({ breakCondition: updatedCondition });
                 }
               }}
-            >
-              {Object.entries(modelsByProvider).map(([provider, models]) => (
-                <optgroup
-                  key={provider}
-                  label={provider.charAt(0).toUpperCase() + provider.slice(1)}
-                >
-                  {models.map((model) => (
-                    <option key={model.id} value={formatModel(provider, model.id)}>
-                      {model.displayName}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            />
             <div className="text-[11px] text-muted-foreground">
               Model used to evaluate the break condition
             </div>

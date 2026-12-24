@@ -2,6 +2,9 @@
 
 import React from 'react'
 import { Lock, LockOpen, Plus, X } from 'lucide-react'
+import { ModelPicker } from '@/components/model-picker'
+import { formatModel } from '@/lib/providers/model-id'
+import { modelLabel } from '@/lib/providers/model-picker'
 import { getAllModels } from '@/lib/providers/registry'
 import type { CompareProvider } from '@/lib/execution/compare-runner'
 
@@ -23,10 +26,9 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
 
   const addProvider = () => {
     if (providers.length >= MAX_PROVIDERS) return
-    const firstUnused = allModels.find(m => !providers.some(p => p.model === `${m.provider}/${m.id}`))
-    const model = firstUnused ? `${firstUnused.provider}/${firstUnused.id}` : allModels[0] ? `${allModels[0].provider}/${allModels[0].id}` : ''
-    const displayName = firstUnused?.displayName ?? 'Model'
-    onChange([...providers, { model, displayName, isLocked: false }])
+    const listed = allModels.map(m => formatModel(m.provider, m.id))
+    const model = listed.find(m => !providers.some(p => p.model === m)) ?? listed[0] ?? ''
+    onChange([...providers, { model, displayName: modelLabel(model), isLocked: false }])
   }
 
   const removeProvider = (index: number) => {
@@ -40,8 +42,8 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
     const locked = !providers[index].isLocked
     const updates: Partial<CompareProvider> = { isLocked: locked }
     if (locked && ollamaModel) {
-      updates.model = `ollama/${ollamaModel.id}`
-      updates.displayName = ollamaModel.displayName
+      updates.model = formatModel('ollama', ollamaModel.id)
+      updates.displayName = modelLabel(updates.model)
     }
     updateProvider(index, updates)
   }
@@ -70,22 +72,13 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
           )}
 
           {/* Model selector */}
-          <select
+          <ModelPicker
+            compact
+            ariaLabel={`Model ${i + 1}`}
             value={p.model}
-            onChange={e => {
-              const m = allModels.find(m => `${m.provider}/${m.id}` === e.target.value)
-              updateProvider(i, { model: e.target.value, displayName: m?.displayName ?? e.target.value })
-            }}
+            onChange={model => updateProvider(i, { model, displayName: modelLabel(model) })}
             disabled={p.isLocked}
-            aria-label={`Model ${i + 1}`}
-            className="bg-transparent text-foreground border-none outline-none text-xs max-w-40 disabled:opacity-60"
-          >
-            {allModels.map(m => (
-              <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
-                {m.displayName}
-              </option>
-            ))}
-          </select>
+          />
 
           {/* Remove pill */}
           {providers.length > MIN_PROVIDERS && (
