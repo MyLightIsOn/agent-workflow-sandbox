@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  DEFAULT_MOCK_PACING, getMockPacing, mockPause, setMockPacing, typingFrames, type MockPacing,
+  DEFAULT_MOCK_PACING, getMockPacing, mockPause, pacedAsPlainNode, setMockPacing, typingFrames, type MockPacing,
 } from '@/lib/execution/mock-pacing';
 import { getNodeExecutor } from '@/lib/execution/node-executor';
 import type { ExecutorContext } from '@/lib/execution/node-executor';
@@ -10,8 +10,10 @@ import { AuditLog } from '@/lib/execution/audit-log';
 import '@/lib/execution/executors/agent-executor';
 import '@/lib/execution/executors/router-executor';
 import '@/lib/execution/executors/loop-executor';
+import { runParallel } from '@/lib/execution/parallel-runner';
+import type { TypedNode } from '@/types';
 
-const PACING: MockPacing = { thinkMs: 500, streamMs: 1000, tickMs: 50, judgeMs: 300 };
+const PACING: MockPacing = { thinkMs: 500, streamMs: 1000, tickMs: 50, judgeMs: 300, nodeMs: 400 };
 
 function makeContext(overrides?: Partial<ExecutorContext>): ExecutorContext {
   return {
@@ -54,7 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // What tests/setup.ts sets for every other test
-  setMockPacing({ thinkMs: 0, streamMs: 0, judgeMs: 0 });
+  setMockPacing({ thinkMs: 0, streamMs: 0, judgeMs: 0, nodeMs: 0 });
   vi.useRealTimers();
 });
 
@@ -63,6 +65,7 @@ describe('mock pacing settings', () => {
     expect(DEFAULT_MOCK_PACING.thinkMs).toBeGreaterThan(0);
     expect(DEFAULT_MOCK_PACING.streamMs).toBeGreaterThan(0);
     expect(DEFAULT_MOCK_PACING.judgeMs).toBeGreaterThan(0);
+    expect(DEFAULT_MOCK_PACING.nodeMs).toBe(600);
   });
 
   it('changes only what it is given', () => {
@@ -164,7 +167,7 @@ describe('a mock agent with pacing', () => {
   });
 
   it('replies in one step, with no timers, when pacing is off', async () => {
-    setMockPacing({ thinkMs: 0, streamMs: 0, judgeMs: 0 });
+    setMockPacing({ thinkMs: 0, streamMs: 0, judgeMs: 0, nodeMs: 0 });
     const context = makeContext();
     const log = consoleOf(context);
 
@@ -236,5 +239,64 @@ describe('a mock LLM judge with pacing', () => {
     const loop = runLoop(makeContext());
     await vi.advanceTimersByTimeAsync(0);
     expect(loop.done()).toBe(true);
+  });
+});
+
+describe('a node that calls no model', () => {
+  it('is every node except an agent and a router or loop with an LLM judge', () => {
+    expect(pacedAsPlainNode('prompt', {})).toBe(true);
+    expect(pacedAsPlainNode('result', {})).toBe(true);
+    expect(pacedAsPlainNode('tool', {})).toBe(true);
+    expect(pacedAsPlainNode('router', { strategy: 'keyword' })).toBe(true);
+    expect(pacedAsPlainNode('loop', { breakCondition: { type: 'keyword' } })).toBe(true);
+    expect(pacedAsPlainNode('agent', {})).toBe(false);
+    expect(pacedAsPlainNode('router', { strategy: 'llm-judge' })).toBe(false);
+    expect(pacedAsPlainNode('loop', { breakCondition: { type: 'llm-judge' } })).toBe(false);
+  });
+
+  const graph = () => {
+    const node = (id: string, type: string, data: Record<string, unknown>) =>
+      ({ id, type, position: { x: 0, y: 0 }, data: { name: id, ...data } } as unknown as TypedNode);
+    return {
+      nodes: [node('in', 'prompt', { text: 'hello' }), node('out', 'result', {})],
+      edges: [{ id: 'in-out', source: 'in', target: 'out' }],
+    };
+  };
+  const engine = () => ({
+    emitter: new ExecutionEventEmitter(),
+    control: { current: 'running' as const },
+    errorRecovery: { current: null },
+    reviewDecision: { current: null },
+  });
+
+  it('stays running for a moment in a run', async () => {
+    const e = engine();
+    const completed: string[] = [];
+    e.emitter.on('node:complete', event => { completed.push(event.nodeId); });
+    const { nodes, edges } = graph();
+    const running = runParallel(nodes, edges, e as never);
+
+    await vi.advanceTimersByTimeAsync(PACING.nodeMs - 1);
+    expect(completed).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(completed).toEqual(['in']);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await running;
+    expect(completed).toEqual(['in', 'out']);
+  });
+
+  it('stops waiting when the run is cancelled', async () => {
+    const e = engine();
+    const completed: string[] = [];
+    e.emitter.on('node:complete', event => { completed.push(event.nodeId); });
+    const { nodes, edges } = graph();
+    const running = runParallel(nodes, edges, e as never);
+
+    await vi.advanceTimersByTimeAsync(PACING.nodeMs / 2);
+    (e.control as { current: string }).current = 'cancelled';
+    await vi.advanceTimersByTimeAsync(5000);
+    await running;
+    expect(completed).toEqual([]);
   });
 });

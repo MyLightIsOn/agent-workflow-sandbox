@@ -382,8 +382,18 @@ describe('built-in templates', () => {
     const { nodes, edges } = template.buildWorkflow();
     const engine = makeEngine({ errorPolicy: 'skip', reviewDecision: undefined });
     const t = track(engine);
+    const branchEdges: Array<{ animated: boolean; stroke?: string }> = [];
+    engine.emitter.on('edge:style', e => {
+      for (const u of e.updates) branchEdges.push({ animated: u.animated, stroke: (u.style as { stroke?: string }).stroke });
+    });
 
     const { stats } = await runParallel(mockable(nodes), edges, engine);
+
+    // A branch that was taken is solid green; only the viewport animates edges (flowing-edges.ts)
+    expect(branchEdges.filter(u => u.animated)).toEqual([]);
+    if (nodes.some(n => n.type === 'router' || n.type === 'loop')) {
+      expect(branchEdges.some(u => u.stroke === '#4ade9b')).toBe(true);
+    }
 
     expect(t.errored).toEqual([]);
     expect(t.logs.at(-1)).toContain('Done');
@@ -738,6 +748,40 @@ describe('loop exit', () => {
     expect(styles[continueEdge.id].stroke).toBe(green);
     expect(styles[backEdge.id].stroke).toBe(green);
     expect(styles[exitEdge.id].stroke).toBe(green);
+  });
+
+  it('turns an edge green only once the node it leaves has run', async () => {
+    const engine = makeEngine();
+    const completed = new Set<string>();
+    const early: string[] = [];
+    const green = new Set<string>();
+    engine.emitter.on('node:complete', e => { completed.add(e.nodeId); });
+    engine.emitter.on('edge:style', e => {
+      for (const u of e.updates) {
+        if ((u.style as { stroke?: string }).stroke !== '#4ade9b') continue;
+        green.add(u.edgeId);
+        const source = u.edgeId.split('-')[0];
+        if (!completed.has(source)) early.push(u.edgeId);
+      }
+    });
+    const nodes = [
+      node('in', 'prompt', { text: 'urgent please' }),
+      node('route', 'router', {
+        strategy: 'keyword',
+        routes: [{ id: 'r1', label: 'Urgent', condition: { type: 'keyword', keywords: ['urgent'], matchMode: 'contains' } }],
+        defaultRoute: 'r2',
+      }),
+      node('reply', 'agent', { mode: 'mock', model: 'fake/model', prompt: 'Reply' }),
+      node('other', 'agent', { mode: 'mock', model: 'fake/model', prompt: 'Reply' }),
+      node('out', 'result'),
+      node('unused', 'result'),
+    ];
+    const edges = [edge('in', 'route'), edge('route', 'reply', 'r1'), edge('route', 'other', 'r2'), edge('reply', 'out'), edge('other', 'unused')];
+
+    await runParallel(nodes, edges, engine);
+
+    expect(early).toEqual([]);
+    expect([...green].sort()).toEqual(['in-route', 'reply-out', 'route-reply']);
   });
 });
 

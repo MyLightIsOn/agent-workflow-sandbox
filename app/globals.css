@@ -89,8 +89,10 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* The outline of a node while it runs */
+  /* The outline of a node while it runs, and the marching ants on the edges feeding a running agent */
   --running: oklch(0.68 0.2 300);
+  /* The marching ants on the edges feeding any other running node */
+  --flowing: oklch(0.86 0.14 95);
 
   /* Connection handles are neutral; they turn to the accent on hover and while connecting */
   --handle: oklch(0.74 0.01 265);
@@ -180,12 +182,15 @@ input[type='radio'] {
 .react-flow__edge-path {
   stroke-width: 1.5;
 }
-/* An edge carrying output into a node that is running: marching ants in the running colour.
-   !important because a branch a router took has its colour set inline */
+/* An edge carrying output into a node that is running: marching ants, purple into an agent
+   and yellow into any other node. !important because a branch a router took has its colour set inline */
 .react-flow__edge.edge--flowing .react-flow__edge-path {
-  stroke: var(--running) !important;
+  stroke: var(--flowing) !important;
   stroke-width: 2 !important;
   opacity: 1 !important;
+}
+.react-flow__edge.edge--flowing-agent .react-flow__edge-path {
+  stroke: var(--running) !important;
 }
 .react-flow__handle {
   background: var(--handle);

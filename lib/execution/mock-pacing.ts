@@ -14,9 +14,23 @@ export interface MockPacing {
   tickMs: number;
   /** A mock LLM judge on a router or loop */
   judgeMs: number;
+  /**
+   * Any node that calls no model (prompt, result, keyword router, tool, ...),
+   * before it does its work. Without it such a node is done in an instant and
+   * the canvas never shows it running. It applies in live runs too
+   */
+  nodeMs: number;
 }
 
-export const DEFAULT_MOCK_PACING: MockPacing = { thinkMs: 600, streamMs: 1800, tickMs: 40, judgeMs: 500 };
+export const DEFAULT_MOCK_PACING: MockPacing = { thinkMs: 600, streamMs: 1800, tickMs: 40, judgeMs: 500, nodeMs: 600 };
+
+/** Whether a node is paced by `nodeMs`: every node except an agent and a router or loop with an LLM judge, which have their own timings */
+export function pacedAsPlainNode(type: string | undefined, data: Record<string, unknown>): boolean {
+  if (type === 'agent') return false;
+  if (type === 'router' && data.strategy === 'llm-judge') return false;
+  if (type === 'loop' && (data.breakCondition as { type?: string } | undefined)?.type === 'llm-judge') return false;
+  return true;
+}
 
 /** Typing speed until the cap is reached */
 const MS_PER_CHARACTER = 8;
