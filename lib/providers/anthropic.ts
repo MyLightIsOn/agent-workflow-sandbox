@@ -38,6 +38,14 @@ function transformMessages(messages: Message[]): {
 }
 
 /**
+ * The caller's temperature, or undefined for a model that rejects one with a 400
+ * (`fixedTemperature` in pricing.ts).
+ */
+function supportedTemperature(params: CompletionParams): number | undefined {
+  return getModelConfig(params.model)?.fixedTemperature ? undefined : params.temperature;
+}
+
+/**
  * Anthropic provider implementation for Claude models.
  */
 class AnthropicProvider implements ModelProvider {
@@ -59,7 +67,7 @@ class AnthropicProvider implements ModelProvider {
       const response = await client.messages.create({
         model: params.model,
         max_tokens: params.maxTokens || 4096,
-        temperature: params.temperature,
+        temperature: supportedTemperature(params),
         system,
         messages,
       }, { signal: params.signal });
@@ -100,7 +108,7 @@ class AnthropicProvider implements ModelProvider {
       const stream = await client.messages.create({
         model: params.model,
         max_tokens: params.maxTokens || 4096,
-        temperature: params.temperature,
+        temperature: supportedTemperature(params),
         system,
         messages,
         stream: true,

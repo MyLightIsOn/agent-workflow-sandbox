@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getModelConfig, getModelsByProvider, allModels } from '@/lib/providers/pricing'
+import { DEFAULT_PROVIDER_ORDER } from '@/lib/providers/default-model'
 
 describe('pricing table', () => {
   it('returns model config for a known model ID', () => {
@@ -29,6 +30,15 @@ describe('pricing table', () => {
       expect(typeof model.inputPricePerMillion).toBe('number')
       expect(typeof model.outputPricePerMillion).toBe('number')
     })
+  })
+
+  it.each(DEFAULT_PROVIDER_ORDER)('marks exactly one %s model as the default', (provider) => {
+    expect(getModelsByProvider(provider).filter(m => m.isDefault)).toHaveLength(1)
+  })
+
+  it('lists each model ID once', () => {
+    const ids = allModels.map(m => m.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('compare-mode defaults and built-in templates only use models in the table', async () => {
