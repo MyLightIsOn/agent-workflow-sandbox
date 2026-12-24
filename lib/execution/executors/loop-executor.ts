@@ -2,6 +2,7 @@ import { registerNodeExecutor } from '../node-executor';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
 import type { LoopData } from '@/types/loop';
 import { shouldBreakLoop } from '../loop-evaluator';
+import { isDemo } from '@/lib/demo';
 import type { LLMBreakUsage } from '../loop-evaluator';
 import { recordModelCall } from '../events';
 import { getMockPacing, mockPause } from '../mock-pacing';
@@ -36,15 +37,19 @@ export const loopExecutor: NodeExecutor = {
     const maxIterations = data.maxIterations || 10;
     const reachedMaxIterations = completedPasses >= maxIterations;
 
+    // The store sets every judge to mock in the demo; `isDemo` here is the backstop
+    const mockJudge = data.breakCondition?.type === 'llm-judge' && (isDemo() || data.breakCondition.mode === 'mock');
+
     // A mock judge is asked nothing, but takes a moment where a live one would be deciding
-    if (data.breakCondition?.type === 'llm-judge' && data.breakCondition.mode === 'mock' && completedPasses > 0 && !reachedMaxIterations) {
+    if (mockJudge && completedPasses > 0 && !reachedMaxIterations) {
       await mockPause(getMockPacing().judgeMs, context);
     }
 
     // The break condition is checked before every pass, including the first
     let judgeUsage: LLMBreakUsage | undefined;
+    // A mock judge never breaks
     const shouldBreak = reachedMaxIterations ||
-      await shouldBreakLoop(data.breakCondition, loopInput, completedPasses + 1, (usage) => {
+      (!mockJudge && await shouldBreakLoop(data.breakCondition, loopInput, completedPasses + 1, (usage) => {
         judgeUsage = usage;
       }, (call) => {
         recordModelCall(context.emitter, {
@@ -58,7 +63,7 @@ export const loopExecutor: NodeExecutor = {
           messages: call.messages,
           label: `After pass ${completedPasses}`,
         });
-      });
+      }));
 
     // tokenData is keyed by node id: the runner lifts it out of the patch for
     // run stats, so the judge's cost counts towards the run total
@@ -68,7 +73,6 @@ export const loopExecutor: NodeExecutor = {
     context.loopExited[nodeId] = shouldBreak;
 
     const name = data.name || 'Loop';
-    const mockJudge = data.breakCondition?.type === 'llm-judge' && data.breakCondition.mode === 'mock';
 
     if (shouldBreak) {
       const reason = reachedMaxIterations
