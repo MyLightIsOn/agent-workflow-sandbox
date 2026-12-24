@@ -51,17 +51,23 @@ describe('modelNote', () => {
   });
 
   it('reports a missing key before a missing price', () => {
-    const missing = {
-      kind: 'warning',
-      text: 'No API key for hosted. Add one in Settings to run this agent live.',
-    };
+    const missing = { kind: 'info', text: 'No API key for hosted. Add one in Settings to run it live.' };
     expect(modelNote('hosted/big-1', noKey)).toEqual(missing);
+    expect(modelNote('hosted/big-1', noKey, { live: false })).toEqual(missing);
     expect(modelNote('hosted/not-listed', noKey)).toEqual(missing);
+  });
+
+  it('warns that a live call will fail without a key', () => {
+    const failing = { kind: 'warning', text: 'No API key for hosted. This will fail until one is added in Settings.' };
+    expect(modelNote('hosted/big-1', noKey, { live: true })).toEqual(failing);
+    expect(modelNote('hosted/not-listed', noKey, { live: true })).toEqual(failing);
+    expect(modelNote('hosted/big-1', withKey, { live: true })).toBeNull();
+    expect(modelNote('local/qwen', noKey, { live: true })).toEqual(UNPRICED);
   });
 
   it('asks about the key of the model\'s own provider', () => {
     expect(modelNote('hosted/big-1', (provider) => provider === 'hosted')).toBeNull();
-    expect(modelNote('hosted/big-1', (provider) => provider !== 'hosted')?.kind).toBe('warning');
+    expect(modelNote('hosted/big-1', (provider) => provider !== 'hosted')?.text).toContain('No API key for hosted.');
   });
 
   it('says when no price is known, and never asks for a key that is not needed', () => {

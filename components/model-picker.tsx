@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import '@/lib/providers';
 import { isDemo } from '@/lib/demo';
 import { matchingSuggestions, modelLabel, modelNote, modelToCommit } from '@/lib/providers/model-picker';
@@ -21,6 +21,7 @@ export function ModelPicker({
   ariaLabel,
   compact = false,
   disabled = false,
+  live = false,
   onlyProvider,
 }: {
   value: string;
@@ -29,6 +30,8 @@ export function ModelPicker({
   /** For a pill: no frame, the model's name while not editing, and the note as a tooltip */
   compact?: boolean;
   disabled?: boolean;
+  /** Whether a run calls the model: a missing key is then a warning */
+  live?: boolean;
   /** Suggest one provider's models and read/write the bare ID, where empty means "none" */
   onlyProvider?: string;
 }) {
@@ -47,8 +50,7 @@ export function ModelPicker({
     setLastValue(value);
     setDraft(null);
   }
-  // Keys and endpoints change in Settings: render again when it closes, so the note is up to date
-  useWorkflowStore(s => s.settingsOpen);
+  const settingsOpen = useWorkflowStore(s => s.settingsOpen);
 
   const groups = open && !disabled
     ? matchingSuggestions(draft && !draft.committed ? draft.text : '', onlyProvider)
@@ -59,9 +61,14 @@ export function ModelPicker({
   const optionId = (index: number) => `${listId}-${index}`;
 
   const text = draft?.text ?? (compact && !focused ? modelLabel(value) : value);
-  const note = onlyProvider !== undefined || isDemo()
-    ? null
-    : modelNote(draft?.committed ? draft.text : value, (provider) => getApiKey(provider) !== '');
+  const committed = draft?.committed ? draft.text : value;
+  const hasNote = onlyProvider === undefined && committed !== '' && !isDemo();
+  const note = useMemo(
+    () => (hasNote ? modelNote(committed, (provider) => getApiKey(provider) !== '', { live }) : null),
+    // settingsOpen: keys and endpoints change in Settings, so look again when it closes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasNote, committed, live, settingsOpen],
+  );
 
   const closeList = () => {
     setOpen(false);
@@ -133,6 +140,7 @@ export function ModelPicker({
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
+        placeholder={onlyProvider === undefined ? 'provider/model-id' : undefined}
         className={compact
           ? 'w-40 truncate border-none bg-transparent text-xs text-foreground outline-none disabled:opacity-60'
           : 'field'}

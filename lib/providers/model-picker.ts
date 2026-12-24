@@ -65,14 +65,24 @@ export function modelToCommit(text: string, current: string, onlyProvider?: stri
   return model;
 }
 
-/** The one line under the field. First match wins: malformed, unknown provider, missing key, unpriced */
-export function modelNote(model: string, hasKey: (provider: string) => boolean): ModelNote {
+/**
+ * The one line under the field. First match wins: malformed, unknown provider,
+ * missing key, unpriced. A missing key is a warning only where the model is
+ * called (`live`): in mock mode everything works without one.
+ */
+export function modelNote(
+  model: string,
+  hasKey: (provider: string) => boolean,
+  { live = false }: { live?: boolean } = {},
+): ModelNote {
   const parsed = parseModel(model);
   if (!parsed) return { kind: 'warning', text: MALFORMED_MODEL_MESSAGE };
   const { provider } = parsed;
   if (!getProvider(provider)) return { kind: 'warning', text: unknownProviderMessage(provider) };
   if (needsApiKey(provider) && !hasKey(provider)) {
-    return { kind: 'warning', text: `No API key for ${provider}. Add one in Settings to run this agent live.` };
+    return live
+      ? { kind: 'warning', text: `No API key for ${provider}. This will fail until one is added in Settings.` }
+      : { kind: 'info', text: `No API key for ${provider}. Add one in Settings to run it live.` };
   }
   if (!hasKnownPrice(model)) {
     return { kind: 'info', text: 'No price is known for this model, so its cost shows as $0.' };

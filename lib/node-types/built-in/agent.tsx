@@ -39,6 +39,7 @@ function AgentPropertiesInner({
           key={selectedId}
           ariaLabel="Model"
           value={currentModel}
+          live={mode === 'live'}
           onChange={(model) => onChange({ model })}
         />
       </div>
