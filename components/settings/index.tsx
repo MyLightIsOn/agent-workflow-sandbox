@@ -9,21 +9,17 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import EndpointConfig from './endpoint-config';
 import ProviderConfig from './provider-config';
 import { getApiKey, setApiKey, removeApiKey, isEnvKey } from '@/lib/storage/api-keys';
+import { listEndpoints } from '@/lib/storage/endpoints';
+import { getPreferredProvider, setPreferredProvider } from '@/lib/providers/default-model';
 import {
-  DEFAULT_PROVIDER_ORDER, defaultModelFor, getPreferredProvider, setPreferredProvider,
-  type HostedProvider,
-} from '@/lib/providers/default-model';
-import { getModelConfig } from '@/lib/providers/pricing';
-import { parseModel } from '@/lib/providers/model-id';
+  cardProblems, cardsFromEndpoints, defaultModelOptions, endpointsToSave, newCard, preferenceToSave,
+  shownPreference, type EndpointCard,
+} from '@/lib/settings/endpoint-form';
+import { saveEndpointCards } from '@/lib/settings/save-endpoints';
 import { isLiveWarningDismissed, setLiveWarningDismissed } from '@/lib/store/workflow-store';
-
-const PROVIDER_NAMES: Record<HostedProvider, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  google: 'Google AI',
-};
 
 type ProviderName = 'openai' | 'anthropic' | 'google' | 'ollama';
 
@@ -46,16 +42,22 @@ export default function SettingsModal({
     ollama: '',
   });
 
-  // '' means "the first provider that has a key". An endpoint's name has no option here yet:
-  // the select shows Automatic, and saving leaves the stored name as it is
-  const [preferredProvider, setPreferred] = useState('');
+  // The endpoints, as edited; stored on Save like the keys
+  const [cards, setCards] = useState<EndpointCard[]>([]);
+  const canSave = endpointsToSave(cards) !== null;
+
+  const [storedPreference, setStoredPreference] = useState<string | null>(null);
+  // What the user picked in the select: '' is Automatic, null is "not touched"
+  const [pickedPreference, setPickedPreference] = useState<string | null>(null);
   // The cost warning before agents go live; "Don't show this again" turns it off
   const [liveWarning, setLiveWarning] = useState(true);
 
   // Load API keys from storage when modal opens
   useEffect(() => {
     if (open) {
-      setPreferred(getPreferredProvider() ?? '');
+      setCards(cardsFromEndpoints(listEndpoints(), getApiKey));
+      setStoredPreference(getPreferredProvider());
+      setPickedPreference(null);
       setLiveWarning(!isLiveWarningDismissed());
       const loadedKeys: Record<ProviderName, string> = {
         openai: getApiKey('openai'),
@@ -74,7 +76,12 @@ export default function SettingsModal({
     }));
   };
 
+  const handleCardChange = (id: number, patch: Partial<EndpointCard>) => {
+    setCards((prev) => prev.map((card) => (card.id === id ? { ...card, ...patch } : card)));
+  };
+
   const handleSave = () => {
+    if (!saveEndpointCards(cards)) return;
     // Save API keys to localStorage, skipping env-sourced keys (and Ollama, which has none)
     providers.forEach((provider) => {
       if (isEnvKey(provider) || provider === 'ollama') return;
@@ -83,7 +90,7 @@ export default function SettingsModal({
       if (key) setApiKey(provider, key);
       else removeApiKey(provider);
     });
-    setPreferredProvider(preferredProvider || null);
+    setPreferredProvider(preferenceToSave(storedPreference, pickedPreference, cards));
     setLiveWarningDismissed(!liveWarning);
     onOpenChange(false);
   };
@@ -97,6 +104,7 @@ export default function SettingsModal({
       ollama: getApiKey('ollama'),
     };
     setApiKeys(loadedKeys);
+    setCards(cardsFromEndpoints(listEndpoints(), getApiKey));
     onOpenChange(false);
   };
 
@@ -127,23 +135,45 @@ export default function SettingsModal({
         </div>
 
         <div className="mt-6">
+          <h3 className="mb-2 text-sm font-medium text-muted-foreground">OpenAI-compatible endpoints</h3>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Servers that speak the OpenAI chat API, such as OpenRouter, LM Studio or vLLM. An agent uses one
+            with a model written as name/model-id.
+          </p>
+          <div className="space-y-4">
+            {cards.map((card) => (
+              <EndpointConfig
+                key={card.id}
+                card={card}
+                problems={cardProblems(card, cards)}
+                onChange={handleCardChange}
+                onRemove={(id) => setCards((prev) => prev.filter((c) => c.id !== id))}
+              />
+            ))}
+            <Button variant="outline" onClick={() => setCards((prev) => [...prev, newCard()])}>
+              Add endpoint
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-6">
           <h3 className="mb-2 text-sm font-medium text-muted-foreground">Default model</h3>
           <select
             className="field w-full"
             aria-label="Default model provider"
-            value={(DEFAULT_PROVIDER_ORDER as readonly string[]).includes(preferredProvider) ? preferredProvider : ''}
-            onChange={(e) => setPreferred(e.target.value)}
+            value={shownPreference(pickedPreference ?? storedPreference, cards)}
+            onChange={(e) => setPickedPreference(e.target.value)}
           >
-            <option value="">Automatic: the first provider with a key</option>
-            {DEFAULT_PROVIDER_ORDER.map((provider) => (
-              <option key={provider} value={provider}>
-                {PROVIDER_NAMES[provider]}: {getModelConfig(parseModel(defaultModelFor(provider))?.id ?? '')?.displayName ?? defaultModelFor(provider)}
-              </option>
+            <option value="">Automatic: a provider with a key, then an endpoint</option>
+            {defaultModelOptions(cards).map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
             ))}
           </select>
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground/80">
             The model that built-in templates and new agents start with. Agents still start in mock mode.
-            A provider without a key is skipped.
+            Automatic takes the first of OpenAI, Anthropic and Google AI that has a key, then the first
+            endpoint with a default model. If the provider you choose has no key, the automatic choice is
+            used instead when there is one.
           </p>
         </div>
 
@@ -161,7 +191,7 @@ export default function SettingsModal({
           <Button onClick={handleCancel} variant="outline">
             Cancel
           </Button>
-          <Button onClick={handleSave}>Save</Button>
+          <Button onClick={handleSave} disabled={!canSave}>Save</Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -18,7 +18,7 @@ export type HostedProvider = (typeof DEFAULT_PROVIDER_ORDER)[number];
 
 const PREFERENCE_KEY = "defaultProvider";
 
-function isHostedProvider(value: unknown): value is HostedProvider {
+export function isHostedProvider(value: unknown): value is HostedProvider {
   return (DEFAULT_PROVIDER_ORDER as readonly unknown[]).includes(value);
 }
 
