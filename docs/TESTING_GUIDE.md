@@ -44,7 +44,7 @@ Add keys via **Settings** (⚙️ gear icon in toolbar). Click **Test** next to 
 | **Human Review** | Pauses for manual approval |
 | **Result** | Displays terminal output |
 
-All nodes cycle through states: **neutral (idle) → purple striped outline (executing) → green (completed) / red (error)**.
+All nodes cycle through states: **neutral (idle) → striped outline, purple for an agent and yellow for other nodes (executing) → green (completed) / red (error)**.
 
 ---
 

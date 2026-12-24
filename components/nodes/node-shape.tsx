@@ -46,13 +46,14 @@ function Outline({ shape, className, stroke }: { shape: NodeShape; className: st
 
 /**
  * The outline of a node: one shape per palette group. `running` adds the
- * striped outline (the stripes come from RunningStripesDefs, rendered once by
- * the canvas).
+ * striped outline: purple for an agent, yellow for any other node, the same
+ * colours as the marching ants on the edges feeding it (the stripes come from
+ * RunningStripesDefs, rendered once by the canvas).
  */
 export function NodeShapeSvg({ shape, scale = 1, running = false }: {
   shape: NodeShape;
   scale?: number;
-  running?: boolean;
+  running?: false | 'agent' | 'other';
 }) {
   const { w, h } = SHAPE_SIZE[shape];
   return (
@@ -61,7 +62,13 @@ export function NodeShapeSvg({ shape, scale = 1, running = false }: {
       className="node-shape block overflow-visible" aria-hidden
     >
       <Outline shape={shape} className="node-shape__outline" />
-      {running && <Outline shape={shape} className="node-shape__running" stroke="url(#node-running-stripes)" />}
+      {running && (
+        <Outline
+          shape={shape}
+          className="node-shape__running"
+          stroke={running === 'agent' ? 'url(#node-running-stripes)' : 'url(#node-running-stripes-other)'}
+        />
+      )}
     </svg>
   );
 }
@@ -72,7 +79,7 @@ function subscribeReducedMotion(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
-/** Slanted stripes for the outline of a running node. They drift slowly unless motion is reduced. */
+/** Slanted stripes for the outline of a running node, one pattern per colour. They drift slowly unless motion is reduced. */
 export function RunningStripesDefs() {
   const reducedMotion = React.useSyncExternalStore(
     subscribeReducedMotion,
@@ -82,12 +89,14 @@ export function RunningStripesDefs() {
   return (
     <svg width="0" height="0" className="absolute" aria-hidden>
       <defs>
-        <pattern id="node-running-stripes" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="5" height="10" style={{ fill: 'var(--running)' }} />
-          {!reducedMotion && (
-            <animate attributeName="x" from="0" to="10" dur="5s" repeatCount="indefinite" />
-          )}
-        </pattern>
+        {[['node-running-stripes', 'var(--running)'], ['node-running-stripes-other', 'var(--flowing)']].map(([id, fill]) => (
+          <pattern key={id} id={id} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="10" style={{ fill }} />
+            {!reducedMotion && (
+              <animate attributeName="x" from="0" to="10" dur="5s" repeatCount="indefinite" />
+            )}
+          </pattern>
+        ))}
       </defs>
     </svg>
   );

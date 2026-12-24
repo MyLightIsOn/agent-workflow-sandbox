@@ -302,7 +302,7 @@ When user clicks "Run":
 1. `run()` in `app/page.tsx` invokes `runParallel()` from `lib/execution/parallel-runner.ts` (via the Zustand store's `run` action)
 2. Logs are cleared, topological sort validates no cycles, nodes grouped into parallel levels
 3. For each level (concurrent within a level, sequential across levels):
-   - Set node state to 'executing' (purple striped outline)
+   - Set node state to 'executing' (striped outline: purple for an agent, yellow for any other node)
    - Collect outputs from all incoming edges
    - Execute node logic based on type:
      - **Prompt**: Returns text directly
@@ -462,7 +462,7 @@ One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts
 
 All nodes track execution state for visual feedback:
 - **idle** (neutral border): Node hasn't executed yet
-- **executing** (slow-moving purple striped outline): Node is currently running
+- **executing** (slow-moving striped outline, purple for an agent and yellow for any other node): Node is currently running
 - **completed** (green border): Node finished successfully
 - **error** (red border): Node failed with error
 
@@ -474,7 +474,7 @@ The app has one dark theme, defined as CSS variables in `app/globals.css` and ex
 
 - Surfaces, darkest to lightest: `bg-background` (canvas, page), `bg-card` (panels, cards), `bg-popover` (dialogs), `bg-accent` (hover)
 - Text: `text-foreground`, `text-muted-foreground`
-- `primary` (blue) is the single accent: the main action and selection. `--running` (purple) is only for the outline of a running node and the marching ants into a running agent; `--flowing` (yellow) is only for the ants into any other running node
+- `primary` (blue) is the single accent: the main action and selection. `--running` (purple) is only for the outline of a running agent and the marching ants into it; `--flowing` (yellow) is only for the same two things on any other running node
 - Status: `success`, `warning`, `destructive`, `info`, usually as `bg-success/15 text-success`
 - `field` styles native inputs, selects and textareas; `eyebrow` is the small uppercase section label
 - Nodes on the canvas are monochrome icons inside a shape. The shape says which palette group the node is in (Inputs: stadium, Processing: rounded square, Control flow: diamond, Output: circle) and the icon says which type; colour only reports state. `lib/node-types/visuals.ts` holds the icon, label and group for each type, and the canvas, palette, properties header and template badges all read from it, so a new node type needs an entry there
