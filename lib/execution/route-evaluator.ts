@@ -9,6 +9,7 @@ import { isKeywordCondition, isSentimentCondition, isLLMJudgeCondition, isJSONFi
 import { getProvider } from "@/lib/providers";
 import { getApiKey } from "@/lib/storage/api-keys";
 import { MALFORMED_MODEL_MESSAGE, parseModel } from "@/lib/providers/model-id";
+import { needsApiKey, unknownProviderMessage } from "@/lib/providers/model-lookup";
 import type { Message } from "@/lib/providers/base";
 
 /**
@@ -264,12 +265,12 @@ async function evaluateLLMJudgeCondition(
   const provider = getProvider(providerName);
 
   if (!provider) {
-    throw new Error(`Provider "${providerName}" not found`);
+    throw new Error(unknownProviderMessage(providerName));
   }
 
   // Get API key
   const apiKey = getApiKey(providerName);
-  if (!apiKey) {
+  if (!apiKey && needsApiKey(providerName)) {
     throw new Error(`No API key found for provider "${providerName}"`);
   }
 
