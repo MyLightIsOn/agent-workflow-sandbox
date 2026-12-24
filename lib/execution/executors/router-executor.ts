@@ -1,6 +1,7 @@
 import { registerNodeExecutor } from '../node-executor';
 import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult } from '../node-executor';
-import type { RouterData } from '@/types/router';
+import { isLLMJudgeCondition, type RouterData } from '@/types/router';
+import { isDemo } from '@/lib/demo';
 import { evaluateRoutes } from '../route-evaluator';
 import type { LLMJudgeResult } from '../route-evaluator';
 import { recordModelCall } from '../events';
@@ -22,7 +23,11 @@ export const routerExecutor: NodeExecutor = {
     let llmJudgeResult: LLMJudgeResult | undefined;
 
     // A mock judge makes no model call: it takes the route chosen for mock runs
-    const mockJudge = data.strategy === 'llm-judge' && data.judgeMode === 'mock';
+    // The store sets every judge to mock in the demo; this is the backstop. A route
+    // with a judge condition calls its model whatever the router's strategy says
+    const mockJudge = isDemo()
+      ? data.strategy === 'llm-judge' || !!data.routes?.some(r => isLLMJudgeCondition(r.condition))
+      : data.strategy === 'llm-judge' && data.judgeMode === 'mock';
     const mockRouteId = !mockJudge
       ? null
       : data.mockRoute === 'default' && data.defaultRoute

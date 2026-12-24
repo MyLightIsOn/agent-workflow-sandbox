@@ -20,7 +20,10 @@ import { ExecutionEventEmitter } from '@/lib/execution/events';
 import { MemoryManager } from '@/lib/execution/memory-manager';
 import { AuditLog } from '@/lib/execution/audit-log';
 import { demoBuildProblems } from '@/lib/demo-build-check';
+import { getProvider } from '@/lib/providers';
 import '@/lib/execution/executors/agent-executor';
+import '@/lib/execution/executors/router-executor';
+import '@/lib/execution/executors/loop-executor';
 
 // What a build made with NEXT_PUBLIC_DEMO=1 must not do, whatever the UI shows
 
@@ -134,12 +137,12 @@ describe('the demo: no live model calls', () => {
 describe('the demo: below the store', () => {
   beforeEach(() => demo(true));
 
-  const runAgent = (data: Record<string, unknown>) =>
-    getNodeExecutor('agent')!.execute({
+  const runNode = (type: string, nodeData: Record<string, unknown>, inputs: string[] = []) =>
+    getNodeExecutor(type)!.execute({
       nodeId: 'n1',
-      nodeType: 'agent',
-      nodeData: { name: 'Agent', prompt: 'Say hi', ...data },
-      inputs: [],
+      nodeType: type,
+      nodeData,
+      inputs,
       context: {
         emitter: new ExecutionEventEmitter(),
         workflowMemory: new MemoryManager('workflow'),
@@ -149,6 +152,52 @@ describe('the demo: below the store', () => {
         loopExited: {},
       },
     } as never);
+
+  const runAgent = (data: Record<string, unknown>) =>
+    runNode('agent', { name: 'Agent', prompt: 'Say hi', ...data });
+
+  // Ollama needs no key, so the missing demo keys do not stop a call to it
+  const spyOnOllama = () =>
+    vi.spyOn(getProvider('ollama')!, 'complete').mockRejectedValue(new Error('the demo called a model'));
+
+  it.each(['llm-judge', 'keyword'])(
+    'runs a live router judge as mock, with the %s strategy',
+    async (strategy) => {
+      const complete = spyOnOllama();
+      try {
+        const result = await runNode('router', {
+          name: 'Router',
+          strategy,
+          judgeModel: 'ollama/llama3',
+          judgeMode: 'live',
+          routes: [{ id: 'r1', label: 'Urgent', condition: { type: 'llm-judge', judgePrompt: 'Urgent?' } }],
+        }, ['help']);
+
+        expect(result.dataPatch).toMatchObject({ executedRoute: 'r1' });
+        expect(complete).not.toHaveBeenCalled();
+        expect(fetch).not.toHaveBeenCalled();
+      } finally {
+        complete.mockRestore();
+      }
+    },
+  );
+
+  it('runs a live loop judge as mock', async () => {
+    const complete = spyOnOllama();
+    try {
+      const result = await runNode('loop', {
+        name: 'Loop',
+        maxIterations: 3,
+        breakCondition: { type: 'llm-judge', prompt: 'Good enough?', provider: 'ollama', model: 'llama3', mode: 'live' },
+      }, ['draft']);
+
+      expect(result.dataPatch).toMatchObject({ executedExit: false, currentIteration: 1 });
+      expect(complete).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      complete.mockRestore();
+    }
+  });
 
   it('runs a live agent that reaches the executor as mock, Ollama included', async () => {
     const result = await runAgent({ mode: 'live', model: 'ollama/llama3' });
