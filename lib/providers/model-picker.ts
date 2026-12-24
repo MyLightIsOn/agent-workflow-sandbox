@@ -65,6 +65,29 @@ export function modelToCommit(text: string, current: string, onlyProvider?: stri
   return model;
 }
 
+/** Typed text. Once committed it is only on show, for a parent that refused it */
+export interface ModelDraft {
+  text: string;
+  committed: boolean;
+}
+
+export type DraftAction = 'commit' | 'commit-after-press' | 'discard' | 'close' | 'ignore';
+
+/**
+ * What the field does with the typed text. Leaving it commits, but not while a press is
+ * what took the focus: a commit can move the pressed control from under the pointer, and
+ * the click is then lost (see `lib/press.ts`). `close` only closes the list.
+ */
+export function draftAction(
+  event: 'enter' | 'blur' | 'unmount' | 'escape',
+  draft: ModelDraft | null,
+  { pressing, listShown }: { pressing: boolean; listShown: boolean },
+): DraftAction {
+  if (event === 'escape') return draft || listShown ? 'discard' : 'ignore';
+  if (!draft || draft.committed) return 'close';
+  return event === 'blur' && pressing ? 'commit-after-press' : 'commit';
+}
+
 /**
  * The one line under the field. First match wins: malformed, unknown provider,
  * missing key, unpriced. A missing key is a warning only where the model is
