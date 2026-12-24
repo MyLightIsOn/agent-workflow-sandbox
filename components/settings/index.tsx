@@ -161,11 +161,11 @@ export default function SettingsModal({
           <select
             className="field w-full"
             aria-label="Default model provider"
-            value={shownPreference(pickedPreference ?? storedPreference, cards)}
+            value={shownPreference(storedPreference, pickedPreference, cards)}
             onChange={(e) => setPickedPreference(e.target.value)}
           >
             <option value="">Automatic: a provider with a key, then an endpoint</option>
-            {defaultModelOptions(cards).map(({ value, label }) => (
+            {defaultModelOptions(storedPreference, pickedPreference, cards).map(({ value, label }) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </select>
