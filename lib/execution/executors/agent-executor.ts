@@ -7,6 +7,7 @@ import type { AgentData } from '@/types/agent';
 import { getProvider } from '@/lib/providers';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { MALFORMED_MODEL_MESSAGE, parseModel } from '@/lib/providers/model-id';
+import { needsApiKey, unknownProviderMessage } from '@/lib/providers/model-lookup';
 import type { Message, ModelProvider, TokenUsage } from '@/lib/providers/base';
 import { createLogId, recordModelCall } from '../events';
 import { globalMemoryInstance } from '../memory-manager';
@@ -153,12 +154,11 @@ export const agentExecutor: NodeExecutor = {
     const { provider: providerName, id: modelId } = parsed;
     const provider = getProvider(providerName);
     if (!provider) {
-      throw new Error(`Provider "${providerName}" not found`);
+      throw new Error(unknownProviderMessage(providerName));
     }
 
-    // Ollama runs locally and needs no key
     const apiKey = getApiKey(providerName);
-    if (!apiKey && providerName !== 'ollama') {
+    if (!apiKey && needsApiKey(providerName)) {
       throw new Error(`No API key found for provider "${providerName}"`);
     }
 
