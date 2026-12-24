@@ -2,12 +2,14 @@
  * Which model a built-in template or a new agent starts with.
  *
  * Each hosted provider marks one inexpensive model as its default (`isDefault`
- * in pricing.ts). The provider is the one the user has a key for, so that
- * switching a template to live works without choosing models first.
+ * in pricing.ts), and an endpoint the user added may name one. The model is one
+ * the user can call, so that switching a template to live works without
+ * choosing models first.
  */
 
 import { getApiKey } from "@/lib/storage/api-keys";
-import { parseModel } from "./model-id";
+import { listEndpoints, type Endpoint } from "@/lib/storage/endpoints";
+import { formatModel } from "./model-id";
 import { allModels } from "./pricing";
 
 /** Hosted providers, in the order they are tried when no preference is set */
@@ -24,46 +26,51 @@ function isHostedProvider(value: unknown): value is HostedProvider {
 export function defaultModelFor(provider: HostedProvider): string {
   const models = allModels.filter((m) => m.provider === provider);
   const model = models.find((m) => m.isDefault) ?? models[0];
-  return `${provider}/${model.id}`;
+  return formatModel(provider, model.id);
 }
 
 /**
  * Picks the default model.
- * - The preferred provider wins if it has a key.
- * - Otherwise the first provider with a key, in `DEFAULT_PROVIDER_ORDER`.
- * - With no keys at all: the preferred provider, or the first in the order.
- *   The model is then only a label, since agents start in mock mode.
+ * 1. The preferred provider, if it is a hosted one with a key, or an endpoint with a default model.
+ * 2. Otherwise the first hosted provider with a key, in `DEFAULT_PROVIDER_ORDER`.
+ * 3. Otherwise the first endpoint with a default model, in the order given.
+ * 4. Otherwise the preferred provider if it is hosted, or the first in the order.
+ *    The model is then only a label, since agents start in mock mode.
  */
 export function resolveDefaultModel(
   hasKey: (provider: HostedProvider) => boolean,
-  preferred?: HostedProvider | null,
+  preferred?: string | null,
+  endpoints: Endpoint[] = [],
 ): string {
-  if (preferred && hasKey(preferred)) return defaultModelFor(preferred);
+  const hosted = isHostedProvider(preferred) ? preferred : null;
+  if (hosted && hasKey(hosted)) return defaultModelFor(hosted);
+
+  const usable = endpoints.filter((e): e is Endpoint & { defaultModel: string } => !!e.defaultModel);
+  const chosen = usable.find((e) => e.name === preferred);
+  if (chosen) return formatModel(chosen.name, chosen.defaultModel);
+
   const withKey = DEFAULT_PROVIDER_ORDER.find(hasKey);
-  return defaultModelFor(withKey ?? preferred ?? DEFAULT_PROVIDER_ORDER[0]);
+  if (withKey) return defaultModelFor(withKey);
+  if (usable.length > 0) return formatModel(usable[0].name, usable[0].defaultModel);
+  return defaultModelFor(hosted ?? DEFAULT_PROVIDER_ORDER[0]);
 }
 
-/** The provider chosen in Settings, or null for "first provider with a key" */
-export function getPreferredProvider(): HostedProvider | null {
+/**
+ * The provider name chosen in Settings (hosted or an endpoint), or null for automatic.
+ * It may name an endpoint that is gone: `resolveDefaultModel` ignores it then.
+ */
+export function getPreferredProvider(): string | null {
   if (typeof window === "undefined") return null;
-  const stored = localStorage.getItem(PREFERENCE_KEY);
-  return isHostedProvider(stored) ? stored : null;
+  return localStorage.getItem(PREFERENCE_KEY) || null;
 }
 
-export function setPreferredProvider(provider: HostedProvider | null): void {
+export function setPreferredProvider(provider: string | null): void {
   if (typeof window === "undefined") return;
   if (provider) localStorage.setItem(PREFERENCE_KEY, provider);
   else localStorage.removeItem(PREFERENCE_KEY);
 }
 
-/** The default model for this browser: its keys and its Settings preference */
+/** The default model for this browser: its keys, endpoints and Settings preference */
 export function getDefaultModel(): string {
-  return resolveDefaultModel((provider) => getApiKey(provider) !== "", getPreferredProvider());
-}
-
-/** Whether a "provider/model-id" names a model the app lists (any Ollama model counts) */
-export function isListedModel(model: string): boolean {
-  const parsed = parseModel(model);
-  if (!parsed) return false;
-  return parsed.provider === "ollama" || allModels.some((m) => m.provider === parsed.provider && m.id === parsed.id);
+  return resolveDefaultModel((provider) => getApiKey(provider) !== "", getPreferredProvider(), listEndpoints());
 }
