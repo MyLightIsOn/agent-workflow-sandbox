@@ -6,13 +6,14 @@ A visual editor for building multi-agent AI workflows, running them, and compari
 
 ![The editor with a workflow that has just run](docs/screenshot.png)
 
-You drag nodes onto a canvas, connect them, and press Run. Agents call OpenAI, Anthropic, Google AI or a local Ollama model. Without any API keys, every agent runs in mock mode, so you can try the whole thing for free.
+You drag nodes onto a canvas, connect them, and press Run. Agents call OpenAI, Anthropic, Google AI, a local Ollama model or any OpenAI-compatible server. Without any API keys, every agent runs in mock mode, so you can try the whole thing for free.
 
 This is a personal project. Apart from the mock-mode demo, it runs on your own machine and is not a hosted product.
 
 ## What it does
 
 - **Ten node types.** Prompt, Document, Chunker, Agent, Tool, Router, Loop, Memory, Human Review and Result.
+- **Any model.** Type any model ID, or add OpenAI-compatible endpoints such as OpenRouter, LM Studio or vLLM.
 - **Parallel runs.** Nodes that do not depend on each other run at the same time. Routers pick a branch and loops repeat a section.
 - **Compare Mode.** Run one workflow against up to four models and read the outputs side by side, with a word or sentence diff when there are two.
 - **Real tools.** Web search through Brave, HTTP requests, and JavaScript run in the browser with WebContainers.
@@ -38,7 +39,7 @@ Run history and templates are stored in `data/runs.db`, which is created on firs
 
 ## Running real models
 
-Click **Settings** in the toolbar and paste a key for any provider you want to use, then switch an Agent node from **Mock** to **Live** in its properties panel. Keys are kept in your browser's `localStorage` and are only sent to the provider they belong to. Ollama needs no key.
+Click **Settings** in the toolbar and paste a key for any provider you want to use, then switch an Agent node from **Mock** to **Live** in its properties panel. Keys are kept in your browser's `localStorage` and are only sent to the provider they belong to. Ollama needs no key. For other servers, add an [OpenAI-compatible endpoint](docs/guide/api-keys.md#openai-compatible-endpoints) in Settings.
 
 You can also put keys in `.env.local`. Copy `.env.example` to get the exact variable names. The [API keys guide](docs/guide/api-keys.md) has the details.
 
@@ -77,7 +78,7 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). In rough order:
 
-- **First ten minutes:** a hosted read-only demo, custom model IDs and OpenAI-compatible endpoints.
+- **First ten minutes:** a hosted read-only demo.
 - **Evaluation:** run a workflow over a set of inputs, save and rate Compare Mode runs, a scoring node, prompt versioning.
 - **More realistic workflows:** agents that call tools, a retrieval node, a separate system prompt, real database connections.
 - **Trust:** send provider calls through the server so keys stay out of the browser.

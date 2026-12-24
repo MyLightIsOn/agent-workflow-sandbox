@@ -21,7 +21,7 @@ At least one key is needed to test live execution. Mock mode tests require no ke
 | Provider | Where to get it | Cost per test |
 |----------|----------------|---------------|
 | OpenAI | platform.openai.com/api-keys | ~$0.001 (gpt-6-luna) |
-| Anthropic | console.anthropic.com | ~$0.003 (claude-haiku-4-5) |
+| Anthropic | console.anthropic.com | under $0.001 (claude-haiku-5-5) |
 | Google AI | aistudio.google.com | Free tier available |
 | Ollama | ollama.ai (local install) | Free |
 
@@ -461,7 +461,7 @@ When review panel appears, approve with 2 of the 3 reviewers.
 1. Click **Compare** in the toolbar (turns active)
 2. A second row of controls appears — configure two providers:
    - Provider 1: `openai/gpt-6-luna`
-   - Provider 2: `anthropic/claude-haiku-4-5` (or any second model)
+   - Provider 2: `anthropic/claude-haiku-5-5` (or any second model)
 3. Build a simple **Prompt → Agent → Result** workflow
 4. Click **Run ▶**
 
@@ -856,6 +856,33 @@ Build and start with the demo flag: `NEXT_PUBLIC_DEMO=1 pnpm build`, then `NEXT_
 
 ---
 
+### Test 68: Custom Models and OpenAI-Compatible Endpoints
+
+Needs a local OpenAI-compatible server with CORS turned on (LM Studio, vLLM, or a small script that answers `/v1/models` and `/v1/chat/completions` with CORS headers). For step 3, also run one that sends no CORS headers, or turn CORS off.
+
+1. In Settings, click **Add endpoint**, enter the name `local` and the server's base URL, click **Test**, then **Save**. Reload and select an agent
+2. Set the agent's model to `local/<model-id>`, switch it to **Live** and run
+3. Add a second endpoint for the server without CORS and click **Test**
+4. Try the names `OpenAI`, `ollama` and `local` on a new card
+5. Give `local` a default model, choose it under **Default model**, save, and drop a new agent
+6. Type a model on a second working endpoint and on `local` into two Compare pills and run
+7. Change the port in `local`'s base URL after saving it with a key
+8. Remove `local`, save, and select the agent again
+9. Type `nope/model` and then `model` in an agent's model field
+
+**Expected:**
+1. "Connected: N models"; the endpoint is still there after the reload and its models are suggested
+2. The live dialog says `price not known`; the run completes with a cost of $0
+3. "Could not reach the server. A local server has to allow requests from this page (CORS)."
+4. A message under the name field each time, and **Save** is disabled
+5. The new agent starts with `local/<model-id>`
+6. Both columns complete
+7. The key field empties and a note says which server the saved key was for
+8. "No provider called `local`. Add it as an endpoint in Settings."; `apiKey_local` is gone from localStorage
+9. The unknown-provider warning, then "Write the model as provider/model-id."
+
+---
+
 ## Checklist
 
 ### Core Setup
@@ -950,3 +977,4 @@ Build and start with the demo flag: `NEXT_PUBLIC_DEMO=1 pnpm build`, then `NEXT_
 - [ ] Test 65: Saved Workflows
 - [ ] Test 66: Undo and Redo
 - [ ] Test 67: Demo Build
+- [ ] Test 68: Custom Models and Endpoints

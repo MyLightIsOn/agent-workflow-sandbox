@@ -2,7 +2,7 @@
 
 > **On the demo site:** Compare Mode is not available. See [the demo site](canvas.md#the-demo-site).
 
-Compare Mode runs the same workflow against multiple LLM providers simultaneously and shows their outputs side by side. Use it to evaluate quality differences between models, validate that a cheaper model matches a more expensive one, or stress-test a prompt across providers.
+Compare Mode runs the same workflow against multiple models simultaneously and shows their outputs side by side. Use it to evaluate quality differences between models, validate that a cheaper model matches a more expensive one, or stress-test a prompt across providers.
 
 ## Activating Compare Mode
 
@@ -14,11 +14,18 @@ Each pill represents one parallel run lane.
 
 | Action | How |
 |---|---|
-| Add a provider | Click **+ Add** (maximum 4 lanes) |
+| Add a provider | Click **Add model** (maximum 4 lanes) |
 | Remove a provider | Click × on any pill (minimum 2 lanes) |
-| Change model | Use the dropdown on each pill to select any supported model |
+| Change model | Click the pill's model field, then pick a suggestion or type `provider/model-id` |
 
 By default, two provider lanes are shown when Compare Mode is first activated.
+
+A pill takes [any model ID](nodes.md#choosing-a-model), including one on an [endpoint you added](api-keys.md#openai-compatible-endpoints), so you can put several servers side by side. It shows the model's name if the model is listed and its ID otherwise. Hover over a pill's model to read its note, if it has one:
+
+- `Write the model as provider/model-id.`: the provider or the model ID is missing.
+- ``No provider called `x`. Add it as an endpoint in Settings.``: there is no built-in provider or endpoint of that name.
+- `No API key for x.`: add one in Settings before running.
+- `No price is known for this model, so its cost shows as $0.`: the model runs; only its price is unknown.
 
 ## Shadow Test Mode
 

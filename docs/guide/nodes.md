@@ -20,7 +20,7 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 | Property | Description |
 |---|---|
 | Name | Label shown on canvas |
-| Model | Provider and model, e.g. `openai/gpt-6-luna`. Grouped dropdown by provider. A new agent starts with the default model: see [Default model](canvas.md#default-model). |
+| Model | Provider and model, e.g. `openai/gpt-6-luna`. Pick a suggestion or type any model ID: see [Choosing a model](#choosing-a-model). A new agent starts with the default model: see [Default model](canvas.md#default-model). |
 | Mode | **Mock** (free, no API key needed, returns a scripted or stock reply) or **Live** (calls real API). Mock only on [the demo site](canvas.md#the-demo-site) |
 | Mock responses | Mock mode only, optional. What the agent replies instead of the stock reply (which only says that no model was called). The built-in templates come with replies for every agent. Put a line with only `---` between replies to give a different one on each call in a run (each pass of a loop); the last one repeats. |
 | Streaming | When enabled, tokens appear in the console one by one as they arrive |
@@ -33,16 +33,31 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 
 **Model input.** After a run, select an agent to see a **Model input** section at the bottom of its properties: the exact messages the model was given (system prompt, memory, context and prompt, in the order sent) with the model, temperature and max tokens. There is one entry per call, so an agent in a loop has one per pass. It works in mock mode too, where it shows what would have been sent. A router or loop with a live LLM judge shows its judge calls the same way. The section covers the latest run on the canvas and is not saved.
 
-**Supported models:**
+### Choosing a model
+
+Every model field is a text field with suggestions: agents, a router's or loop's LLM judge, and the pills in [Compare Mode](compare.md). A model is written as `provider/model-id`. The provider is `openai`, `anthropic`, `google`, `ollama` or the name of an [endpoint you added](api-keys.md#openai-compatible-endpoints). You can type any model ID, listed or not. The ID may contain slashes, as in `openrouter/meta-llama/llama-3.1-70b`.
+
+A note under the field may say one of these:
+
+| Note | Meaning |
+|---|---|
+| Write the model as provider/model-id. | The provider or the model ID is missing |
+| No provider called `x`. Add it as an endpoint in Settings. | `x` is not a built-in provider or an endpoint in this browser |
+| No price is known for this model, so its cost shows as $0. | Not a problem: the model runs. This covers an OpenAI, Anthropic or Google AI model that is not in the built-in list, and every model on an endpoint |
+
+A provider that needs a key and has none gets a note about that instead of the price note.
+
+**Suggested models:**
 
 | Provider | Models |
 |---|---|
-| OpenAI | gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna |
-| Anthropic | claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5 |
-| Google AI | gemini-2.5-pro, gemini-2.5-flash |
-| Ollama | Dynamically discovered from your local Ollama installation |
+| OpenAI | gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna |
+| Anthropic | claude-fable-5-2, claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5, claude-opus-4-6, claude-sonnet-4-6, claude-haiku-4-5-20251001 |
+| Google AI | gemini-4-carbon, gemini-4-neon, gemini-helium, gemini-3.5-flash-lite |
+| Ollama | Discovered from your local Ollama installation |
+| Endpoints | The server's own list, when it has one |
 
-The list and its prices live in `lib/providers/pricing.ts`. A model that is not in the table still runs; its cost is shown as $0.
+The built-in list and its prices live in `lib/providers/pricing.ts`.
 
 Write `{{input}}` in a prompt to place the upstream output at that spot. A prompt without the placeholder receives the upstream output as a separate context message before it.
 
@@ -99,9 +114,9 @@ Each route defines a target sentiment (positive, negative, or neutral) and a con
 
 **Strategy: LLM Judge**
 
-Each route provides a custom prompt that asks an LLM whether the input matches the route's intent. Set a judge model on the router (format: `provider/model-id`). More flexible than keywords but costs tokens on every evaluation.
+Each route provides a custom prompt that asks an LLM whether the input matches the route's intent. Set a judge model on the router, written as `provider/model-id`; any model ID can be typed (see [Choosing a model](#choosing-a-model)). More flexible than keywords but costs tokens on every evaluation.
 
-The judge has its own **Judge mode**. In **Mock** it makes no model call and takes the route set under **Route taken in mock mode**; in **Live** it calls the judge model. A new LLM Judge router starts in mock.
+The judge has its own **Judge mode**. In **Mock** it makes no model call and takes the route set under **Route taken in mock mode**; in **Live** it calls the judge model. A new LLM Judge router starts in mock. If a live judge returns no text, the node fails with `The judge model returned no text.`
 
 **Strategy: JSON Field**
 
@@ -125,7 +140,7 @@ The Loop node repeats a section of the workflow up to a maximum number of iterat
 |---|---|
 | Always | Loop runs exactly Max Iterations times with no early exit |
 | Keyword | Exits early if the loop body's output contains any of the specified keywords. A keyword on a line of its own at the end of the output is removed from what the loop passes on |
-| LLM Judge | Exits early if an LLM evaluates a custom prompt as true (requires model + provider). In mock **Judge mode** it makes no model call and never breaks |
+| LLM Judge | Exits early if an LLM evaluates a custom prompt as true. Needs a judge model, written as `provider/model-id` ([any model ID](#choosing-a-model)). In mock **Judge mode** it makes no model call and never breaks. A live judge that returns no text fails the node with `The judge model returned no text.` |
 
 ## Memory
 
