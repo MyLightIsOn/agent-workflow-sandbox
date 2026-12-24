@@ -4,6 +4,7 @@ import '@/lib/execution/executors/index';
 import { runParallel, type ExecutionEngine } from '@/lib/execution/parallel-runner';
 import { runCompare } from '@/lib/execution/compare-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
+import { JUDGE_MAX_TOKENS } from '@/lib/execution/judge';
 import { registerNodeExecutor } from '@/lib/execution/node-executor';
 import { registerProvider, unregisterProvider } from '@/lib/providers/registry';
 import { syncEndpointProviders } from '@/lib/providers';
@@ -1132,6 +1133,51 @@ describe('providers', () => {
     expect(calls.map(c => c.model)).toEqual(['vendor/judge']);
     expect(t.started).not.toContain('body');
     expect(t.logs.some(l => l.includes('break condition met'))).toBe(true);
+  });
+
+  it('gives router and loop judges room for a model that thinks before it answers', async () => {
+    behaviour['vendor/judge'] = { reply: 'Urgent BREAK' };
+
+    await runParallel(judgeRouter('nokey/vendor/judge'), judgeEdges, makeEngine({ errorPolicy: 'skip' }));
+    await runParallel(judgeLoop('nokey'), loopEdges, makeEngine({ errorPolicy: 'skip' }));
+
+    expect(calls.map(c => c.maxTokens)).toEqual([JUDGE_MAX_TOKENS, JUDGE_MAX_TOKENS]);
+    expect(JUDGE_MAX_TOKENS).toBeGreaterThanOrEqual(1024);
+  });
+
+  it.each(['', ' \n '])('fails a router whose judge returns no text (%j)', async (reply) => {
+    behaviour['vendor/judge'] = { reply };
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const errors = errorsOf(engine);
+
+    await runParallel(judgeRouter('nokey/vendor/judge'), judgeEdges, engine);
+
+    expect(errors.route).toBe('The judge model returned no text.');
+  });
+
+  it.each(['', ' \n '])('fails a loop whose judge returns no text (%j)', async (reply) => {
+    behaviour['vendor/judge'] = { reply };
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+    const errors = errorsOf(engine);
+
+    await runParallel(judgeLoop('nokey'), loopEdges, engine);
+
+    expect(errors.loop).toBe('The judge model returned no text.');
+    expect(t.started).not.toContain('body');
+  });
+
+  it('a loop judge whose call fails still lets the loop go on', async () => {
+    behaviour['vendor/judge'] = { fail: 'rate limited' };
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await runParallel(judgeLoop('nokey'), loopEdges, engine);
+    error.mockRestore();
+
+    expect(t.errored).toEqual([]);
+    expect(t.started).toContain('body');
   });
 
   it('fails a loop whose judge provider does not exist', async () => {

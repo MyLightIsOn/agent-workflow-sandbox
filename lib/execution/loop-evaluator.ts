@@ -11,6 +11,7 @@ import { getProvider } from "@/lib/providers/registry";
 import { getApiKey } from "@/lib/storage/api-keys";
 import { needsApiKey, unknownProviderMessage } from "@/lib/providers/model-lookup";
 import type { Message } from "@/lib/providers/base";
+import { JUDGE_MAX_TOKENS, judgeReply } from "./judge";
 
 /** Tokens and cost of one LLM judge call */
 /** What the judge was given (reported before the call is made) */
@@ -102,7 +103,7 @@ export function evaluateKeywordBreak(
  * @param onLLMUsage - Optional callback with the tokens and cost of the call
  * @returns Promise<boolean> - true if LLM says "BREAK", false if "CONTINUE"
  *   (also when there is no key or the call fails)
- * @throws if no provider has the condition's provider name
+ * @throws if no provider has the condition's provider name, or the reply has no text
  */
 export async function evaluateLLMBreak(
   input: string,
@@ -118,6 +119,7 @@ export async function evaluateLLMBreak(
     throw new Error(unknownProviderMessage(condition.provider));
   }
 
+  let content: string;
   try {
     // Get API key
     const apiKey = getApiKey(condition.provider);
@@ -137,7 +139,7 @@ Should we break the loop? Respond with only "BREAK" or "CONTINUE".`;
 
     const messages: Message[] = [{ role: "user", content: llmPrompt }];
     const temperature = 0.3; // Low temperature for consistent decisions
-    const maxTokens = 10; // Only need one word
+    const maxTokens = JUDGE_MAX_TOKENS;
     onLLMCall?.({ model: `${condition.provider}/${condition.model}`, messages, temperature, maxTokens });
 
     // Call LLM (non-streaming)
@@ -164,13 +166,13 @@ Should we break the loop? Respond with only "BREAK" or "CONTINUE".`;
       });
     }
 
-    // Parse response - check if it contains "BREAK"
-    const shouldBreak = response.content.toUpperCase().includes("BREAK");
-
-    return shouldBreak;
+    content = response.content;
   } catch (error) {
     // Handle API errors gracefully - continue loop on error
     console.error(`[Loop Evaluator] Error calling LLM judge:`, error);
     return false;
   }
+
+  // Outside the try: no text is not a decision to continue, so it fails the node
+  return judgeReply(content).toUpperCase().includes("BREAK");
 }
