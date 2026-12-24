@@ -66,7 +66,7 @@ The app has no prices for models on an endpoint. Their cost shows as $0, and the
 
 ### Default model
 
-To start new agents and built-in templates on an endpoint, give the endpoint a **Default model**. It then appears in the **Default model** list in Settings, where you can choose it. With no choice made, an endpoint is used only when none of OpenAI, Anthropic or Google AI has a key. See [Default model](canvas.md#default-model).
+To start new agents and built-in templates on an endpoint, give the endpoint a **Default model**. It then appears in the **Default model** list in Settings, where you can choose it. If you later remove the endpoint you chose, the list shows it as `name: endpoint not available` until you choose something else. With no choice made, an endpoint is used only when none of OpenAI, Anthropic or Google AI has a key. See [Default model](canvas.md#default-model).
 
 ### Keys, other machines and removal
 

@@ -140,7 +140,7 @@ The Loop node repeats a section of the workflow up to a maximum number of iterat
 |---|---|
 | Always | Loop runs exactly Max Iterations times with no early exit |
 | Keyword | Exits early if the loop body's output contains any of the specified keywords. A keyword on a line of its own at the end of the output is removed from what the loop passes on |
-| LLM Judge | Exits early if an LLM evaluates a custom prompt as true. Needs a judge model, written as `provider/model-id` ([any model ID](#choosing-a-model)). In mock **Judge mode** it makes no model call and never breaks. A live judge that returns no text fails the node with `The judge model returned no text.` |
+| LLM Judge | Exits early if an LLM evaluates a custom prompt as true. Needs a judge model, written as `provider/model-id` ([any model ID](#choosing-a-model)). In mock **Judge mode** it makes no model call and never breaks. A live judge that returns no text fails the node with `The judge model returned no text.`, and one whose provider needs a key and has none fails it too |
 
 ## Memory
 
