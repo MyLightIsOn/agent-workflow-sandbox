@@ -166,7 +166,7 @@ lib/
     node-executor.ts    # NodeExecutor interface + registry; shared ExecutionStatus/RunOptions types
     executors/          # One executor per node type
     events.ts           # ExecutionEventEmitter, log line ids (createLogId, createLogReducer)
-    mock-pacing.ts      # How long mock replies and mock judges take; typing-out frames
+    mock-pacing.ts      # How long mock replies, mock judges and nodes that call no model take; typing-out frames
     memory-manager.ts   # MemoryManager class (workflow + global scopes)
     audit-log.ts        # AuditLog class
     levels.ts           # Groups nodes into parallel execution levels
@@ -339,7 +339,7 @@ The app uses `@xyflow/react` (v12.x) for the visual canvas:
 - `useReactFlow` hook in ViewPort provides `screenToFlowPosition` for drop handling
 - Node positions are absolute coordinates, managed by React Flow
 - Handle convention: input (target) on the left edge, output (source) on the right edge. Handles are neutral grey; they turn blue on hover, and every input turns blue while a connection is being dragged. The branch a router or loop took turns green. Router routes leave from the right, with the default route at the bottom; Loop has `continue` on the right and `exit` at the bottom. `NodeChrome` keeps the older handle ids (`top-source`, `bottom-target`, …) as invisible, non-connectable handles so saved workflows still render
-- Nodes are positioned by their centre (`nodeOrigin` in `components/viewport/index.tsx`), so shapes of different sizes line up; template positions are centres. Branch names (router routes, loop `continue` / `exit`) are drawn as edge labels, derived in the viewport and never saved. So are the marching ants on edges that feed a node while it runs (`flowingEdgeIds` in `lib/execution/flowing-edges.ts`, styled by `.edge--flowing`). The edge returning from a loop body to its loop is drawn by `components/viewport/loop-back-edge.tsx`, also derived in the viewport
+- Nodes are positioned by their centre (`nodeOrigin` in `components/viewport/index.tsx`), so shapes of different sizes line up; template positions are centres. Branch names (router routes, loop `continue` / `exit`) are drawn as edge labels, derived in the viewport and never saved. So are the marching ants on edges that feed a node while it runs (`flowingEdgeIds` in `lib/execution/flowing-edges.ts`, styled by `.edge--flowing`: purple into an agent, yellow into any other node). The edge returning from a loop body to its loop is drawn by `components/viewport/loop-back-edge.tsx`, also derived in the viewport
 
 ## Technology Stack
 
@@ -428,7 +428,7 @@ The application supports multiple LLM providers through a unified abstraction la
 One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts` (the inexpensive one). `lib/providers/default-model.ts` picks the default for the user: the provider chosen in Settings if it has a key, otherwise the first provider with a key (OpenAI, Anthropic, Google). Built-in templates take that model as an argument (`buildWorkflow(model)`), and a new agent dropped on the canvas gets it too. Nothing rewrites the model of a saved template or an imported workflow.
 
 ### Agent Execution Modes
-- **Mock Mode**: Returns a scripted or canned response, no API calls, free. It is paced so a run can be watched (`lib/execution/mock-pacing.ts`): a mock agent waits, then types its reply out in the console if Streaming is on, and a mock judge takes a moment; `mockPause` stops with the run's abort signal. `tests/setup.ts` turns the waits off for unit tests. A stock reply only says that no model was called (it does not repeat the prompt, which could trip a loop's stop word or a router keyword), so a loop or router downstream needs scripted replies to take a realistic path. Every agent in the built-in templates has a script (`MOCK` in `lib/templates/built-in.ts`)
+- **Mock Mode**: Returns a scripted or canned response, no API calls, free. It is paced so a run can be watched (`lib/execution/mock-pacing.ts`): a mock agent waits, then types its reply out in the console if Streaming is on, and a mock judge takes a moment; `mockPause` stops with the run's abort signal. A node that calls no model (prompt, result, keyword router, tool and so on: `pacedAsPlainNode`) is held for `nodeMs` (600 ms) by the runner before it does its work, in live runs too, so the canvas shows it running. `tests/setup.ts` turns the waits off for unit tests. A stock reply only says that no model was called (it does not repeat the prompt, which could trip a loop's stop word or a router keyword), so a loop or router downstream needs scripted replies to take a realistic path. Every agent in the built-in templates has a script (`MOCK` in `lib/templates/built-in.ts`)
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 - Templates always load in mock mode. The Mock / Live switch next to Run sets every agent and LLM judge at once (`setAgentsMode` in the store; `withModelCallMode` / `modelCallMode` say what on a node calls a model)
 - Going live goes through `requestLive` in the store, which opens `LiveConfirmDialog` (models, prices, missing keys; content from `summarizeLive` in `lib/execution/live-summary.ts`) unless the user dismissed it for good.
@@ -474,7 +474,7 @@ The app has one dark theme, defined as CSS variables in `app/globals.css` and ex
 
 - Surfaces, darkest to lightest: `bg-background` (canvas, page), `bg-card` (panels, cards), `bg-popover` (dialogs), `bg-accent` (hover)
 - Text: `text-foreground`, `text-muted-foreground`
-- `primary` (blue) is the single accent: the main action and selection. `--running` (purple) is only for the outline of a running node
+- `primary` (blue) is the single accent: the main action and selection. `--running` (purple) is only for the outline of a running node and the marching ants into a running agent; `--flowing` (yellow) is only for the ants into any other running node
 - Status: `success`, `warning`, `destructive`, `info`, usually as `bg-success/15 text-success`
 - `field` styles native inputs, selects and textareas; `eyebrow` is the small uppercase section label
 - Nodes on the canvas are monochrome icons inside a shape. The shape says which palette group the node is in (Inputs: stadium, Processing: rounded square, Control flow: diamond, Output: circle) and the icon says which type; colour only reports state. `lib/node-types/visuals.ts` holds the icon, label and group for each type, and the canvas, palette, properties header and template badges all read from it, so a new node type needs an entry there

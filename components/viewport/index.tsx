@@ -102,10 +102,11 @@ function ViewPort() {
   // them. They are derived here, so they follow renames and are never saved.
   const labelledEdges = useMemo(() => {
     const byId = new Map(nodes.map(n => [n.id, n]));
-    // Marching ants on the edges feeding a node while it runs
+    // Marching ants on the edges feeding a node while it runs: purple into an agent, yellow into anything else
     const flowing = flowingEdgeIds(nodes, edges);
     return edges.map(stored => {
-      const edge = flowing.has(stored.id) ? { ...stored, animated: true, className: 'edge--flowing' } : stored;
+      const flowClass = byId.get(stored.target)?.type === 'agent' ? 'edge--flowing edge--flowing-agent' : 'edge--flowing';
+      const edge = flowing.has(stored.id) ? { ...stored, animated: true, className: flowClass } : stored;
       const source = byId.get(edge.source);
       const target = byId.get(edge.target);
       // An edge into a loop from a node on its right is the return from the

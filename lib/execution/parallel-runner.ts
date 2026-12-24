@@ -1,3 +1,4 @@
+import { getMockPacing, mockPause, pacedAsPlainNode } from './mock-pacing';
 import { topoSort } from "@/lib/topoSort";
 import type { Edge } from "@xyflow/react";
 import type { TypedNode, Id } from "@/types";
@@ -138,6 +139,11 @@ async function executeNode(
     }
 
     const inputs = getInputs(nodeId);
+
+    // A node that calls no model would finish in an instant: hold it long enough to be seen running
+    if (pacedAsPlainNode(node.type, node.data as Record<string, unknown>)) {
+      await mockPause(getMockPacing().nodeMs, { signal: context.signal, executionControl });
+    }
 
     const result = await executor.execute({
       nodeId,
@@ -379,6 +385,8 @@ export async function runParallel(
   // Nodes that are done but produced nothing: skipped after failing, or not
   // run because nothing reached them
   const withoutOutput = new Set<Id>();
+  // A router or loop has made a decision, so edges are being coloured by branch
+  let branched = false;
 
   // Side channel for token/cost data from agent execution
   const nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }> = {};
@@ -711,8 +719,10 @@ export async function runParallel(
 
     await new Promise((resolve) => setTimeout(resolve, STEP_DELAY_MS));
 
-    // If this wave contained routers or loops, show which branches are active
-    if (hasRouterInWave || hasLoopInWave) {
+    // Once a router or loop has decided, show which branches are active. Every
+    // later wave refreshes it, so an edge turns green when its source has run
+    if (hasRouterInWave || hasLoopInWave) branched = true;
+    if (branched) {
       const { unreachable } = getReadyNodes();
       const dimmed = { stroke: '#6b7183', strokeWidth: 1, opacity: 0.35 };
       const taken = { stroke: '#4ade9b', strokeWidth: 2, opacity: 1 };
@@ -732,7 +742,10 @@ export async function runParallel(
         const sourceType = nodesById[sourceId]?.type;
         const selection = getEdgeSelection(edge, nodesById, decisions);
         if (selection === 'selected') {
-          return [{ edgeId: edge.id, style: taken, animated: !ranInExitedLoop(sourceId) }];
+          // Not carrying anything yet: its source is still to run (or was skipped after an error)
+          if (!executedNodes.has(sourceId) || withoutOutput.has(sourceId)) return [];
+          // Solid green: motion is kept for edges feeding a node that is running (see flowing-edges.ts)
+          return [{ edgeId: edge.id, style: taken, animated: false }];
         }
         if (sourceType === 'loop' && edge.sourceHandle === 'continue' && iteratedAndExited(sourceId)) {
           return [{ edgeId: edge.id, style: taken, animated: false }];
