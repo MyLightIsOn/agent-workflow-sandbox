@@ -14,6 +14,7 @@ import type {
 } from "./base";
 import { anthropicModels, getModelConfig } from "./pricing";
 import { registerProvider } from "./registry";
+import { withTemperature } from "./temperature";
 
 /**
  * Transform our message format to Anthropic's format.
@@ -38,14 +39,6 @@ function transformMessages(messages: Message[]): {
 }
 
 /**
- * The caller's temperature, or undefined for a model that rejects one with a 400
- * (`fixedTemperature` in pricing.ts).
- */
-function supportedTemperature(params: CompletionParams): number | undefined {
-  return getModelConfig(params.model)?.fixedTemperature ? undefined : params.temperature;
-}
-
-/**
  * Anthropic provider implementation for Claude models.
  */
 class AnthropicProvider implements ModelProvider {
@@ -64,13 +57,13 @@ class AnthropicProvider implements ModelProvider {
     const { system, messages } = transformMessages(params.messages);
 
     try {
-      const response = await client.messages.create({
+      const response = await withTemperature(this, params, (temperature) => client.messages.create({
         model: params.model,
         max_tokens: params.maxTokens || 4096,
-        temperature: supportedTemperature(params),
+        temperature,
         system,
         messages,
-      }, { signal: params.signal });
+      }, { signal: params.signal }));
 
       // Extract text content from the response
       const content = response.content
@@ -105,14 +98,14 @@ class AnthropicProvider implements ModelProvider {
     const { system, messages } = transformMessages(params.messages);
 
     try {
-      const stream = await client.messages.create({
+      const stream = await withTemperature(this, params, (temperature) => client.messages.create({
         model: params.model,
         max_tokens: params.maxTokens || 4096,
-        temperature: supportedTemperature(params),
+        temperature,
         system,
         messages,
         stream: true,
-      }, { signal: params.signal });
+      }, { signal: params.signal }));
 
       let inputTokens = 0;
       let outputTokens = 0;
