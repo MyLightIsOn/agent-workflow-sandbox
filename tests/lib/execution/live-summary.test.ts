@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { summarizeLive } from '@/lib/execution/live-summary';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { priceLabel, summarizeLive } from '@/lib/execution/live-summary';
+import type { ModelProvider } from '@/lib/providers/base';
+import { registerProvider, unregisterProvider } from '@/lib/providers/registry';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
 import type { TypedNode } from '@/types';
 
@@ -7,6 +9,18 @@ const node = (id: string, type: string, data: Record<string, unknown>): TypedNod
   ({ id, type, position: { x: 0, y: 0 }, data: { name: id, ...data } } as unknown as TypedNode);
 
 const allKeys = () => true;
+const noKeys = () => false;
+
+const fake = (name: string, extra: Partial<ModelProvider>): ModelProvider => ({
+  name,
+  models: [],
+  supportsStreaming: false,
+  async complete() { throw new Error('not called'); },
+  stream() { throw new Error('not called'); },
+  async validateApiKey() { return true; },
+  calculateCost: () => 0,
+  ...extra,
+});
 
 describe('summarizeLive', () => {
   it('groups agents by model, with the model\'s price', () => {
@@ -19,7 +33,7 @@ describe('summarizeLive', () => {
     expect(summary.agentModels).toEqual([
       expect.objectContaining({
         model: 'anthropic/claude-haiku-4-5-20251001', displayName: 'Claude Haiku 4.5', usedBy: ['a', 'b'],
-        inputPricePerMillion: 1, outputPricePerMillion: 5, listed: true, hasKey: true,
+        inputPricePerMillion: 1, outputPricePerMillion: 5, priced: true, providerKnown: true, hasKey: true,
       }),
       expect.objectContaining({ model: 'openai/gpt-6-luna', usedBy: ['c'], inputPricePerMillion: 0.1 }),
     ]);
@@ -55,12 +69,80 @@ describe('summarizeLive', () => {
     ], () => false);
 
     expect(summary.missingKeys).toEqual(['openai']);
-    expect(summary.agentModels.find(m => m.provider === 'ollama')).toMatchObject({ hasKey: true, listed: true });
+    expect(summary.agentModels.find(m => m.provider === 'ollama')).toMatchObject({ hasKey: true, priced: true });
   });
 
-  it('flags a model that is no longer listed', () => {
+  it('has no price for a model the hosted provider does not list', () => {
     const [use] = summarizeLive([node('a', 'agent', { model: 'openai/gpt-4o-mini' })], allKeys).agentModels;
-    expect(use).toMatchObject({ listed: false, displayName: 'gpt-4o-mini', inputPricePerMillion: null });
+    expect(use).toMatchObject({
+      priced: false, providerKnown: true, displayName: 'gpt-4o-mini',
+      inputPricePerMillion: null, outputPricePerMillion: null,
+    });
+    expect(priceLabel(use)).toBe('price not known');
+  });
+
+  describe('providers added at run time', () => {
+    beforeAll(() => {
+      registerProvider(fake('local', {
+        pricing: 'unknown',
+        requiresApiKey: false,
+        // A server lists the model, with no price to go by
+        models: [{
+          id: 'meta-llama/llama-3.1-70b', displayName: 'meta-llama/llama-3.1-70b', provider: 'local',
+          contextWindow: 128000, inputPricePerMillion: 0, outputPricePerMillion: 0,
+        }],
+      }));
+      registerProvider(fake('free-fake', { pricing: 'free', requiresApiKey: false }));
+    });
+
+    afterAll(() => {
+      unregisterProvider('local');
+      unregisterProvider('free-fake');
+    });
+
+    const only = (model: string, hasKey = noKeys) => summarizeLive([node('a', 'agent', { model })], hasKey);
+
+    it('has no price for an endpoint model, and asks no key for it', () => {
+      const summary = only('local/meta-llama/llama-3.1-70b');
+      const [use] = summary.agentModels;
+
+      expect(use).toMatchObject({
+        provider: 'local', displayName: 'meta-llama/llama-3.1-70b', providerKnown: true, hasKey: true,
+        priced: false, inputPricePerMillion: null, outputPricePerMillion: null,
+      });
+      expect(priceLabel(use)).toBe('price not known');
+      expect(summary.missingKeys).toEqual([]);
+      expect(summary.unknownProviders).toEqual([]);
+    });
+
+    it('prices a free provider\'s model at zero, listed or not', () => {
+      const summary = only('free-fake/not-listed');
+      const [use] = summary.agentModels;
+
+      expect(use).toMatchObject({ priced: true, inputPricePerMillion: 0, outputPricePerMillion: 0, hasKey: true });
+      expect(priceLabel(use)).toBe('local, free');
+      expect(summary.missingKeys).toEqual([]);
+    });
+
+    it('names a provider that does not exist, and does not ask a key for it', () => {
+      const summary = summarizeLive([
+        node('a', 'agent', { model: 'gone/some-model' }),
+        node('b', 'agent', { model: 'gone/other-model' }),
+        node('c', 'agent', { model: 'openai/gpt-6-luna' }),
+      ], allKeys);
+
+      expect(summary.agentModels[0]).toMatchObject({
+        providerKnown: false, hasKey: false, priced: false,
+        inputPricePerMillion: null, outputPricePerMillion: null,
+      });
+      expect(summary.unknownProviders).toEqual(['gone']);
+      expect(summary.missingKeys).toEqual([]);
+    });
+  });
+
+  it('shows a listed model\'s price per million tokens', () => {
+    const [use] = summarizeLive([node('a', 'agent', { model: 'openai/gpt-6-luna' })], allKeys).agentModels;
+    expect(priceLabel(use)).toBe('$0.10 in / $0.50 out per 1M tokens');
   });
 
   it('lists LLM judges and the longest loop', () => {

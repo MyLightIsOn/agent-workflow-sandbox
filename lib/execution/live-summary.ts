@@ -6,7 +6,7 @@
 import type { TypedNode } from '@/types';
 import { getProvider } from '@/lib/providers';
 import { parseModel } from '@/lib/providers/model-id';
-import { allModels } from '@/lib/providers/pricing';
+import { findModelConfig, hasKnownPrice, needsApiKey } from '@/lib/providers/model-lookup';
 
 export interface LiveModelUse {
   /** "provider/model-id" */
@@ -15,12 +15,14 @@ export interface LiveModelUse {
   provider: string;
   /** Names of the agents (or judges) that use it */
   usedBy: string[];
-  /** USD per million tokens; null for a model the app has no price for */
+  /** USD per million tokens; null when the price is not known */
   inputPricePerMillion: number | null;
   outputPricePerMillion: number | null;
-  /** The model is in the app's list (a retired model named by an old workflow is not) */
-  listed: boolean;
-  /** The provider has an API key (always true for one that needs none) */
+  /** The app has a price for it. False for an endpoint model and for one the provider's list lacks */
+  priced: boolean;
+  /** A provider of that name is registered */
+  providerKnown: boolean;
+  /** The provider has an API key (true for one that needs none, false for an unknown one) */
   hasKey: boolean;
 }
 
@@ -33,6 +35,8 @@ export interface LiveSummary {
   maxLoopIterations: number;
   /** Providers that are needed and have no key */
   missingKeys: string[];
+  /** Providers that are named and not registered, such as an endpoint that was removed */
+  unknownProviders: string[];
 }
 
 type Data = Record<string, unknown>;
@@ -40,19 +44,30 @@ type Data = Record<string, unknown>;
 function describe(model: string, usedBy: string[], hasKey: (provider: string) => boolean): LiveModelUse {
   const parsed = parseModel(model);
   const provider = parsed?.provider ?? model;
-  const id = parsed?.id;
-  const config = allModels.find((m) => m.provider === provider && m.id === id);
+  const config = findModelConfig(model);
   const registered = getProvider(provider);
+  const priced = hasKnownPrice(model);
+  // A free provider's model costs nothing whether or not it is listed
+  const perMillion = (listed: number | undefined) =>
+    priced ? (registered?.pricing === 'free' ? 0 : listed ?? null) : null;
   return {
     model,
-    displayName: config?.displayName ?? id ?? model,
+    displayName: config?.displayName ?? parsed?.id ?? model,
     provider,
     usedBy,
-    inputPricePerMillion: config?.inputPricePerMillion ?? null,
-    outputPricePerMillion: config?.outputPricePerMillion ?? null,
-    listed: registered?.pricing === 'free' || config !== undefined,
-    hasKey: registered?.requiresApiKey === false || hasKey(provider),
+    inputPricePerMillion: perMillion(config?.inputPricePerMillion),
+    outputPricePerMillion: perMillion(config?.outputPricePerMillion),
+    priced,
+    providerKnown: registered !== undefined,
+    hasKey: registered !== undefined && (!needsApiKey(provider) || hasKey(provider)),
   };
+}
+
+/** What the warning shows where a model's price goes */
+export function priceLabel(use: LiveModelUse): string {
+  if (getProvider(use.provider)?.pricing === 'free') return 'local, free';
+  if (use.inputPricePerMillion === null || use.outputPricePerMillion === null) return 'price not known';
+  return `$${use.inputPricePerMillion.toFixed(2)} in / $${use.outputPricePerMillion.toFixed(2)} out per 1M tokens`;
 }
 
 function group(uses: Array<{ model: string; name: string }>, hasKey: (provider: string) => boolean): LiveModelUse[] {
@@ -100,7 +115,10 @@ export function summarizeLive(
 
   const agentModels = group(agents, hasKey);
   const judgeModels = group(judges, hasKey);
-  const missingKeys = [...new Set([...agentModels, ...judgeModels].filter((m) => !m.hasKey).map((m) => m.provider))];
+  const uses = [...agentModels, ...judgeModels];
+  const providersOf = (matching: LiveModelUse[]) => [...new Set(matching.map((m) => m.provider))];
+  const missingKeys = providersOf(uses.filter((m) => m.providerKnown && !m.hasKey));
+  const unknownProviders = providersOf(uses.filter((m) => !m.providerKnown));
 
-  return { agentModels, judgeModels, maxLoopIterations, missingKeys };
+  return { agentModels, judgeModels, maxLoopIterations, missingKeys, unknownProviders };
 }

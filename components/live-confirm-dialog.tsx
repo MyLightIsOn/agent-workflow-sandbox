@@ -5,19 +5,14 @@ import { CircleDollarSign, TriangleAlert } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useWorkflowStore, setLiveWarningDismissed } from '@/lib/store/workflow-store';
-import { summarizeLive, type LiveModelUse } from '@/lib/execution/live-summary';
+import { priceLabel, summarizeLive, type LiveModelUse } from '@/lib/execution/live-summary';
+import { unknownProviderMessage } from '@/lib/providers/model-lookup';
 import { getApiKey } from '@/lib/storage/api-keys';
 
 const PROVIDER_NAMES: Record<string, string> = {
   openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google AI', ollama: 'Ollama',
 };
 const providerName = (provider: string) => PROVIDER_NAMES[provider] ?? provider;
-
-function price(use: LiveModelUse): string {
-  if (use.provider === 'ollama') return 'local, free';
-  if (use.inputPricePerMillion === null || use.outputPricePerMillion === null) return 'price unknown';
-  return `$${use.inputPricePerMillion.toFixed(2)} in / $${use.outputPricePerMillion.toFixed(2)} out per 1M tokens`;
-}
 
 function ModelRows({ uses }: { uses: LiveModelUse[] }) {
   return (
@@ -28,12 +23,9 @@ function ModelRows({ uses }: { uses: LiveModelUse[] }) {
             <span className="text-[13px] font-medium text-foreground">
               {use.displayName} <span className="font-normal text-muted-foreground">· {providerName(use.provider)}</span>
             </span>
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{price(use)}</span>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{priceLabel(use)}</span>
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">{use.usedBy.join(', ')}</div>
-          {!use.listed && (
-            <div className="mt-1 text-[11px] text-warning">Not in the app&apos;s model list. It may have been retired, and its cost will show as $0.</div>
-          )}
         </li>
       ))}
     </ul>
@@ -105,12 +97,19 @@ export function LiveConfirmDialog() {
             </div>
           )}
 
-          {summary.missingKeys.length > 0 && (
+          {(summary.missingKeys.length > 0 || summary.unknownProviders.length > 0) && (
             <div className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <div>
-                No API key for {summary.missingKeys.map(providerName).join(', ')}. Nodes that use
-                {summary.missingKeys.length === 1 ? ' it' : ' them'} will fail until a key is added.{' '}
+              <div className="space-y-1">
+                {summary.missingKeys.length > 0 && (
+                  <div>
+                    No API key for {summary.missingKeys.map(providerName).join(', ')}. Nodes that use
+                    {summary.missingKeys.length === 1 ? ' it' : ' them'} will fail until a key is added.
+                  </div>
+                )}
+                {summary.unknownProviders.map((provider) => (
+                  <div key={provider}>{unknownProviderMessage(provider)}</div>
+                ))}
                 <button
                   type="button"
                   className="underline underline-offset-2 hover:no-underline"
