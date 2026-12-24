@@ -50,11 +50,11 @@ describe('summarizeLive', () => {
   it('covers only the nodes being switched', () => {
     const nodes = [
       node('a', 'agent', { model: 'openai/gpt-6-luna' }),
-      node('b', 'agent', { model: 'google/gemini-2.5-flash' }),
+      node('b', 'agent', { model: 'google/gemini-3.5-flash-lite' }),
       node('route', 'router', { strategy: 'llm-judge', judgeModel: 'openai/gpt-6.2-sol', routes: [{ condition: {} }] }),
     ];
     const oneAgent = summarizeLive(nodes, allKeys, ['b']);
-    expect(oneAgent.agentModels.map(m => m.model)).toEqual(['google/gemini-2.5-flash']);
+    expect(oneAgent.agentModels.map(m => m.model)).toEqual(['google/gemini-3.5-flash-lite']);
     expect(oneAgent.judgeModels).toEqual([]);
 
     const judgeOnly = summarizeLive(nodes, allKeys, ['route']);

@@ -46,6 +46,6 @@ describe('provider registry', () => {
     const modelIds = models.map(m => m.id)
     expect(modelIds).toContain('gpt-6-luna')
     expect(modelIds).toContain('claude-sonnet-4-6')
-    expect(modelIds).toContain('gemini-2.5-flash')
+    expect(modelIds).toContain('gemini-3.5-flash-lite')
   })
 })

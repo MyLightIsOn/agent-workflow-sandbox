@@ -21,8 +21,8 @@ describe('default model', () => {
   });
 
   it('uses the provider the user has a key for', () => {
-    expect(resolveDefaultModel(keys('anthropic'))).toBe('anthropic/claude-haiku-4-5-20251001');
-    expect(resolveDefaultModel(keys('google'))).toBe('google/gemini-2.5-flash');
+    expect(resolveDefaultModel(keys('anthropic'))).toBe('anthropic/claude-haiku-5-5');
+    expect(resolveDefaultModel(keys('google'))).toBe('google/gemini-3.5-flash-lite');
   });
 
   it('takes the first provider in the fixed order when there are several keys', () => {
