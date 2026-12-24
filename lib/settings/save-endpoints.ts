@@ -14,9 +14,14 @@ export function saveEndpointCards(cards: EndpointCard[]): boolean {
 
   const before = cards.map(({ name }) => ({ key: getApiKey(name), provider: getProvider(name) }));
 
+  const keys = cards.map((card) => applicableKey(card).trim());
+  // Replaced keys go first: another tab follows the list, and must not find a new address
+  // with the old key
+  cards.forEach(({ name }, i) => {
+    if (keys[i] !== before[i].key) removeApiKey(name);
+  });
   saveEndpoints(endpoints);
   // Every key is written or removed, so a new endpoint never takes over an older one's
-  const keys = cards.map((card) => applicableKey(card).trim());
   cards.forEach(({ name }, i) => {
     if (keys[i]) setApiKey(name, keys[i]);
     else removeApiKey(name);
