@@ -11,6 +11,7 @@ import { getApiKey } from "@/lib/storage/api-keys";
 import { MALFORMED_MODEL_MESSAGE, parseModel } from "@/lib/providers/model-id";
 import { needsApiKey, unknownProviderMessage } from "@/lib/providers/model-lookup";
 import type { Message } from "@/lib/providers/base";
+import { JUDGE_MAX_TOKENS, judgeReply } from "./judge";
 
 /**
  * Result from LLM judge evaluation
@@ -294,9 +295,10 @@ Respond with ONLY the route label "${route.label}" if it matches, or "none" if i
   ];
 
   const temperature = 0.0; // Use deterministic output
-  const maxTokens = 50; // Short response expected
+  const maxTokens = JUDGE_MAX_TOKENS;
   onLLMJudgeCall?.({ model: modelStr, messages, temperature, maxTokens, routeLabel: route.label });
 
+  let content: string;
   try {
     // Call LLM (non-streaming for simplicity)
     const response = await provider.complete({
@@ -308,8 +310,7 @@ Respond with ONLY the route label "${route.label}" if it matches, or "none" if i
     });
 
     const cost = provider.calculateCost(modelId, response.usage);
-    const decision = response.content.trim().toLowerCase();
-    const routeLabel = route.label.toLowerCase();
+    content = response.content;
 
     // Report result to callback
     if (onLLMJudgeResult) {
@@ -318,19 +319,18 @@ Respond with ONLY the route label "${route.label}" if it matches, or "none" if i
         tokens: response.usage.totalTokens,
         promptTokens: response.usage.inputTokens,
         completionTokens: response.usage.outputTokens,
-        decision: response.content.trim()
+        decision: content.trim()
       });
     }
-
-    // Check if LLM response matches the route label
-    const matches = decision === routeLabel || decision.includes(routeLabel);
-
-    return matches;
   } catch (error) {
     // Re-throw with more context
     const errorMsg = error instanceof Error ? error.message : String(error);
     throw new Error(`LLM judge evaluation failed: ${errorMsg}`);
   }
+
+  // Outside the try, so that an empty reply keeps its own message.
+  // Otherwise the route matches when the reply contains its label
+  return judgeReply(content).toLowerCase().includes(route.label.toLowerCase());
 }
 
 /**
