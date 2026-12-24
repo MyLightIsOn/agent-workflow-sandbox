@@ -7,9 +7,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
 import { getAllModels } from '@/lib/providers';
-import { getDefaultModel, isListedModel } from '@/lib/providers/default-model';
+import { getDefaultModel } from '@/lib/providers/default-model';
 import { parseModel } from '@/lib/providers/model-id';
-import { needsApiKey } from '@/lib/providers/model-lookup';
+import { findModelConfig, hasKnownPrice, needsApiKey } from '@/lib/providers/model-lookup';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
@@ -39,7 +39,8 @@ function AgentPropertiesInner({
   const currentModel = data.model || getDefaultModel();
   const currentProvider = parseModel(currentModel)?.provider ?? currentModel;
   // A saved workflow can name a model the provider has since retired
-  const unlisted = !isListedModel(currentModel);
+  // (a free provider's models all count; an endpoint's are those its server listed)
+  const unlisted = !findModelConfig(currentModel) && !hasKnownPrice(currentModel);
   const fixedTemperature = allModels.find(
     (m) => `${m.provider}/${m.id}` === currentModel,
   )?.fixedTemperature === true;

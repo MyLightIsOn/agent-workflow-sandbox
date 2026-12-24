@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  DEFAULT_PROVIDER_ORDER, defaultModelFor, isListedModel, resolveDefaultModel,
-  type HostedProvider,
+  DEFAULT_PROVIDER_ORDER, defaultModelFor, getDefaultModel, getPreferredProvider, resolveDefaultModel,
+  setPreferredProvider, type HostedProvider,
 } from '@/lib/providers/default-model';
+import { findModelConfig } from '@/lib/providers/model-lookup';
+import '@/lib/providers/openai';
+import { saveEndpoints } from '@/lib/storage/endpoints';
 import { allModels } from '@/lib/providers/pricing';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
 
@@ -36,11 +39,61 @@ describe('default model', () => {
     expect(resolveDefaultModel(keys())).toBe(defaultModelFor('openai'));
     expect(resolveDefaultModel(keys(), 'anthropic')).toBe(defaultModelFor('anthropic'));
   });
+});
 
-  it('knows which models are listed', () => {
-    expect(isListedModel('openai/gpt-6-luna')).toBe(true);
-    expect(isListedModel('openai/gpt-4o-mini')).toBe(false);
-    expect(isListedModel('ollama/anything-local')).toBe(true);
+describe('default model from an endpoint', () => {
+  const none = () => false;
+  const local = { name: 'local', baseUrl: 'http://l/v1', defaultModel: 'vendor/m' };
+
+  it('uses the preferred endpoint, even when a hosted provider has a key', () => {
+    expect(resolveDefaultModel(none, 'local', [local])).toBe('local/vendor/m');
+    expect(resolveDefaultModel(keys('openai'), 'local', [local])).toBe('local/vendor/m');
+  });
+
+  it('puts a hosted provider with a key before an endpoint that was not chosen', () => {
+    expect(resolveDefaultModel(keys('anthropic'), null, [local])).toBe(defaultModelFor('anthropic'));
+  });
+
+  it('takes the first endpoint with a default model when there are no keys', () => {
+    expect(resolveDefaultModel(none, null, [local])).toBe('local/vendor/m');
+    expect(resolveDefaultModel(none, null, [{ name: 'first', baseUrl: 'http://f/v1' }, local])).toBe('local/vendor/m');
+    expect(resolveDefaultModel(none, null, [local, { ...local, name: 'second' }])).toBe('local/vendor/m');
+  });
+
+  it('ignores a preference for an endpoint that is gone or has no default model', () => {
+    expect(resolveDefaultModel(none, 'gone', [])).toBe(defaultModelFor('openai'));
+    expect(resolveDefaultModel(none, 'local', [{ ...local, defaultModel: undefined }])).toBe(defaultModelFor('openai'));
+  });
+
+  it('keeps a hosted preference without a key as the label when nothing else is usable', () => {
+    expect(resolveDefaultModel(none, 'google', [])).toBe(defaultModelFor('google'));
+  });
+});
+
+describe('default model in this browser', () => {
+  beforeEach(() => {
+    const items = new Map<string, string>();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the stored endpoints', () => {
+    saveEndpoints([{ name: 'local', baseUrl: 'http://l/v1', defaultModel: 'vendor/m' }]);
+    expect(getDefaultModel()).toBe('local/vendor/m');
+  });
+
+  it('keeps a preference for an endpoint that is gone', () => {
+    setPreferredProvider('gone');
+    expect(getPreferredProvider()).toBe('gone');
+    setPreferredProvider(null);
+    expect(getPreferredProvider()).toBeNull();
   });
 });
 
@@ -61,7 +114,7 @@ describe('built-in templates and the default model', () => {
   it('falls back to a listed model, and agents start in mock mode', () => {
     for (const template of BUILT_IN_TEMPLATES) {
       const workflow = template.buildWorkflow();
-      for (const model of modelsIn(workflow)) expect(isListedModel(model), `${template.name}: ${model}`).toBe(true);
+      for (const model of modelsIn(workflow)) expect(findModelConfig(model), `${template.name}: ${model}`).toBeDefined();
       for (const n of workflow.nodes.filter(n => n.type === 'agent')) {
         expect((n.data as { mode?: string }).mode, template.name).toBe('mock');
       }

@@ -46,8 +46,9 @@ export default function SettingsModal({
     ollama: '',
   });
 
-  // '' means "the first provider that has a key"
-  const [preferredProvider, setPreferred] = useState<HostedProvider | ''>('');
+  // '' means "the first provider that has a key". An endpoint's name has no option here yet:
+  // the select shows Automatic, and saving leaves the stored name as it is
+  const [preferredProvider, setPreferred] = useState('');
   // The cost warning before agents go live; "Don't show this again" turns it off
   const [liveWarning, setLiveWarning] = useState(true);
 
@@ -130,8 +131,8 @@ export default function SettingsModal({
           <select
             className="field w-full"
             aria-label="Default model provider"
-            value={preferredProvider}
-            onChange={(e) => setPreferred(e.target.value as HostedProvider | '')}
+            value={(DEFAULT_PROVIDER_ORDER as readonly string[]).includes(preferredProvider) ? preferredProvider : ''}
+            onChange={(e) => setPreferred(e.target.value)}
           >
             <option value="">Automatic: the first provider with a key</option>
             {DEFAULT_PROVIDER_ORDER.map((provider) => (
