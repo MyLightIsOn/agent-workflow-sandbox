@@ -858,17 +858,18 @@ Build and start with the demo flag: `NEXT_PUBLIC_DEMO=1 pnpm build`, then `NEXT_
 
 ### Test 68: Custom Models and OpenAI-Compatible Endpoints
 
-Needs a local OpenAI-compatible server with CORS turned on (LM Studio, vLLM, or a small script that answers `/v1/models` and `/v1/chat/completions` with CORS headers). For step 3, also run one that sends no CORS headers, or turn CORS off.
+Needs a local OpenAI-compatible server with CORS turned on (LM Studio, vLLM, or a small script that answers `/v1/models` and `/v1/chat/completions` with CORS headers). Step 6 needs a second server with CORS on, on another port. For step 3, also run one that sends no CORS headers, or turn CORS off.
 
 1. In Settings, click **Add endpoint**, enter the name `local` and the server's base URL, click **Test**, then **Save**. Reload and select an agent
 2. Set the agent's model to `local/<model-id>`, switch it to **Live** and run
 3. Add a second endpoint for the server without CORS and click **Test**
 4. Try the names `OpenAI`, `ollama` and `local` on a new card
 5. Give `local` a default model, choose it under **Default model**, save, and drop a new agent
-6. Type a model on a second working endpoint and on `local` into two Compare pills and run
-7. Change the port in `local`'s base URL after saving it with a key
-8. Remove `local`, save, and select the agent again
+6. Add the second server with CORS as another endpoint, type one model on it and one on `local` into two Compare pills, and run
+7. Enter any API key for `local` and save. Open Settings again and change the port in `local`'s base URL, then click **Cancel**
+8. Remove `local`, save, and select the agent again. Then open Settings, look at **Default model**, choose **Automatic**, save and open Settings again
 9. Type `nope/model` and then `model` in an agent's model field
+10. With the agent in mock, type another model in its model field and click **Live** once, without leaving the field first. Do the same with the LLM judge of a router and of a loop
 
 **Expected:**
 1. "Connected: N models"; the endpoint is still there after the reload and its models are suggested
@@ -878,8 +879,9 @@ Needs a local OpenAI-compatible server with CORS turned on (LM Studio, vLLM, or 
 5. The new agent starts with `local/<model-id>`
 6. Both columns complete
 7. The key field empties and a note says which server the saved key was for
-8. "No provider called `local`. Add it as an endpoint in Settings."; `apiKey_local` is gone from localStorage
+8. "No provider called `local`. Add it as an endpoint in Settings."; `apiKey_local` is gone from localStorage. **Default model** shows `local: endpoint not available`, and after the second save **Automatic**
 9. The unknown-provider warning, then "Write the model as provider/model-id."
+10. The live dialog opens on that one click and lists the model just typed
 
 ---
 

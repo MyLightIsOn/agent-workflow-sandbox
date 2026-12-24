@@ -70,9 +70,9 @@ Switching to live, with the toolbar switch or on one agent or judge, first shows
 
 ## Default model
 
-Built-in templates and new agents start with a default model: the inexpensive model of the first of these you have a key for (OpenAI: GPT-6 Luna, Anthropic: Claude Haiku 5.5, Google: Gemini 3.5 Flash-Lite, tried in that order). With none of those keys, it is the default model of the first [endpoint](api-keys.md#openai-compatible-endpoints) that has one. To prefer one provider or endpoint, choose it under **Default model** in Settings. A chosen provider without a key, or an endpoint that has since been removed, is passed over. Workflows you saved or imported keep the models they were saved with.
+Built-in templates and new agents start with a default model: the inexpensive model of the first of these you have a key for (OpenAI: GPT-6 Luna, Anthropic: Claude Haiku 5.5, Google: Gemini 3.5 Flash-Lite, tried in that order). With none of those keys, it is the default model of the first [endpoint](api-keys.md#openai-compatible-endpoints) that has one. To prefer one provider or endpoint, choose it under **Default model** in Settings. A chosen endpoint that has since been removed is passed over. So is a chosen provider without a key, unless nothing else on this list can be used: its model is then the default, and works in mock mode. Workflows you saved or imported keep the models they were saved with.
 
-An agent whose provider has no key says so under its model. A model that is not in the built-in list, such as one a provider has retired, only gets a note that no price is known. If the provider no longer serves it, the run fails with the provider's error. See [Choosing a model](nodes.md#choosing-a-model).
+An agent whose provider has no key says so under its model. With a key, an OpenAI, Anthropic or Google AI model that is not in the built-in list, such as one a provider has retired, gets a note that no price is known. An Ollama model gets no note, listed or not, because local models are free. If the provider no longer serves a model, the run fails with the provider's error. See [Choosing a model](nodes.md#choosing-a-model).
 
 ## Error recovery
 
