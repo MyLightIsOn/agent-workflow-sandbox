@@ -140,7 +140,7 @@ export function ModelPicker({
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
-        placeholder={onlyProvider === undefined ? 'provider/model-id' : undefined}
+        placeholder={onlyProvider === undefined ? 'provider/model-id' : 'model ID, as the server lists it'}
         className={compact
           ? 'w-40 truncate border-none bg-transparent text-xs text-foreground outline-none disabled:opacity-60'
           : 'field'}

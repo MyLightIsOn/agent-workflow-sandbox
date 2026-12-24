@@ -6,7 +6,9 @@ import { ModelPicker } from '@/components/model-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { OpenAICompatibleProvider } from '@/lib/providers/openai-compatible';
-import { cardProblems, connectedMessage, type EndpointCard } from '@/lib/settings/endpoint-form';
+import {
+  applicableKey, cardProblems, connectedMessage, keyNote, suggestionProvider, withKey, type EndpointCard,
+} from '@/lib/settings/endpoint-form';
 import { normalizeBaseUrl } from '@/lib/storage/endpoints';
 
 interface EndpointConfigProps {
@@ -50,14 +52,17 @@ function TextField({
 
 export default function EndpointConfig({ card, problems, onChange, onRemove }: EndpointConfigProps) {
   const [lastTest, setLastTest] = useState<ConnectionTest | null>(null);
-  const test = lastTest?.baseUrl === card.baseUrl && lastTest.apiKey === card.apiKey ? lastTest : null;
+  const apiKey = applicableKey(card);
+  const note = keyNote(card);
+  const saved = card.storedBaseUrl !== null;
+  const test = lastTest?.baseUrl === card.baseUrl && lastTest.apiKey === apiKey ? lastTest : null;
   const title = card.name || 'New endpoint';
 
   const handleTest = async () => {
     const baseUrl = normalizeBaseUrl(card.baseUrl);
     if (baseUrl === null) return;
     const started: ConnectionTest = {
-      baseUrl: card.baseUrl, apiKey: card.apiKey, status: 'testing', message: 'Testing...',
+      baseUrl: card.baseUrl, apiKey, status: 'testing', message: 'Testing...',
     };
     setLastTest(started);
 
@@ -65,7 +70,7 @@ export default function EndpointConfig({ card, problems, onChange, onRemove }: E
     try {
       // A provider of its own: nothing is registered or saved
       const provider = new OpenAICompatibleProvider({ name: card.name || 'the endpoint', baseUrl });
-      const count = await provider.refreshModels(card.apiKey.trim());
+      const count = await provider.refreshModels(apiKey.trim());
       result = { status: 'valid', message: connectedMessage(count) };
     } catch (error) {
       result = { status: 'invalid', message: error instanceof Error ? error.message : 'The test failed.' };
@@ -93,8 +98,8 @@ export default function EndpointConfig({ card, problems, onChange, onRemove }: E
         placeholder="openrouter"
         value={card.name}
         problem={problems.name}
-        disabled={card.saved}
-        autoFocus={!card.saved}
+        disabled={saved}
+        autoFocus={!saved}
         onChange={(e) => onChange(card.id, { name: e.target.value })}
       />
       <TextField
@@ -108,9 +113,10 @@ export default function EndpointConfig({ card, problems, onChange, onRemove }: E
         <TextField
           label="API key (optional)"
           type="password"
-          value={card.apiKey}
-          onChange={(e) => onChange(card.id, { apiKey: e.target.value })}
+          value={apiKey}
+          onChange={(e) => onChange(card.id, withKey(card, e.target.value))}
         />
+        {note && <p role="status" className="text-xs text-muted-foreground">{note}</p>}
         <p className="text-xs text-muted-foreground">
           Stored in this browser only. Clear the field and save to remove the key.
         </p>
@@ -121,8 +127,7 @@ export default function EndpointConfig({ card, problems, onChange, onRemove }: E
           value={card.defaultModel}
           onChange={(defaultModel) => onChange(card.id, { defaultModel })}
           ariaLabel={`Default model of ${title}`}
-          // A card that is not saved has no provider to suggest models of
-          onlyProvider={card.saved ? card.name : ''}
+          onlyProvider={suggestionProvider(card)}
         />
       </div>
 

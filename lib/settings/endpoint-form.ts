@@ -10,27 +10,71 @@ import { parseModel } from '../providers/model-id';
 import { getModelConfig } from '../providers/pricing';
 import { endpointNameProblem, normalizeBaseUrl, type Endpoint } from '../storage/endpoints';
 
-/** An endpoint as it is being edited: every field is the text in its input */
+/** An endpoint as it is being edited. For its API key, use `applicableKey` and `withKey` */
 export interface EndpointCard {
   id: number;
-  /** Whether the endpoint is in storage. Its name is fixed from then on */
-  saved: boolean;
+  /** The base URL in storage, or null on a card that has not been saved. A saved name is fixed */
+  storedBaseUrl: string | null;
   name: string;
   baseUrl: string;
-  apiKey: string;
+  /** The key for the server at `storedBaseUrl`. On a card that has not been saved, the key */
+  ownKey: string;
+  /** A key typed while the card pointed at another server, or null */
+  movedKey: string | null;
   defaultModel: string;
 }
 
 let nextId = 0;
 
 export function newCard(): EndpointCard {
-  return { id: nextId++, saved: false, name: '', baseUrl: '', apiKey: '', defaultModel: '' };
+  return {
+    id: nextId++, storedBaseUrl: null, name: '', baseUrl: '', ownKey: '', movedKey: null, defaultModel: '',
+  };
 }
 
 export function cardsFromEndpoints(endpoints: Endpoint[], keyOf: (name: string) => string): EndpointCard[] {
   return endpoints.map(({ name, baseUrl, defaultModel = '' }) => ({
-    id: nextId++, saved: true, name, baseUrl, apiKey: keyOf(name), defaultModel,
+    id: nextId++, storedBaseUrl: baseUrl, name, baseUrl, ownKey: keyOf(name), movedKey: null, defaultModel,
   }));
+}
+
+/** Scheme, host and port, or null for a text that is not a URL */
+function originOf(url: string): string | null {
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a saved card now points at another server. A changed path is the same server */
+const hasMoved = ({ storedBaseUrl, baseUrl }: EndpointCard) =>
+  storedBaseUrl !== null && originOf(baseUrl) !== originOf(storedBaseUrl);
+
+/**
+ * The key that applies to the card as it is now: what the field shows, Test sends and
+ * Save stores. A key is never carried to another server than the one it was saved for.
+ */
+export function applicableKey(card: EndpointCard): string {
+  return card.movedKey ?? (hasMoved(card) ? '' : card.ownKey);
+}
+
+/** The card with the key field's new text */
+export function withKey(card: EndpointCard, text: string): EndpointCard {
+  // Emptied again, the field is as if nothing was typed: the own key can still come back
+  if (hasMoved(card)) return { ...card, movedKey: text || null };
+  return { ...card, ownKey: text, movedKey: null };
+}
+
+/** Why the key field is empty after a move to another server, or null */
+export function keyNote(card: EndpointCard): string | null {
+  if (card.storedBaseUrl === null || !hasMoved(card) || !card.ownKey || applicableKey(card)) return null;
+  return `The saved key was for ${originOf(card.storedBaseUrl)}. Enter the key for this server, or leave it empty if it needs none.`;
+}
+
+/** The provider whose models are suggested, or '' for none: only a stored URL has a fetched list */
+export function suggestionProvider(card: EndpointCard): string {
+  return card.storedBaseUrl !== null && normalizeBaseUrl(card.baseUrl) === card.storedBaseUrl ? card.name : '';
 }
 
 /** The message to show under each field, or null */
@@ -41,7 +85,7 @@ export function cardProblems(
   const otherNames = cards.filter((c) => c.id !== card.id).map((c) => c.name);
   return {
     // A saved name was checked when it was added. A duplicate is the new card's to fix
-    name: card.saved ? null : endpointNameProblem(card.name, otherNames),
+    name: card.storedBaseUrl !== null ? null : endpointNameProblem(card.name, otherNames),
     baseUrl: normalizeBaseUrl(card.baseUrl) === null ? 'Enter an http or https URL.' : null,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cardsFromEndpoints, newCard, type EndpointCard } from '@/lib/settings/endpoint-form';
+import { cardsFromEndpoints, newCard, withKey, type EndpointCard } from '@/lib/settings/endpoint-form';
 import { saveEndpointCards } from '@/lib/settings/save-endpoints';
 import { getProvider } from '@/lib/providers';
 import { getApiKey } from '@/lib/storage/api-keys';
@@ -44,7 +44,7 @@ afterEach(async () => {
 
 describe('saveEndpointCards', () => {
   it('stores the endpoint and its key apart, and registers it with that key', async () => {
-    expect(saveEndpointCards([card({ apiKey: ' secret ' })])).toBe(true);
+    expect(saveEndpointCards([withKey(card(), ' secret ')])).toBe(true);
 
     expect(getApiKey('local')).toBe('secret');
     expect(localStorage.getItem('endpoints')).not.toContain('secret');
@@ -53,15 +53,15 @@ describe('saveEndpointCards', () => {
   });
 
   it('saves nothing while a card is invalid', () => {
-    expect(saveEndpointCards([card({ apiKey: 'k' }), newCard()])).toBe(false);
+    expect(saveEndpointCards([withKey(card(), 'k'), newCard()])).toBe(false);
     expect(listEndpoints()).toEqual([]);
     expect(getApiKey('local')).toBe('');
   });
 
   it('forgets an emptied key, and an endpoint that was removed with its key', () => {
-    saveEndpointCards([card({ apiKey: 'a' }), card({ name: 'other', apiKey: 'b' })]);
+    saveEndpointCards([withKey(card(), 'a'), withKey(card({ name: 'other' }), 'b')]);
 
-    saveEndpointCards([{ ...storedCards()[0], apiKey: '' }]);
+    saveEndpointCards([withKey(storedCards()[0], '')]);
 
     expect(localStorage.getItem('apiKey_local')).toBeNull();
     expect(localStorage.getItem('apiKey_other')).toBeNull();
@@ -69,17 +69,17 @@ describe('saveEndpointCards', () => {
   });
 
   it('does not give a removed endpoint\'s key to a new card with its name', () => {
-    saveEndpointCards([card({ apiKey: 'old' })]);
+    saveEndpointCards([withKey(card(), 'old')]);
     saveEndpointCards([card()]);
     expect(localStorage.getItem('apiKey_local')).toBeNull();
   });
 
   it('lists the models again when only the key changed', async () => {
-    saveEndpointCards([card({ apiKey: 'old' })]);
+    saveEndpointCards([withKey(card(), 'old')]);
     const provider = getProvider('local');
     await settle();
 
-    saveEndpointCards([{ ...storedCards()[0], apiKey: 'new' }]);
+    saveEndpointCards([withKey(storedCards()[0], 'new')]);
     await settle();
 
     expect(getProvider('local')).toBe(provider);
@@ -87,7 +87,7 @@ describe('saveEndpointCards', () => {
   });
 
   it('asks once when the key and the URL changed, and not at all when neither did', async () => {
-    saveEndpointCards([card({ apiKey: 'old' })]);
+    saveEndpointCards([withKey(card(), 'old')]);
     await settle();
     fetchMock.mockClear();
 
@@ -95,20 +95,42 @@ describe('saveEndpointCards', () => {
     await settle();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    saveEndpointCards([{ ...storedCards()[0], apiKey: 'new', baseUrl: 'http://localhost:8000/v1' }]);
+    saveEndpointCards([withKey({ ...storedCards()[0], baseUrl: 'http://localhost:8000/v1' }, 'new')]);
     await settle();
     expect(sentKeys()).toEqual(['Bearer new']);
   });
 
+  it('does not send or keep the key when the endpoint moves to another server', async () => {
+    saveEndpointCards([withKey(card(), 'old')]);
+    await settle();
+    fetchMock.mockClear();
+
+    saveEndpointCards([{ ...storedCards()[0], baseUrl: 'https://other.example/v1' }]);
+    await settle();
+
+    expect(localStorage.getItem('apiKey_local')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentKeys()).not.toContain('Bearer old');
+  });
+
+  it('keeps the key when only the path changed', async () => {
+    saveEndpointCards([withKey(card({ baseUrl: 'http://localhost:1234' }), 'k')]);
+    await settle();
+
+    saveEndpointCards([{ ...storedCards()[0], baseUrl: 'http://localhost:1234/v1' }]);
+
+    expect(getApiKey('local')).toBe('k');
+  });
+
   it('ignores a failed refresh', async () => {
-    saveEndpointCards([card({ apiKey: 'old' })]);
+    saveEndpointCards([withKey(card(), 'old')]);
     await settle();
     fetchMock.mockClear();
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
     try {
       fetchMock.mockRejectedValue(new TypeError('fetch failed'));
-      saveEndpointCards([{ ...storedCards()[0], apiKey: 'new' }]);
+      saveEndpointCards([withKey(storedCards()[0], 'new')]);
       await settle();
       expect(fetchMock).toHaveBeenCalled();
       expect(unhandled).not.toHaveBeenCalled();

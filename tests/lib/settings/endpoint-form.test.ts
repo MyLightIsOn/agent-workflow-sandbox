@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  cardProblems, cardsFromEndpoints, connectedMessage, defaultModelOptions, endpointsToSave, newCard,
-  preferenceToSave, shownPreference, type EndpointCard,
+  applicableKey, cardProblems, cardsFromEndpoints, connectedMessage, defaultModelOptions, endpointsToSave,
+  keyNote, newCard, preferenceToSave, shownPreference, suggestionProvider, withKey, type EndpointCard,
 } from '@/lib/settings/endpoint-form';
 
 const card = (fields: Partial<EndpointCard>): EndpointCard => ({
@@ -10,7 +10,8 @@ const card = (fields: Partial<EndpointCard>): EndpointCard => ({
 
 describe('cards', () => {
   it('starts a new card empty and unsaved', () => {
-    expect(newCard()).toMatchObject({ saved: false, name: '', baseUrl: '', apiKey: '', defaultModel: '' });
+    expect(newCard()).toMatchObject({ storedBaseUrl: null, name: '', baseUrl: '', defaultModel: '' });
+    expect(applicableKey(newCard())).toBe('');
     expect(newCard().id).not.toBe(newCard().id);
   });
 
@@ -20,9 +21,10 @@ describe('cards', () => {
       (name) => (name === 'router' ? 'k' : ''),
     );
     expect(cards).toMatchObject([
-      { saved: true, name: 'local', baseUrl: 'http://a/v1', apiKey: '', defaultModel: '' },
-      { saved: true, name: 'router', baseUrl: 'http://b/v1', apiKey: 'k', defaultModel: 'm/x' },
+      { storedBaseUrl: 'http://a/v1', name: 'local', baseUrl: 'http://a/v1', defaultModel: '' },
+      { storedBaseUrl: 'http://b/v1', name: 'router', baseUrl: 'http://b/v1', defaultModel: 'm/x' },
     ]);
+    expect(cards.map(applicableKey)).toEqual(['', 'k']);
   });
 });
 
@@ -40,17 +42,91 @@ describe('cardProblems', () => {
   });
 
   it('puts a duplicate name on the new card, not on the saved one, whose name is fixed', () => {
-    const saved = card({ saved: true });
+    const saved = card({ storedBaseUrl: 'http://localhost:1234/v1' });
     const added = card({});
     expect(cardProblems(added, [saved, added]).name).toEqual(expect.any(String));
     expect(cardProblems(saved, [saved, added]).name).toBeNull();
   });
 });
 
+describe('which key applies to a card', () => {
+  const A = 'http://localhost:1234/v1';
+  const B = 'https://other.example/v1';
+  const [stored] = cardsFromEndpoints([{ name: 'local', baseUrl: A }], () => 'key-a');
+  const at = (c: EndpointCard, baseUrl: string): EndpointCard => ({ ...c, baseUrl });
+
+  it.each([A, `${A}/`, 'http://localhost:1234', 'http://LOCALHOST:1234/api/v1'])(
+    'keeps the stored key on the same server: %s', (url) => {
+      expect(applicableKey(at(stored, url))).toBe('key-a');
+      expect(keyNote(at(stored, url))).toBeNull();
+    });
+
+  it.each([B, 'https://localhost:1234/v1', 'http://localhost:12345/v1', 'http://localhost/v1', 'http://', ''])(
+    'does not apply the stored key to another server: %j', (url) => {
+      expect(applicableKey(at(stored, url))).toBe('');
+      expect(keyNote(at(stored, url))).toBe(
+        'The saved key was for http://localhost:1234. Enter the key for this server, or leave it empty if it needs none.');
+    });
+
+  it('brings the stored key back with its server', () =>
+    expect(applicableKey(at(at(stored, B), A))).toBe('key-a'));
+
+  it('applies a key typed for the new server, and keeps it when the old address returns', () => {
+    const typed = withKey(at(stored, B), 'key-b');
+    expect(applicableKey(typed)).toBe('key-b');
+    expect(keyNote(typed)).toBeNull();
+    expect(applicableKey(at(typed, A))).toBe('key-b');
+  });
+
+  it('counts a key that was typed and emptied again as not typed', () => {
+    const emptied = withKey(withKey(at(stored, B), 'x'), '');
+    expect(applicableKey(emptied)).toBe('');
+    expect(keyNote(emptied)).not.toBeNull();
+    expect(applicableKey(at(emptied, A))).toBe('key-a');
+  });
+
+  it('does not carry a key typed for the stored server to another', () => {
+    const edited = withKey(stored, 'key-a2');
+    expect(applicableKey(edited)).toBe('key-a2');
+    expect(applicableKey(at(edited, B))).toBe('');
+  });
+
+  it('lets the key be emptied on the stored server, also after one was typed for another', () => {
+    expect(applicableKey(withKey(stored, ''))).toBe('');
+    expect(applicableKey(withKey(at(withKey(at(stored, B), 'key-b'), A), ''))).toBe('');
+  });
+
+  it('says nothing when there was no key', () => {
+    const [keyless] = cardsFromEndpoints([{ name: 'local', baseUrl: A }], () => '');
+    expect(keyNote(at(keyless, B))).toBeNull();
+  });
+
+  it('keeps the key of a new card whatever its URL', () => {
+    const typed = withKey(card({ baseUrl: '' }), 'k');
+    expect(applicableKey(at(typed, A))).toBe('k');
+    expect(applicableKey(at(typed, B))).toBe('k');
+    expect(keyNote(at(newCard(), B))).toBeNull();
+  });
+});
+
+describe('suggestionProvider', () => {
+  const [stored] = cardsFromEndpoints([{ name: 'local', baseUrl: 'http://a/v1' }], () => '');
+
+  it('is the endpoint while its URL is the stored one', () => {
+    expect(suggestionProvider(stored)).toBe('local');
+    expect(suggestionProvider({ ...stored, baseUrl: 'http://a/v1/' })).toBe('local');
+  });
+
+  it('is empty for a changed URL and for a new card', () => {
+    expect(suggestionProvider({ ...stored, baseUrl: 'http://a/v2' })).toBe('');
+    expect(suggestionProvider(card({}))).toBe('');
+  });
+});
+
 describe('endpointsToSave', () => {
   it('normalizes the cards and leaves the key out', () => {
     expect(endpointsToSave([
-      card({ baseUrl: ' http://localhost:1234/v1/ ', apiKey: 'secret', defaultModel: ' ' }),
+      withKey(card({ baseUrl: ' http://localhost:1234/v1/ ', defaultModel: ' ' }), 'secret'),
       card({ name: 'router', defaultModel: ' meta/llama ' }),
     ])).toStrictEqual([
       { name: 'local', baseUrl: 'http://localhost:1234/v1' },
