@@ -23,7 +23,7 @@ This is a personal project. Apart from the mock-mode demo, it runs on your own m
 
 ## Quick start
 
-You need Node.js 20 or later and pnpm.
+You need Node.js 24 (the version in `.nvmrc`; 20 or later should work) and pnpm.
 
 ```bash
 git clone https://github.com/MyLightIsOn/agent-workflow-sandbox.git
@@ -34,7 +34,7 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000), go to **Templates**, load one, and press **Run**.
 
-Run history and templates are stored in `data/runs.db`, which is created on first use. `better-sqlite3` is a native module that pnpm builds during install. If the History page fails with "Could not locate the bindings file", run `pnpm rebuild better-sqlite3`.
+Run history and templates are stored in `data/runs.db`, which is created on first use. `better-sqlite3` is a native module that pnpm builds during install. If the History page fails with "Could not locate the bindings file", or with "compiled against a different Node.js version" after you switch Node versions, run `pnpm rebuild better-sqlite3`.
 
 ## Running real models
 
