@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  applicableKey, cardProblems, cardsFromEndpoints, connectedMessage, defaultModelOptions, endpointsToSave,
+  applicableKey, cardProblems, cardsFromEndpoints, connectedMessage, defaultModelHint, defaultModelOptions,
+  endpointsToSave,
   keyNote, newCard, preferenceToSave, shownPreference, suggestionProvider, withKey, type EndpointCard,
 } from '@/lib/settings/endpoint-form';
 
@@ -146,7 +147,7 @@ describe('the default-model select', () => {
   const withModel = card({ defaultModel: 'meta/llama' });
 
   it('offers the hosted providers, then each card with a default model', () => {
-    const options = defaultModelOptions([withModel, card({ name: 'plain' })]);
+    const options = defaultModelOptions(null, null, [withModel, card({ name: 'plain' })]);
     expect(options.map((o) => o.value)).toEqual(['openai', 'anthropic', 'google', 'local']);
     expect(options[0].label).toMatch(/^OpenAI: ./);
     expect(options[3].label).toBe('local: meta/llama');
@@ -154,14 +155,50 @@ describe('the default-model select', () => {
 
   it('does not offer a card whose name cannot be used', () => {
     const cards = [card({ name: '', defaultModel: 'm' }), card({ name: 'openai', defaultModel: 'm' })];
-    expect(defaultModelOptions(cards)).toHaveLength(3);
+    expect(defaultModelOptions(null, null, cards)).toHaveLength(3);
   });
 
   it.each(['openai', 'local'])('shows the stored preference %s', (stored) =>
-    expect(shownPreference(stored, [withModel])).toBe(stored));
+    expect(shownPreference(stored, null, [withModel])).toBe(stored));
 
-  it.each([null, 'gone', 'plain'])('shows Automatic for the stored preference %s', (stored) =>
-    expect(shownPreference(stored, [withModel, card({ name: 'plain' })])).toBe(''));
+  it('shows Automatic when nothing is stored', () => {
+    expect(shownPreference(null, null, [withModel])).toBe('');
+    expect(defaultModelOptions(null, null, [withModel])).toHaveLength(4);
+  });
+
+  it.each([
+    ['gone', 'gone: endpoint not available'],
+    ['plain', 'plain: endpoint has no default model'],
+  ])('shows the stored preference %s, which is not usable, as an option of its own', (stored, label) => {
+    const cards = [withModel, card({ name: 'plain' })];
+    expect(shownPreference(stored, null, cards)).toBe(stored);
+    const options = defaultModelOptions(stored, null, cards);
+    expect(options).toHaveLength(5);
+    expect(options.at(-1)).toEqual({ value: stored, label });
+  });
+
+  it('shows a stored endpoint once, whether or not it can be used', () => {
+    expect(defaultModelOptions('local', null, [withModel]).filter((o) => o.value === 'local')).toEqual([
+      { value: 'local', label: 'local: meta/llama' },
+    ]);
+  });
+
+  it('drops the unusable option once the user has chosen another', () => {
+    expect(shownPreference('gone', '', [])).toBe('');
+    expect(defaultModelOptions('gone', '', [])).toHaveLength(3);
+    expect(defaultModelOptions('gone', 'google', [])).toHaveLength(3);
+  });
+
+  it('always has an option for what it shows', () => {
+    for (const stored of [null, 'openai', 'local', 'gone']) {
+      for (const picked of [null, '', 'google', 'local']) {
+        for (const cards of [[], [withModel]]) {
+          const values = ['', ...defaultModelOptions(stored, picked, cards).map((o) => o.value)];
+          expect(values).toContain(shownPreference(stored, picked, cards));
+        }
+      }
+    }
+  });
 
   it('leaves the stored preference while the select is untouched', () => {
     expect(preferenceToSave('gone', null, [])).toBe('gone');
@@ -182,4 +219,14 @@ describe('the default-model select', () => {
 describe('connectedMessage', () => {
   it.each([[0, 'Connected: 0 models'], [1, 'Connected: 1 model'], [2, 'Connected: 2 models']])(
     'counts %i', (count, message) => expect(connectedMessage(count)).toBe(message));
+});
+
+describe('defaultModelHint', () => {
+  it('speaks up when the model ID starts with the endpoint\'s name', () =>
+    expect(defaultModelHint(card({ defaultModel: ' local/tiny-chat ' }))).toBe(
+      'Agents will use local/local/tiny-chat. Leave out "local/" unless the server\'s own model ID starts with it.'));
+
+  it.each([['local', ''], ['local', 'tiny-chat'], ['local', 'vendor/local/x'], ['', '/x']])(
+    'says nothing for endpoint %j and model %j', (name, defaultModel) =>
+      expect(defaultModelHint(card({ name, defaultModel }))).toBeNull());
 });

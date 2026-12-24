@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { OpenAICompatibleProvider } from '@/lib/providers/openai-compatible';
 import {
-  applicableKey, cardProblems, connectedMessage, keyNote, suggestionProvider, withKey, type EndpointCard,
+  applicableKey, cardProblems, connectedMessage, defaultModelHint, keyNote, suggestionProvider, withKey,
+  type EndpointCard,
 } from '@/lib/settings/endpoint-form';
 import { normalizeBaseUrl } from '@/lib/storage/endpoints';
 
@@ -54,6 +55,7 @@ export default function EndpointConfig({ card, problems, onChange, onRemove }: E
   const [lastTest, setLastTest] = useState<ConnectionTest | null>(null);
   const apiKey = applicableKey(card);
   const note = keyNote(card);
+  const modelHint = defaultModelHint(card);
   const saved = card.storedBaseUrl !== null;
   const test = lastTest?.baseUrl === card.baseUrl && lastTest.apiKey === apiKey ? lastTest : null;
   const title = card.name || 'New endpoint';
@@ -129,6 +131,7 @@ export default function EndpointConfig({ card, problems, onChange, onRemove }: E
           ariaLabel={`Default model of ${title}`}
           onlyProvider={suggestionProvider(card)}
         />
+        {modelHint && <p role="status" className="text-xs text-muted-foreground">{modelHint}</p>}
       </div>
 
       <div className="flex items-start gap-3">
