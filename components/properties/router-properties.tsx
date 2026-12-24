@@ -159,6 +159,7 @@ export function RouterProperties({
             key={selectedId}
             ariaLabel="Judge model"
             value={data.judgeModel || ''}
+            live={(data.judgeMode ?? 'live') === 'live'}
             onChange={(judgeModel) => onChange({ judgeModel })}
           />
           <div className="text-xs text-muted-foreground">

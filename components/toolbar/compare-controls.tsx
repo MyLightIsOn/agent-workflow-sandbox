@@ -74,6 +74,7 @@ export function CompareControls({ providers, onChange }: CompareControlsProps) {
           {/* Model selector */}
           <ModelPicker
             compact
+            live
             ariaLabel={`Model ${i + 1}`}
             value={p.model}
             onChange={model => updateProvider(i, { model, displayName: modelLabel(model) })}

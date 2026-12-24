@@ -177,6 +177,7 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
               key={selectedId}
               ariaLabel="Judge model"
               value={formatModel(data.breakCondition.provider, data.breakCondition.model)}
+              live={(data.breakCondition.mode ?? 'live') === 'live'}
               onChange={(model) => {
                 if (data.breakCondition && data.breakCondition.type === 'llm-judge') {
                   // The condition stores the two parts, so a malformed model cannot be kept
