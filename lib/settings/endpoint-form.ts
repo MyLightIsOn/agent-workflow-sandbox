@@ -6,7 +6,7 @@
 import {
   DEFAULT_PROVIDER_ORDER, defaultModelFor, isHostedProvider, type HostedProvider,
 } from '../providers/default-model';
-import { parseModel } from '../providers/model-id';
+import { formatModel, parseModel } from '../providers/model-id';
 import { getModelConfig } from '../providers/pricing';
 import { endpointNameProblem, normalizeBaseUrl, type Endpoint } from '../storage/endpoints';
 
@@ -112,37 +112,64 @@ const HOSTED_NAMES: Record<HostedProvider, string> = {
 const cardsWithModel = (cards: EndpointCard[]) =>
   cards.filter((card) => card.defaultModel.trim() !== '' && cardProblems(card, cards).name === null);
 
-/** What the default-model select offers besides "Automatic". A value is a provider name */
-export function defaultModelOptions(cards: EndpointCard[]): { value: string; label: string }[] {
-  const hosted = DEFAULT_PROVIDER_ORDER.map((provider) => {
-    const model = defaultModelFor(provider);
-    const displayName = getModelConfig(parseModel(model)?.id ?? '')?.displayName ?? model;
-    return { value: provider, label: `${HOSTED_NAMES[provider]}: ${displayName}` };
-  });
-  const endpoints = cardsWithModel(cards).map((card) => ({
-    value: card.name,
-    label: `${card.name}: ${card.defaultModel.trim()}`,
-  }));
-  return [...hosted, ...endpoints];
-}
+/** A provider name that can be chosen: a hosted one, or a card that can be the default */
+const isOffered = (name: string, cards: EndpointCard[]) =>
+  isHostedProvider(name) || cardsWithModel(cards).some((card) => card.name === name);
 
-/** The option to show as selected: the preferred provider, or '' (Automatic) if it is not offered */
-export function shownPreference(preferred: string | null, cards: EndpointCard[]): string {
-  if (preferred === null) return '';
-  const offered = isHostedProvider(preferred) || cardsWithModel(cards).some((card) => card.name === preferred);
-  return offered ? preferred : '';
+/**
+ * The value the default-model select shows, '' for Automatic. `stored` is the preference
+ * in storage; `picked` is what the user chose in the select, null while it is untouched.
+ * A stored preference is shown even if it cannot be used now, since it is still stored.
+ */
+export function shownPreference(stored: string | null, picked: string | null, cards: EndpointCard[]): string {
+  if (picked === null) return stored ?? '';
+  return isOffered(picked, cards) ? picked : '';
 }
 
 /**
- * The preference to store. `picked` is the value the user chose in the select, null if
- * it was not touched: the stored one then stays, even if it is not offered now.
+ * What the default-model select offers besides "Automatic". A value is a provider name.
+ * A stored preference that cannot be used is an option of its own while it is the one shown.
  */
+export function defaultModelOptions(
+  stored: string | null,
+  picked: string | null,
+  cards: EndpointCard[],
+): { value: string; label: string }[] {
+  const hosted = DEFAULT_PROVIDER_ORDER.map((provider) => {
+    const model = defaultModelFor(provider);
+    const displayName = getModelConfig(parseModel(model)?.id ?? '')?.displayName ?? model;
+    return { value: provider as string, label: `${HOSTED_NAMES[provider]}: ${displayName}` };
+  });
+  const options = [...hosted, ...cardsWithModel(cards).map((card) => ({
+    value: card.name,
+    label: `${card.name}: ${card.defaultModel.trim()}`,
+  }))];
+
+  const shown = shownPreference(stored, picked, cards);
+  if (shown !== '' && !isOffered(shown, cards)) {
+    const exists = cards.some((card) => card.name === shown);
+    options.push({ value: shown, label: `${shown}: ${exists ? 'endpoint has no default model' : 'endpoint not available'}` });
+  }
+  return options;
+}
+
+/** The preference to store: the one shown. An untouched one stays, even if it cannot be used now */
 export function preferenceToSave(
   stored: string | null,
   picked: string | null,
   cards: EndpointCard[],
 ): string | null {
-  return picked === null ? stored : shownPreference(picked, cards) || null;
+  return shownPreference(stored, picked, cards) || null;
+}
+
+/**
+ * A note for a default model that starts with the endpoint's name, or null. The field
+ * takes the server's own ID, but some do start that way (OpenRouter's `openrouter/auto`).
+ */
+export function defaultModelHint({ name, defaultModel }: EndpointCard): string | null {
+  const model = defaultModel.trim();
+  if (name === '' || !model.startsWith(formatModel(name, ''))) return null;
+  return `Agents will use ${formatModel(name, model)}. Leave out "${formatModel(name, '')}" unless the server's own model ID starts with it.`;
 }
 
 export function connectedMessage(modelCount: number): string {
