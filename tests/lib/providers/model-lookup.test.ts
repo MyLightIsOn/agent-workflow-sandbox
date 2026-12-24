@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ModelConfig, ModelProvider } from '@/lib/providers/base';
 import { registerProvider } from '@/lib/providers/registry';
-import { findModelConfig, hasKnownPrice, needsApiKey, unknownProviderMessage } from '@/lib/providers/model-lookup';
+import { findModelConfig, hasFixedTemperature, hasKnownPrice, needsApiKey, unknownProviderMessage } from '@/lib/providers/model-lookup';
 
 const model = (provider: string, id: string): ModelConfig =>
   ({ id, displayName: id, provider, contextWindow: 1000, inputPricePerMillion: 1, outputPricePerMillion: 2 });
@@ -32,6 +32,18 @@ describe('hasKnownPrice', () => {
     expect(hasKnownPrice('unknown-p/b')).toBe(false);
     expect(hasKnownPrice('nobody/x')).toBe(false);
     expect(hasKnownPrice('no-slash')).toBe(false);
+  });
+});
+
+describe('hasFixedTemperature', () => {
+  registerProvider(fake('fixed-p', { models: [{ ...model('fixed-p', 'same-id'), fixedTemperature: true }] }));
+  registerProvider(fake('proxy-p', { models: [model('proxy-p', 'same-id')] }));
+
+  it('goes by the provider, not by the model ID alone', () => {
+    expect(hasFixedTemperature('fixed-p/same-id')).toBe(true);
+    expect(hasFixedTemperature('proxy-p/same-id')).toBe(false);
+    expect(hasFixedTemperature('fixed-p/not-listed')).toBe(false);
+    expect(hasFixedTemperature('same-id')).toBe(false);
   });
 });
 

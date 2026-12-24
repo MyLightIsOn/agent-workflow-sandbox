@@ -24,6 +24,14 @@ export function findModelConfig(model: string): ModelConfig | undefined {
   return getProvider(parsed.provider)?.models.find((m) => m.id === parsed.id);
 }
 
+/**
+ * True for a listed model that rejects a temperature, so its provider leaves it out.
+ * Goes by the provider: an endpoint may serve a model with the same ID and send one.
+ */
+export function hasFixedTemperature(model: string): boolean {
+  return findModelConfig(model)?.fixedTemperature === true;
+}
+
 export function hasKnownPrice(model: string): boolean {
   const parsed = parseModel(model);
   const provider = parsed && getProvider(parsed.provider);
