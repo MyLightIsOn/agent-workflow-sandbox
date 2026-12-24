@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { ModelConfig, ModelProvider } from '@/lib/providers/base';
 import { registerProvider, unregisterProvider } from '@/lib/providers/registry';
 import {
-  matchingSuggestions, modelLabel, modelNote, modelSuggestions, modelToCommit,
+  draftAction, matchingSuggestions, modelLabel, modelNote, modelSuggestions, modelToCommit,
 } from '@/lib/providers/model-picker';
 
 const model = (provider: string, id: string, displayName: string): ModelConfig =>
@@ -158,5 +158,34 @@ describe('modelLabel', () => {
     expect(modelLabel('hosted/big-1')).toBe('Big One');
     expect(modelLabel('local/vendor/m')).toBe('vendor/m');
     expect(modelLabel('no-slash')).toBe('no-slash');
+  });
+});
+
+describe('draftAction', () => {
+  const typed = { text: 'openai/x', committed: false };
+  const refused = { text: 'openai', committed: true };
+  const idle = { pressing: false, listShown: false };
+
+  it('commits typed text on Enter, and on a blur that no press caused', () => {
+    expect(draftAction('enter', typed, idle)).toBe('commit');
+    expect(draftAction('blur', typed, idle)).toBe('commit');
+  });
+
+  it('waits for the press to end when the blur came from one', () =>
+    expect(draftAction('blur', typed, { ...idle, pressing: true })).toBe('commit-after-press'));
+
+  it('commits typed text at once when the field goes away', () =>
+    expect(draftAction('unmount', typed, { ...idle, pressing: true })).toBe('commit'));
+
+  it.each(['enter', 'blur', 'unmount'] as const)('has nothing to commit on %s without new text', (event) => {
+    expect(draftAction(event, null, { ...idle, pressing: true })).toBe('close');
+    expect(draftAction(event, refused, { ...idle, pressing: true })).toBe('close');
+  });
+
+  it('drops the text on Escape, and leaves the key alone when there is nothing to drop or close', () => {
+    expect(draftAction('escape', typed, idle)).toBe('discard');
+    expect(draftAction('escape', refused, idle)).toBe('discard');
+    expect(draftAction('escape', null, { ...idle, listShown: true })).toBe('discard');
+    expect(draftAction('escape', null, idle)).toBe('ignore');
   });
 });

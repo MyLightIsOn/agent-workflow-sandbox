@@ -1,11 +1,18 @@
 'use client';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import '@/lib/providers';
 import { isDemo } from '@/lib/demo';
-import { matchingSuggestions, modelLabel, modelNote, modelToCommit } from '@/lib/providers/model-picker';
+import { trackPresses } from '@/lib/press';
+import {
+  draftAction, matchingSuggestions, modelLabel, modelNote, modelToCommit, type ModelDraft,
+} from '@/lib/providers/model-picker';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { cn } from '@/lib/utils';
+
+// Here and not in the field: the press that takes the focus starts before the blur
+const presses = typeof window === 'undefined' ? null : trackPresses(window);
 
 /**
  * A text field for a model, with the listed models as suggestions. Any model ID
@@ -44,7 +51,7 @@ export function ModelPicker({
   const [activeIndex, setActiveIndex] = useState(-1);
   // Typed text. Once committed it stays only until `value` changes: a parent
   // that refuses it (the loop, for a malformed model) leaves it on show with its note
-  const [draft, setDraft] = useState<{ text: string; committed: boolean } | null>(null);
+  const [draft, setDraft] = useState<ModelDraft | null>(null);
   const [lastValue, setLastValue] = useState(value);
   if (value !== lastValue) {
     setLastValue(value);
@@ -82,17 +89,29 @@ export function ModelPicker({
     if (model !== null) onChange(model);
   };
 
-  const commitDraft = () => {
-    if (draft && !draft.committed) commit(draft.text);
-    else closeList();
+  const callOffRef = useRef<(() => void) | null>(null);
+  const leave = (event: 'enter' | 'blur' | 'unmount') => {
+    callOffRef.current?.();
+    callOffRef.current = null;
+    const action = draftAction(event, draft, { pressing: presses?.isDown() ?? false, listShown });
+    if (action === 'commit' && draft) {
+      commit(draft.text);
+      return;
+    }
+    closeList();
+    if (action === 'commit-after-press') {
+      // Flushed, so that the click that ends the press is handled with the new model
+      callOffRef.current = presses?.afterPress(() => flushSync(() => leaveRef.current('enter'))) ?? null;
+    }
   };
 
-  // Selecting another node can unmount the field before it blurs: keep what was typed
-  const commitDraftRef = useRef(commitDraft);
+  const leaveRef = useRef(leave);
   useEffect(() => {
-    commitDraftRef.current = commitDraft;
+    leaveRef.current = leave;
   });
-  useEffect(() => () => commitDraftRef.current(), []);
+  // Selecting another node can unmount the field before it blurs, or before the press that
+  // blurred it is over: keep what was typed
+  useEffect(() => () => leaveRef.current('unmount'), []);
 
   // The list can open below the visible part of the panel
   useEffect(() => {
@@ -116,8 +135,8 @@ export function ModelPicker({
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (active) commit(active.value);
-      else commitDraft();
-    } else if (e.key === 'Escape' && (listShown || draft)) {
+      else leave('enter');
+    } else if (e.key === 'Escape' && draftAction('escape', draft, { pressing: false, listShown }) === 'discard') {
       // Only the field's own business: a dialog around it stays open
       e.nativeEvent.stopImmediatePropagation();
       closeList();
@@ -159,7 +178,7 @@ export function ModelPicker({
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
-          commitDraft();
+          leave('blur');
         }}
         onKeyDown={onKeyDown}
       />
