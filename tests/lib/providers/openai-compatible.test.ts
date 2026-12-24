@@ -146,7 +146,7 @@ describe('OpenAICompatibleProvider streaming', () => {
 
   it('counts usage fields that are missing or not numbers as zero', async () => {
     const { provider } = fakeServer(
-      sse(event({ choices: [], usage: { prompt_tokens: 3, completion_tokens: '5' } })),
+      sse(delta('hi'), event({ choices: [], usage: { prompt_tokens: 3, completion_tokens: '5' } })),
     );
 
     const chunks = await collect(provider.stream(params()));
@@ -248,6 +248,83 @@ describe('OpenAICompatibleProvider streaming', () => {
 
     await expect(provider.complete(params())).rejects.toThrow(UNREACHABLE_MESSAGE);
     await expect(collect(provider.stream(params()))).rejects.toThrow(UNREACHABLE_MESSAGE);
+  });
+});
+
+describe('OpenAICompatibleProvider replies that are not completions', () => {
+  const NOT_A_COMPLETION = "The server's reply was not a chat completion. Check the base URL.";
+  const html = () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
+
+  it.each([
+    ['an error', () => json({ error: 'model is loading' }), `${NOT_A_COMPLETION} model is loading`],
+    ['an empty object', () => json({}), NOT_A_COMPLETION],
+    ['a web page', html, NOT_A_COMPLETION],
+  ])('fails a completion answered with 200 and %s', async (_, reply, message) => {
+    const { provider } = fakeServer(reply());
+
+    await expect(provider.complete(params())).rejects.toThrow(message);
+  });
+
+  it.each([
+    ['an error', () => json({ error: { message: 'model is loading' } }), `${NOT_A_COMPLETION} model is loading`],
+    ['a web page', html, NOT_A_COMPLETION],
+    ['no events', () => sse(), NOT_A_COMPLETION],
+  ])('fails a stream answered with 200 and %s', async (_, reply, message) => {
+    const { provider } = fakeServer(reply());
+
+    await expect(collect(provider.stream(params()))).rejects.toThrow(message);
+  });
+
+  it('accepts a reply whose content is empty', async () => {
+    const { provider } = fakeServer(json({ choices: [{ message: { content: '' } }] }), sse(delta('')));
+
+    await expect(provider.complete(params())).resolves.toMatchObject({ content: '' });
+    await expect(collect(provider.stream(params()))).resolves.toMatchObject([{ done: true }]);
+  });
+});
+
+describe('OpenAICompatibleProvider error messages', () => {
+  it.each([
+    ['message', { object: 'error', message: 'model not found' }],
+    ['detail', { detail: 'model not found' }],
+  ])("reads the server's message from a top-level %s", async (_, body) => {
+    const { provider } = fakeServer(json(body, 404), json(body, 404), json(body, 404));
+
+    await expect(provider.complete(params())).rejects.toThrow('404 model not found');
+    await expect(collect(provider.stream(params()))).rejects.toThrow('404 model not found');
+    await expect(provider.refreshModels('k')).rejects.toThrow('404 model not found');
+  });
+
+  it('leaves the API key and the base URL out of a message the server echoes them in', async () => {
+    const echo = 'bad key sk-secret at http://localhost:1234/v1/models';
+    const refused = () => json({ error: { message: echo } }, 401);
+    const { provider } = fakeServer(
+      refused(),
+      refused(),
+      refused(),
+      json({ error: echo }),
+      json({ error: echo }),
+      sse(event({ error: { message: echo } })),
+    );
+    const secret = params({ apiKey: 'sk-secret' });
+
+    const calls = [
+      () => provider.complete(secret),
+      () => collect(provider.stream(secret)),
+      () => provider.refreshModels('sk-secret'),
+      () => provider.complete(secret),
+      () => collect(provider.stream(secret)),
+      () => collect(provider.stream(secret)),
+    ];
+    for (const call of calls) {
+      const error: Error = await call().then(
+        () => expect.unreachable(),
+        (thrown) => thrown,
+      );
+      expect(error.message).toContain('bad key [API key] at [base URL]/models');
+      expect(error.message).not.toContain('sk-secret');
+      expect(error.message).not.toContain('localhost');
+    }
   });
 });
 
