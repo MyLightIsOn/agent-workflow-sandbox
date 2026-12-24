@@ -1,4 +1,5 @@
 import { getDefaultModel } from '@/lib/providers/default-model';
+import { formatModel, parseModel } from '@/lib/providers/model-id';
 import React from "react";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -38,12 +39,13 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
       };
       onChange({ breakCondition: condition });
     } else if (type === 'llm-judge') {
-      const [defaultProvider, defaultModel] = getDefaultModel().split('/', 2);
+      const parsed = parseModel(getDefaultModel());
+      if (!parsed) return;
       const condition: LLMJudgeBreakCondition = {
         type: 'llm-judge',
         prompt: '',
-        model: defaultModel,
-        provider: defaultProvider,
+        model: parsed.id,
+        provider: parsed.provider,
         // A new LLM judge starts in mock, like a new agent
         mode: 'mock'
       };
@@ -181,14 +183,15 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
             <label className="text-xs text-muted-foreground">Model</label>
             <select
               className="field"
-              value={`${data.breakCondition.provider}/${data.breakCondition.model}`}
+              value={formatModel(data.breakCondition.provider, data.breakCondition.model)}
               onChange={(e) => {
                 if (data.breakCondition && data.breakCondition.type === 'llm-judge') {
-                  const [provider, model] = e.target.value.split('/');
+                  const parsed = parseModel(e.target.value);
+                  if (!parsed) return;
                   const updatedCondition: LLMJudgeBreakCondition = {
                     ...data.breakCondition,
-                    provider,
-                    model
+                    provider: parsed.provider,
+                    model: parsed.id
                   };
                   onChange({ breakCondition: updatedCondition });
                 }
@@ -200,7 +203,7 @@ export function LoopProperties({ data, onChange }: LoopPropertiesProps) {
                   label={provider.charAt(0).toUpperCase() + provider.slice(1)}
                 >
                   {models.map((model) => (
-                    <option key={model.id} value={`${provider}/${model.id}`}>
+                    <option key={model.id} value={formatModel(provider, model.id)}>
                       {model.displayName}
                     </option>
                   ))}

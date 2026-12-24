@@ -26,6 +26,13 @@ describe('summarizeLive', () => {
     expect(summary.missingKeys).toEqual([]);
   });
 
+  it('names a model whose ID contains slashes by the whole ID', () => {
+    const summary = summarizeLive([node('a', 'agent', { model: 'ollama/hf.co/org/model' })], allKeys);
+    expect(summary.agentModels).toEqual([
+      expect.objectContaining({ provider: 'ollama', displayName: 'hf.co/org/model' }),
+    ]);
+  });
+
   it('covers only the nodes being switched', () => {
     const nodes = [
       node('a', 'agent', { model: 'openai/gpt-6-luna' }),

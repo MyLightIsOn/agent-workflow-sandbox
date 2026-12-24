@@ -6,6 +6,7 @@ import type { NodeExecutor, NodeExecutionInput, NodeExecutionResult, ExecutorCon
 import type { AgentData } from '@/types/agent';
 import { getProvider } from '@/lib/providers';
 import { getApiKey } from '@/lib/storage/api-keys';
+import { MALFORMED_MODEL_MESSAGE, parseModel } from '@/lib/providers/model-id';
 import type { Message, ModelProvider, TokenUsage } from '@/lib/providers/base';
 import { createLogId, recordModelCall } from '../events';
 import { globalMemoryInstance } from '../memory-manager';
@@ -144,11 +145,12 @@ export const agentExecutor: NodeExecutor = {
 
     // Live mode: call real LLM provider
     const resolvedModel = context.options?.providerOverride ?? data.model;
-    if (!resolvedModel || !resolvedModel.includes('/')) {
-      throw new Error(`Invalid model format. Expected "provider/model-id"`);
+    const parsed = parseModel(resolvedModel ?? '');
+    if (!parsed) {
+      throw new Error(MALFORMED_MODEL_MESSAGE);
     }
 
-    const [providerName, modelId] = resolvedModel.split('/', 2);
+    const { provider: providerName, id: modelId } = parsed;
     const provider = getProvider(providerName);
     if (!provider) {
       throw new Error(`Provider "${providerName}" not found`);

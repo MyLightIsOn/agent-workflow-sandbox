@@ -13,6 +13,7 @@ import {
   Bar,
   ResponsiveContainer,
   Legend, CartesianGrid } from 'recharts';
+import { parseModel } from '@/lib/providers/model-id';
 
 interface TrendPoint {
   started_at: number;
@@ -106,7 +107,7 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
   const modelData = useMemo(
     () =>
       models.map((m) => ({
-        model: m.model.split('/').pop() ?? m.model, // shorten "openai/gpt-4o-mini" → "gpt-4o-mini"
+        model: parseModel(m.model)?.id ?? m.model, // shorten "openai/gpt-4o-mini" → "gpt-4o-mini"
         count: m.count,
       })),
     [models],
