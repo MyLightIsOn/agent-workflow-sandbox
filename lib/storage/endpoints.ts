@@ -15,7 +15,7 @@ export interface Endpoint {
 
 export const RESERVED_PROVIDER_NAMES = ['openai', 'anthropic', 'google', 'ollama'] as const;
 
-const STORAGE_KEY = 'endpoints';
+export const ENDPOINTS_STORAGE_KEY = 'endpoints';
 
 /** null when the name is acceptable; otherwise the message to show under the field */
 export function endpointNameProblem(name: string, otherNames: string[]): string | null {
@@ -58,7 +58,7 @@ function readEntries(): Record<string, unknown>[] {
   if (typeof window === 'undefined') return [];
   let stored: unknown;
   try {
-    stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    stored = JSON.parse(localStorage.getItem(ENDPOINTS_STORAGE_KEY) ?? '[]');
   } catch {
     return [];
   }
@@ -88,7 +88,7 @@ export function saveEndpoints(endpoints: Endpoint[]): void {
   const previous = readEntries();
   // Field by field, so nothing else on the object (a key from a form) is stored
   const next = endpoints.map((e) => toEndpoint(e.name, e.baseUrl, e.defaultModel));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  localStorage.setItem(ENDPOINTS_STORAGE_KEY, JSON.stringify(next));
 
   const kept = new Set(next.map((e) => e.name));
   for (const { name } of previous) {

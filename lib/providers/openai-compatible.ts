@@ -21,6 +21,9 @@ const NOT_A_COMPLETION = "The server's reply was not a chat completion. Check th
 /** The SDK insists on a key; a local server ignores whatever it is sent */
 const PLACEHOLDER_KEY = 'not-needed';
 
+/** A shorter key is no secret, and taking it out would garble the message */
+const MIN_REDACTED_KEY = 8;
+
 /**
  * The SDK's telemetry headers, removed (null) from every request: a server whose CORS
  * policy does not allow them refuses the preflight. Check the list when updating `openai`.
@@ -138,7 +141,8 @@ export class OpenAICompatibleProvider implements ModelProvider {
    * text. This file's own messages are left as written.
    */
   private userError(error: unknown, apiKey: string): unknown {
-    // An abort is an APIUserAbortError, not a connection error, so it passes through
+    // The SDK's own words, with nothing from the server in them
+    if (error instanceof OpenAI.APIUserAbortError) return error;
     if (error instanceof OpenAI.APIConnectionError) {
       return new Error(UNREACHABLE_MESSAGE, { cause: error });
     }
@@ -150,7 +154,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
 
   private redact(text: string, apiKey: string): string {
     const withoutUrl = text.replaceAll(this.baseUrl.replace(/\/+$/, ''), '[base URL]');
-    return apiKey ? withoutUrl.replaceAll(apiKey, '[API key]') : withoutUrl;
+    return apiKey.length >= MIN_REDACTED_KEY ? withoutUrl.replaceAll(apiKey, '[API key]') : withoutUrl;
   }
 
   private notACompletion(body: unknown, apiKey: string): NotACompletionError {

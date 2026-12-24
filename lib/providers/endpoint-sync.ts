@@ -4,7 +4,7 @@
  */
 
 import { getApiKey } from '../storage/api-keys';
-import { listEndpoints } from '../storage/endpoints';
+import { ENDPOINTS_STORAGE_KEY, listEndpoints } from '../storage/endpoints';
 import { OpenAICompatibleProvider } from './openai-compatible';
 import { providers, registerProvider, unregisterProvider } from './registry';
 
@@ -30,4 +30,16 @@ export function syncEndpointProviders(): string[] {
     provider.refreshModels(getApiKey(endpoint.name)).catch(() => {});
   }
   return registered;
+}
+
+/**
+ * Follows changes that another tab makes. Keys are read from storage when a model is
+ * called, so without this a key entered there for a new URL would be sent to the old one.
+ */
+export function watchEndpointStorage(page: EventTarget): void {
+  page.addEventListener('storage', (event) => {
+    const { key } = event as StorageEvent;
+    // Null when the whole storage was cleared
+    if (key === null || key === ENDPOINTS_STORAGE_KEY || key.startsWith('apiKey_')) syncEndpointProviders();
+  });
 }

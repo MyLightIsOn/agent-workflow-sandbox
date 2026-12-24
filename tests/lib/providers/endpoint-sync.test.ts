@@ -172,11 +172,50 @@ describe('syncEndpointProviders', () => {
 });
 
 describe('importing the provider index', () => {
+  const storageEvent = (key: string | null) => Object.assign(new Event('storage'), { key });
+
+  /** The index, imported again in a page, and that page's window */
+  const importInPage = async () => {
+    const page = new EventTarget();
+    vi.stubGlobal('window', page);
+    vi.resetModules();
+    const index = await import('@/lib/providers');
+    const baseUrl = () => (index.getProvider('local') as OpenAICompatibleProvider | undefined)?.baseUrl;
+    return { page, index, baseUrl };
+  };
+
+  it('follows an endpoint that another tab moves or removes', async () => {
+    saveEndpoints([local]);
+    const { page, baseUrl } = await importInPage();
+    expect(baseUrl()).toBe(local.baseUrl);
+
+    saveEndpoints([{ ...local, baseUrl: 'http://localhost:8000/v1' }]);
+    page.dispatchEvent(storageEvent('theme'));
+    expect(baseUrl()).toBe(local.baseUrl);
+    page.dispatchEvent(storageEvent('endpoints'));
+    expect(baseUrl()).toBe('http://localhost:8000/v1');
+
+    saveEndpoints([]);
+    page.dispatchEvent(storageEvent(null));
+    expect(baseUrl()).toBeUndefined();
+  });
+
+  it('also looks at the list when a key changes, so a new key never goes to an old URL', async () => {
+    saveEndpoints([local]);
+    const { page, baseUrl } = await importInPage();
+
+    saveEndpoints([{ ...local, baseUrl: 'http://localhost:8000/v1' }]);
+    page.dispatchEvent(storageEvent('apiKey_local'));
+
+    expect(baseUrl()).toBe('http://localhost:8000/v1');
+    saveEndpoints([]);
+    page.dispatchEvent(storageEvent('endpoints'));
+  });
+
   it('registers the stored endpoints in a browser', async () => {
     saveEndpoints([local]);
-    vi.resetModules();
 
-    const index = await import('@/lib/providers');
+    const { index } = await importInPage();
 
     expect(index.getProvider('local')).toBeDefined();
     saveEndpoints([]);

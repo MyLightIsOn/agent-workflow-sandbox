@@ -228,6 +228,21 @@ describe('the demo: below the store', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('does not watch browser storage for endpoints another tab adds', async () => {
+    storeEndpoint('demo-endpoint');
+    const page = new EventTarget();
+    const listen = vi.spyOn(page, 'addEventListener');
+    vi.stubGlobal('window', page);
+    vi.resetModules();
+
+    const index = await import('@/lib/providers');
+    page.dispatchEvent(Object.assign(new Event('storage'), { key: 'endpoints' }));
+
+    expect(listen.mock.calls.map(([type]) => type)).not.toContain('storage');
+    expect(index.getProvider('demo-endpoint')).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('does not look for Ollama on the visitor\'s machine', async () => {
     new OllamaProvider();
     await Promise.resolve();
