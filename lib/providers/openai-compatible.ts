@@ -19,6 +19,16 @@ export const UNREACHABLE_MESSAGE =
 /** The SDK insists on a key; a local server ignores whatever it is sent */
 const PLACEHOLDER_KEY = 'not-needed';
 
+/**
+ * The SDK's telemetry headers, removed (null) from every request: a server whose CORS
+ * policy does not allow them refuses the preflight. Check the list when updating `openai`.
+ */
+const NO_SDK_HEADERS = Object.fromEntries(
+  ['arch', 'lang', 'os', 'package-version', 'retry-count', 'runtime', 'runtime-version', 'timeout'].map(
+    (name) => [`x-stainless-${name}`, null],
+  ),
+);
+
 /** What a request may carry that some servers reject with a 400 */
 interface Extras {
   temperature?: number;
@@ -86,6 +96,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
       // Left unset, the SDK reads these from the environment and sends them to this server
       organization: null,
       project: null,
+      defaultHeaders: NO_SDK_HEADERS,
       fetch: this.fetch,
       maxRetries: 0,
       dangerouslyAllowBrowser: true,
