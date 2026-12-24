@@ -5,7 +5,7 @@
 
 import type { TypedNode } from '@/types';
 import { getProvider } from '@/lib/providers';
-import { parseModel } from '@/lib/providers/model-id';
+import { formatModel, parseModel } from '@/lib/providers/model-id';
 import { findModelConfig, hasKnownPrice, needsApiKey } from '@/lib/providers/model-lookup';
 
 export interface LiveModelUse {
@@ -95,20 +95,20 @@ export function summarizeLive(
     const switched = !nodeIds || nodeIds.includes(node.id);
 
     if (node.type === 'agent' && switched) {
-      if (typeof data.model === 'string' && data.model.includes('/')) agents.push({ model: data.model, name });
+      if (typeof data.model === 'string' && parseModel(data.model)) agents.push({ model: data.model, name });
     }
 
     if (node.type === 'router' && data.strategy === 'llm-judge' && switched) {
       const routes = (data.routes as Array<{ condition?: { model?: string } }> | undefined) ?? [];
       const models = new Set(routes.map((r) => r.condition?.model || (data.judgeModel as string | undefined)));
-      for (const model of models) if (model && model.includes('/')) judges.push({ model, name });
+      for (const model of models) if (model && parseModel(model)) judges.push({ model, name });
     }
 
     if (node.type === 'loop') {
       maxLoopIterations = Math.max(maxLoopIterations, (data.maxIterations as number) || 10);
       const condition = data.breakCondition as { type?: string; provider?: string; model?: string } | undefined;
       if (condition?.type === 'llm-judge' && condition.provider && condition.model && switched) {
-        judges.push({ model: `${condition.provider}/${condition.model}`, name });
+        judges.push({ model: formatModel(condition.provider, condition.model), name });
       }
     }
   }

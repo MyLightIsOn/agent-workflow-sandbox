@@ -1148,11 +1148,13 @@ describe('providers', () => {
   it.each(['', ' \n '])('fails a router whose judge returns no text (%j)', async (reply) => {
     behaviour['vendor/judge'] = { reply };
     const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
     const errors = errorsOf(engine);
 
     await runParallel(judgeRouter('nokey/vendor/judge'), judgeEdges, engine);
 
     expect(errors.route).toBe('The judge model returned no text.');
+    expect(t.started).not.toContain('urgent');
   });
 
   it.each(['', ' \n '])('fails a loop whose judge returns no text (%j)', async (reply) => {
@@ -1178,6 +1180,19 @@ describe('providers', () => {
 
     expect(t.errored).toEqual([]);
     expect(t.started).toContain('body');
+  });
+
+  it('fails a loop whose live judge has no key, instead of running it to its limit', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    const engine = makeEngine({ errorPolicy: 'skip' });
+    const t = track(engine);
+    const errors = errorsOf(engine);
+
+    await runParallel(judgeLoop('fake'), loopEdges, engine);
+
+    expect(errors.loop).toBe('No API key found for provider "fake"');
+    expect(t.started).not.toContain('body');
+    expect(calls).toEqual([]);
   });
 
   it('fails a loop whose judge provider does not exist', async () => {

@@ -47,6 +47,16 @@ describe('summarizeLive', () => {
     ]);
   });
 
+  it('leaves out a malformed model, which is not an unknown provider', () => {
+    const summary = summarizeLive([
+      node('a', 'agent', { model: 'openai/' }),
+      node('b', 'agent', { model: '/gpt' }),
+      node('c', 'agent', { model: 'gpt' }),
+      node('route', 'router', { strategy: 'llm-judge', judgeModel: 'openai/', routes: [{ condition: {} }] }),
+    ], allKeys);
+    expect(summary).toMatchObject({ agentModels: [], judgeModels: [], unknownProviders: [], missingKeys: [] });
+  });
+
   it('covers only the nodes being switched', () => {
     const nodes = [
       node('a', 'agent', { model: 'openai/gpt-6-luna' }),

@@ -2,17 +2,15 @@
 import React from 'react';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import type { ModelCall } from '@/types';
-import { getModelConfig } from '@/lib/providers/pricing';
-import { parseModel } from '@/lib/providers/model-id';
+import '@/lib/providers';
+import { hasFixedTemperature } from '@/lib/providers/model-lookup';
 
 const ROLE_LABELS: Record<string, string> = { system: 'System', user: 'User', assistant: 'Assistant' };
 
 function settings(call: ModelCall): string {
-  // Such a model rejects a temperature, so the provider leaves the node's out
-  const fixedTemperature = getModelConfig(parseModel(call.model)?.id ?? '')?.fixedTemperature === true;
   return [
     call.model,
-    fixedTemperature ? 'temperature fixed by the model' : `temperature ${call.temperature ?? 'default'}`,
+    hasFixedTemperature(call.model) ? 'temperature fixed by the model' : `temperature ${call.temperature ?? 'default'}`,
     `max tokens ${call.maxTokens ?? 'default'}`,
   ].join(' · ');
 }
