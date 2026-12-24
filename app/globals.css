@@ -89,9 +89,9 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* The outline of a node while it runs, and the marching ants on the edges feeding a running agent */
+  /* The outline of an agent while it runs, and the marching ants on the edges feeding it */
   --running: oklch(0.68 0.2 300);
-  /* The marching ants on the edges feeding any other running node */
+  /* The same two things for any other node */
   --flowing: oklch(0.86 0.14 95);
 
   /* Connection handles are neutral; they turn to the accent on hover and while connecting */

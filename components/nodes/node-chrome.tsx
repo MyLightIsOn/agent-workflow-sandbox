@@ -71,7 +71,7 @@ export function NodeChrome({
   const failed = state === 'error' && executionError;
   return (
     <div className="node-glyph" data-state={state} style={{ width: w, height: h }}>
-      <NodeShapeSvg shape={visual.shape} running={state === 'executing'} />
+      <NodeShapeSvg shape={visual.shape} running={state === 'executing' && (type === 'agent' ? 'agent' : 'other')} />
       <Icon className="node-glyph__icon" aria-label={visual.label} />
 
       {handles ?? (
