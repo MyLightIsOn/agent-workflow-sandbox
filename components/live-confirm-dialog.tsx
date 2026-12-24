@@ -12,7 +12,9 @@ import { getApiKey } from '@/lib/storage/api-keys';
 const PROVIDER_NAMES: Record<string, string> = {
   openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google AI', ollama: 'Ollama',
 };
-const providerName = (provider: string) => PROVIDER_NAMES[provider] ?? provider;
+// Own entries only: an unknown provider may be named like something every object inherits
+const providerName = (provider: string) =>
+  Object.hasOwn(PROVIDER_NAMES, provider) ? PROVIDER_NAMES[provider] : provider;
 
 function ModelRows({ uses }: { uses: LiveModelUse[] }) {
   return (

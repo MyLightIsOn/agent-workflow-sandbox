@@ -25,16 +25,23 @@ export function endpointNameProblem(name: string, otherNames: string[]): string 
   if ((RESERVED_PROVIDER_NAMES as readonly string[]).includes(name)) {
     return `"${name}" is the name of a built-in provider.`;
   }
+  // Provider names are keys of plain-object lookup tables, which inherit these
+  if (name in Object.prototype) return `"${name}" cannot be used as a name.`;
   if (otherNames.includes(name)) return `Another endpoint is already named "${name}".`;
   return null;
 }
 
-/** The URL without a trailing slash, or null when it is not an http(s) URL */
+/**
+ * The URL without a trailing slash, or null when it is not an http(s) URL. Also null
+ * with a username or password (a secret in the list) or with a query string or
+ * fragment, since a request's path is appended to it.
+ */
 export function normalizeBaseUrl(url: string): string | null {
   const trimmed = url.trim();
-  if (!/^https?:\/\//i.test(trimmed)) return null;
+  if (!/^https?:\/\//i.test(trimmed) || /[?#]/.test(trimmed)) return null;
   try {
-    new URL(trimmed);
+    const { username, password } = new URL(trimmed);
+    if (username || password) return null;
   } catch {
     return null;
   }
@@ -46,8 +53,8 @@ function toEndpoint(name: string, baseUrl: string, defaultModel: unknown): Endpo
   return model ? { name, baseUrl, defaultModel: model } : { name, baseUrl };
 }
 
-/** The stored entries that are valid. Of two with one name, the first counts */
-function readStored(): Endpoint[] {
+/** The stored list as it is, with nothing checked but that it is a list */
+function readEntries(): Record<string, unknown>[] {
   if (typeof window === 'undefined') return [];
   let stored: unknown;
   try {
@@ -55,11 +62,13 @@ function readStored(): Endpoint[] {
   } catch {
     return [];
   }
-  if (!Array.isArray(stored)) return [];
+  return Array.isArray(stored) ? stored.map((entry) => entry ?? {}) : [];
+}
 
+/** The stored entries that are valid. Of two with one name, the first counts */
+function readStored(): Endpoint[] {
   const endpoints: Endpoint[] = [];
-  for (const entry of stored) {
-    const { name, baseUrl, defaultModel } = (entry ?? {}) as Record<string, unknown>;
+  for (const { name, baseUrl, defaultModel } of readEntries()) {
     if (typeof name !== 'string' || typeof baseUrl !== 'string') continue;
     const url = normalizeBaseUrl(baseUrl);
     if (url === null || endpointNameProblem(name, endpoints.map((e) => e.name)) !== null) continue;
@@ -76,13 +85,15 @@ export function listEndpoints(): Endpoint[] {
 /** Replaces the list. Removes the stored key of every endpoint that is no longer in it */
 export function saveEndpoints(endpoints: Endpoint[]): void {
   if (typeof window === 'undefined') return;
-  const previous = readStored();
+  const previous = readEntries();
   // Field by field, so nothing else on the object (a key from a form) is stored
   const next = endpoints.map((e) => toEndpoint(e.name, e.baseUrl, e.defaultModel));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
 
   const kept = new Set(next.map((e) => e.name));
   for (const { name } of previous) {
+    // An entry with an unusable URL may have a key too. The name check spares the built-in providers
+    if (typeof name !== 'string' || endpointNameProblem(name, []) !== null) continue;
     if (!kept.has(name)) removeApiKey(name);
   }
 }
