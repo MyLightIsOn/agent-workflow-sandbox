@@ -2,7 +2,7 @@ import { getProvider, syncEndpointProviders } from '../providers';
 import { OpenAICompatibleProvider } from '../providers/openai-compatible';
 import { getApiKey, removeApiKey, setApiKey } from '../storage/api-keys';
 import { saveEndpoints } from '../storage/endpoints';
-import { endpointsToSave, type EndpointCard } from './endpoint-form';
+import { applicableKey, endpointsToSave, type EndpointCard } from './endpoint-form';
 
 /**
  * Stores the endpoints and their keys, and brings the registered providers in step.
@@ -16,7 +16,7 @@ export function saveEndpointCards(cards: EndpointCard[]): boolean {
 
   saveEndpoints(endpoints);
   // Every key is written or removed, so a new endpoint never takes over an older one's
-  const keys = cards.map((card) => card.apiKey.trim());
+  const keys = cards.map((card) => applicableKey(card).trim());
   cards.forEach(({ name }, i) => {
     if (keys[i]) setApiKey(name, keys[i]);
     else removeApiKey(name);
