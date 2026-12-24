@@ -20,7 +20,9 @@ import { ExecutionEventEmitter } from '@/lib/execution/events';
 import { MemoryManager } from '@/lib/execution/memory-manager';
 import { AuditLog } from '@/lib/execution/audit-log';
 import { demoBuildProblems } from '@/lib/demo-build-check';
-import { getProvider } from '@/lib/providers';
+import { unregisterProvider } from '@/lib/providers/registry';
+import { getProvider, syncEndpointProviders } from '@/lib/providers';
+import { OpenAICompatibleProvider } from '@/lib/providers/openai-compatible';
 import '@/lib/execution/executors/agent-executor';
 import '@/lib/execution/executors/router-executor';
 import '@/lib/execution/executors/loop-executor';
@@ -46,6 +48,13 @@ const liveWorkflow = () => ({
 const modes = () => getStore().nodes.map(modelCallMode).filter(Boolean);
 
 const demo = (on: boolean) => vi.stubEnv('NEXT_PUBLIC_DEMO', on ? '1' : '');
+
+/** A browser whose storage holds one endpoint */
+const storeEndpoint = (name: string) => {
+  const stored = JSON.stringify([{ name, baseUrl: 'http://localhost:1234/v1' }]);
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'endpoints' ? stored : null) });
+};
 
 beforeEach(() => {
   getStore().cancel();
@@ -211,6 +220,14 @@ describe('the demo: below the store', () => {
     expect(result.output).not.toMatch(/live/i);
   });
 
+  it('registers no endpoint, whatever is in browser storage', () => {
+    storeEndpoint('demo-endpoint');
+
+    expect(syncEndpointProviders()).toEqual([]);
+    expect(getProvider('demo-endpoint')).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('does not look for Ollama on the visitor\'s machine', async () => {
     new OllamaProvider();
     await Promise.resolve();
@@ -238,6 +255,17 @@ describe('demoBuildProblems', () => {
 });
 
 describe('outside the demo: below the store', () => {
+  it('registers a stored endpoint', () => {
+    demo(false);
+    storeEndpoint('local');
+    try {
+      expect(syncEndpointProviders()).toEqual(['local']);
+      expect(getProvider('local')).toBeInstanceOf(OpenAICompatibleProvider);
+    } finally {
+      unregisterProvider('local');
+    }
+  });
+
   it('looks for Ollama as before', async () => {
     demo(false);
     new OllamaProvider();
