@@ -8,6 +8,7 @@ import type { Route, RouterData, KeywordCondition, SentimentCondition, LLMJudgeC
 import { isKeywordCondition, isSentimentCondition, isLLMJudgeCondition, isJSONFieldCondition } from "@/types/router";
 import { getProvider } from "@/lib/providers";
 import { getApiKey } from "@/lib/storage/api-keys";
+import { MALFORMED_MODEL_MESSAGE, parseModel } from "@/lib/providers/model-id";
 import type { Message } from "@/lib/providers/base";
 
 /**
@@ -254,11 +255,12 @@ async function evaluateLLMJudgeCondition(
   }
 
   // Parse provider and model
-  if (!modelStr.includes('/')) {
-    throw new Error(`Invalid model format: "${modelStr}". Expected "provider/model-id"`);
+  const parsed = parseModel(modelStr);
+  if (!parsed) {
+    throw new Error(MALFORMED_MODEL_MESSAGE);
   }
 
-  const [providerName, modelId] = modelStr.split('/', 2);
+  const { provider: providerName, id: modelId } = parsed;
   const provider = getProvider(providerName);
 
   if (!provider) {

@@ -8,6 +8,7 @@ import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
 import { getAllModels } from '@/lib/providers';
 import { getDefaultModel, isListedModel } from '@/lib/providers/default-model';
+import { parseModel } from '@/lib/providers/model-id';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { MOCK_RESPONSE_SEPARATOR, formatMockResponses, parseMockResponses } from '@/lib/execution/mock-responses';
@@ -35,7 +36,7 @@ function AgentPropertiesInner({
   }, {} as Record<string, typeof allModels>);
 
   const currentModel = data.model || getDefaultModel();
-  const currentProvider = currentModel.split('/', 1)[0];
+  const currentProvider = parseModel(currentModel)?.provider ?? currentModel;
   // A saved workflow can name a model the provider has since retired
   const unlisted = !isListedModel(currentModel);
   const fixedTemperature = allModels.find(

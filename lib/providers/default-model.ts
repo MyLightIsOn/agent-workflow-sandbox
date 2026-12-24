@@ -7,6 +7,7 @@
  */
 
 import { getApiKey } from "@/lib/storage/api-keys";
+import { parseModel } from "./model-id";
 import { allModels } from "./pricing";
 
 /** Hosted providers, in the order they are tried when no preference is set */
@@ -62,6 +63,7 @@ export function getDefaultModel(): string {
 
 /** Whether a "provider/model-id" names a model the app lists (any Ollama model counts) */
 export function isListedModel(model: string): boolean {
-  const [provider, id] = model.split("/", 2);
-  return provider === "ollama" || allModels.some((m) => m.provider === provider && m.id === id);
+  const parsed = parseModel(model);
+  if (!parsed) return false;
+  return parsed.provider === "ollama" || allModels.some((m) => m.provider === parsed.provider && m.id === parsed.id);
 }

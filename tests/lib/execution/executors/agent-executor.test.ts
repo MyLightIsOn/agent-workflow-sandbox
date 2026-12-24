@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { getNodeExecutor } from '@/lib/execution/node-executor';
 import { ExecutionEventEmitter } from '@/lib/execution/events';
 import { MemoryManager } from '@/lib/execution/memory-manager';
 import { AuditLog } from '@/lib/execution/audit-log';
 import type { ExecutorContext } from '@/lib/execution/node-executor';
+import { getProvider } from '@/lib/providers';
 
 import '@/lib/execution/executors/agent-executor';
 
@@ -110,7 +111,7 @@ describe('agent-executor (mock mode)', () => {
         inputs: [],
         context: makeContext(),
       })
-    ).rejects.toThrow('Invalid model format');
+    ).rejects.toThrow('Write the model as provider/model-id.');
   });
 
   it('throws in live mode when model is missing', async () => {
@@ -124,6 +125,25 @@ describe('agent-executor (mock mode)', () => {
         inputs: [],
         context: makeContext(),
       })
-    ).rejects.toThrow('Invalid model format');
+    ).rejects.toThrow('Write the model as provider/model-id.');
+  });
+
+  it('passes a model ID that contains slashes to the provider whole', async () => {
+    const complete = vi.spyOn(getProvider('ollama')!, 'complete').mockResolvedValue({
+      content: 'hi',
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+      model: 'hf.co/org/model',
+    });
+
+    await getNodeExecutor('agent')!.execute({
+      nodeId: 'n1',
+      nodeType: 'agent',
+      nodeData: { name: 'Agent', mode: 'live', model: 'ollama/hf.co/org/model', prompt: 'Hi' },
+      inputs: [],
+      context: makeContext(),
+    });
+
+    expect(complete).toHaveBeenCalledWith(expect.objectContaining({ model: 'hf.co/org/model' }));
+    complete.mockRestore();
   });
 });

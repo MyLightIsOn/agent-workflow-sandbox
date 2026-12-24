@@ -16,6 +16,7 @@ import {
   type HostedProvider,
 } from '@/lib/providers/default-model';
 import { getModelConfig } from '@/lib/providers/pricing';
+import { parseModel } from '@/lib/providers/model-id';
 import { isLiveWarningDismissed, setLiveWarningDismissed } from '@/lib/store/workflow-store';
 
 const PROVIDER_NAMES: Record<HostedProvider, string> = {
@@ -135,7 +136,7 @@ export default function SettingsModal({
             <option value="">Automatic: the first provider with a key</option>
             {DEFAULT_PROVIDER_ORDER.map((provider) => (
               <option key={provider} value={provider}>
-                {PROVIDER_NAMES[provider]}: {getModelConfig(defaultModelFor(provider).split('/')[1])?.displayName}
+                {PROVIDER_NAMES[provider]}: {getModelConfig(parseModel(defaultModelFor(provider))?.id ?? '')?.displayName ?? defaultModelFor(provider)}
               </option>
             ))}
           </select>

@@ -4,6 +4,7 @@
  */
 
 import type { TypedNode } from '@/types';
+import { parseModel } from '@/lib/providers/model-id';
 import { allModels } from '@/lib/providers/pricing';
 
 export interface LiveModelUse {
@@ -36,7 +37,9 @@ export interface LiveSummary {
 type Data = Record<string, unknown>;
 
 function describe(model: string, usedBy: string[], hasKey: (provider: string) => boolean): LiveModelUse {
-  const [provider, id] = model.split('/', 2);
+  const parsed = parseModel(model);
+  const provider = parsed?.provider ?? model;
+  const id = parsed?.id;
   const config = allModels.find((m) => m.provider === provider && m.id === id);
   return {
     model,
