@@ -86,6 +86,22 @@ describe('OpenAICompatibleProvider requests', () => {
     expect(requests[0].headers.get('authorization')).toBe('Bearer k');
   });
 
+  // A server with a strict CORS list of allowed headers would refuse the preflight
+  it('sends no x-stainless headers', async () => {
+    const { provider, requests } = fakeServer(completion(), sse(delta('hello')), json({ data: [] }));
+
+    await provider.complete(params());
+    await collect(provider.stream(params()));
+    await provider.refreshModels('k');
+
+    expect(requests).toHaveLength(3);
+    for (const { headers } of requests) {
+      expect([...headers.keys()].filter((name) => name.startsWith('x-stainless-'))).toEqual([]);
+      expect(headers.get('authorization')).toBe('Bearer k');
+    }
+    expect(requests[0].headers.get('content-type')).toBe('application/json');
+  });
+
   it('sends a placeholder key when none is set', async () => {
     const { provider, requests } = fakeServer(completion());
 
