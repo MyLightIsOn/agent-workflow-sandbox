@@ -9,6 +9,12 @@ import { saveEndpoints } from '@/lib/storage/endpoints';
 import { allModels } from '@/lib/providers/pricing';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
 
+// The keys in the environment are read when the module loads, so they are emptied before it
+// does: a contributor may have real ones exported
+vi.hoisted(() => {
+  for (const provider of ['OPENAI', 'ANTHROPIC', 'GOOGLE']) vi.stubEnv(`NEXT_PUBLIC_${provider}_API_KEY`, '');
+});
+
 const keys = (...providers: HostedProvider[]) => (p: HostedProvider) => providers.includes(p);
 
 describe('default model', () => {
