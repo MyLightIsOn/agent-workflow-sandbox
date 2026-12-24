@@ -66,13 +66,13 @@ Everything else works: the built-in templates, editing, undo, import and export,
 
 A workflow saved before judges had a mode keeps its judges live, as they always were; the switch shows that, and setting it to Mock stops the calls.
 
-Switching to live, with the toolbar switch or on one agent or judge, first shows what that will cost: the models the agents and LLM judges will call with their prices, and a warning if a provider has no API key. Tick **Don't show this again** to skip it in future; **Show the cost warning before switching agents to live** in Settings turns it back on.
+Switching to live, with the toolbar switch or on one agent or judge, first shows what that will cost: the models the agents and LLM judges will call with their prices (`price not known` where the app has none), and a warning if a provider has no API key or does not exist. Tick **Don't show this again** to skip it in future; **Show the cost warning before switching agents to live** in Settings turns it back on.
 
 ## Default model
 
-Built-in templates and new agents start with a default model: the inexpensive model of the first provider you have a key for (OpenAI: GPT-6 Luna, Anthropic: Claude Haiku 4.5, Google: Gemini 2.5 Flash, tried in that order). To prefer one provider, choose it under **Default model** in Settings. Workflows you saved or imported keep the models they were saved with.
+Built-in templates and new agents start with a default model: the inexpensive model of the first of these you have a key for (OpenAI: GPT-6 Luna, Anthropic: Claude Haiku 5.5, Google: Gemini 3.5 Flash-Lite, tried in that order). With none of those keys, it is the default model of the first [endpoint](api-keys.md#openai-compatible-endpoints) that has one. To prefer one provider or endpoint, choose it under **Default model** in Settings. A chosen provider without a key, or an endpoint that has since been removed, is passed over. Workflows you saved or imported keep the models they were saved with.
 
-An agent whose provider has no key says so under its model. An agent whose model is no longer in the list (a saved workflow that names a retired model) shows a warning; choose another model before running it live.
+An agent whose provider has no key says so under its model. A model that is not in the built-in list, such as one a provider has retired, only gets a note that no price is known. If the provider no longer serves it, the run fails with the provider's error. See [Choosing a model](nodes.md#choosing-a-model).
 
 ## Error recovery
 
