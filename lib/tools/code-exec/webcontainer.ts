@@ -4,18 +4,24 @@ import type { CodeExecConfig } from "@/types/tool";
 import { cleanProcessOutput, formatExitError, stripCodeFence } from "./prepare";
 
 // Singleton instance - WebContainer can only be booted once per page
-let wcInstance: import("@webcontainer/api").WebContainer | null = null;
 let bootPromise: Promise<import("@webcontainer/api").WebContainer> | null = null;
 
-async function getWebContainer() {
-  if (wcInstance) return wcInstance;
-  if (bootPromise) return bootPromise;
-
-  const { WebContainer } = await import("@webcontainer/api");
-  bootPromise = WebContainer.boot();
-  wcInstance = await bootPromise;
-  return wcInstance;
+/**
+ * The promise is stored before anything is awaited, so code nodes that start
+ * together share one boot. A boot that fails is forgotten, to be tried again.
+ */
+function getWebContainer() {
+  bootPromise ??= import("@webcontainer/api")
+    .then(({ WebContainer }) => WebContainer.boot())
+    .catch((err) => {
+      bootPromise = null;
+      throw err;
+    });
+  return bootPromise;
 }
+
+// Every call shares the sandbox's file system, so each needs its own file
+let scriptCount = 0;
 
 export const codeExecTool: Tool = {
   id: "code-exec",
@@ -33,13 +39,15 @@ export const codeExecTool: Tool = {
 
     const timeoutMs = (cfg.timeout ?? 10) * 1000;
 
+    const script = `script-${++scriptCount}.js`;
+    let wc: import("@webcontainer/api").WebContainer | undefined;
+
     try {
-      const wc = await getWebContainer();
+      wc = await getWebContainer();
 
-      // Mount/overwrite index.js
-      await wc.mount({ "index.js": { file: { contents: code } } });
+      await wc.mount({ [script]: { file: { contents: code } } });
 
-      const process = await wc.spawn("node", ["index.js"]);
+      const process = await wc.spawn("node", [script]);
 
       // Collect stdout chunks
       const chunks: string[] = [];
@@ -83,6 +91,9 @@ export const codeExecTool: Tool = {
       };
     } catch (err) {
       return { success: false, output: "", error: String(err) };
+    } finally {
+      // Tidying up must not turn a finished run into a failed one
+      await wc?.fs.rm(script, { force: true }).catch(() => {});
     }
   },
 };

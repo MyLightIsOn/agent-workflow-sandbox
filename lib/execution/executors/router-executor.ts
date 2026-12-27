@@ -35,7 +35,7 @@ export const routerExecutor: NodeExecutor = {
         : (data.routes?.find(r => r.id === data.mockRoute) ?? data.routes?.[0])?.id ?? null;
 
     // No model to wait for, but a judge that answers in no time does not look like one
-    if (mockJudge) await mockPause(getMockPacing().judgeMs, context);
+    if (mockJudge) await mockPause((context.pacing ?? getMockPacing()).judgeMs, context);
 
     const selectedRouteId = mockJudge ? mockRouteId : await evaluateRoutes(routerInput, data, (result) => {
       llmJudgeResult = llmJudgeResult

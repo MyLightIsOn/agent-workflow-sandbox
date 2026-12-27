@@ -4,6 +4,7 @@ import { isDemo } from '@/lib/demo';
 import { ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { MaxTokensField } from '@/components/properties/max-tokens-field';
 import { ModelPicker } from '@/components/model-picker';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
@@ -29,7 +30,6 @@ function AgentPropertiesInner({
   const mode = data.mode || 'mock';
   const streaming = data.streaming || false;
   const temperature = data.temperature ?? 0.7;
-  const maxTokens = data.maxTokens ?? 1000;
 
   return (
     <>
@@ -176,18 +176,7 @@ function AgentPropertiesInner({
               )}
             </div>
 
-            <div className="grid gap-1.5">
-              <label className="text-xs text-muted-foreground">Max Tokens</label>
-              <Input
-                type="number"
-                min="1"
-                max="100000"
-                value={maxTokens}
-                onChange={(e) =>
-                  onChange({ maxTokens: parseInt(e.target.value) || 1000 })
-                }
-              />
-            </div>
+            <MaxTokensField value={data.maxTokens} onChange={(maxTokens) => onChange({ maxTokens })} />
           </div>
         )}
       </div>

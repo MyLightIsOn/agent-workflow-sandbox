@@ -42,7 +42,7 @@ export const loopExecutor: NodeExecutor = {
 
     // A mock judge is asked nothing, but takes a moment where a live one would be deciding
     if (mockJudge && completedPasses > 0 && !reachedMaxIterations) {
-      await mockPause(getMockPacing().judgeMs, context);
+      await mockPause((context.pacing ?? getMockPacing()).judgeMs, context);
     }
 
     // The break condition is checked before every pass, including the first

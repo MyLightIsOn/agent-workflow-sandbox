@@ -66,6 +66,7 @@ export default function App() {
   const run = () => storeRun();
 
   const runCompareFn = async () => {
+    if (useWorkflowStore.getState().batchActive) return;
     // Fresh control objects per run, so cancelling one run can never affect the next
     const controls = compareProviders.map(() => ({ current: 'running' as ExecutionStatus }));
     setCompareControls(controls);

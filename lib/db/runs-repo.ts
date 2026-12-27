@@ -66,7 +66,7 @@ export function insertRun(
 export function listRuns(
   db: Database.Database,
   options: ListRunsOptions = {}
-): RunRow[] {
+): (RunRow & { is_batch: 0 | 1 })[] {
   const { status, search, limit = 25, offset = 0 } = options;
   const conditions: string[] = [];
   const params: Record<string, unknown> = { limit, offset };
@@ -81,8 +81,9 @@ export function listRuns(
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  return db.prepare<typeof params, RunRow>(`
-    SELECT * FROM runs ${where}
+  return db.prepare<typeof params, RunRow & { is_batch: 0 | 1 }>(`
+    SELECT *, EXISTS (SELECT 1 FROM batches WHERE batches.run_id = runs.id) AS is_batch
+    FROM runs ${where}
     ORDER BY started_at DESC
     LIMIT @limit OFFSET @offset
   `).all(params);
@@ -118,6 +119,18 @@ export function getRunById(
   if (!run) return null;
   const outputs = db.prepare<[string], RunOutputRow>('SELECT * FROM run_outputs WHERE run_id = ?').all(id);
   return { ...run, outputs };
+}
+
+/** Sets how a run ended: a batch is saved before it is over. What is left out stays */
+export function updateRun(
+  db: Database.Database,
+  id: string,
+  end: Pick<RunRow, 'status'> & Partial<Pick<RunRow, 'finished_at' | 'total_cost'>>,
+): boolean {
+  const set = (['status', 'finished_at', 'total_cost'] as const).filter((key) => end[key] !== undefined);
+  const result = db.prepare(`UPDATE runs SET ${set.map((key) => `${key} = @${key}`).join(', ')} WHERE id = @id`)
+    .run({ ...end, id });
+  return result.changes > 0;
 }
 
 export function deleteRun(db: Database.Database, id: string): boolean {

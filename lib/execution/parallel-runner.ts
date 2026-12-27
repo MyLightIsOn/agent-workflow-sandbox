@@ -1,4 +1,4 @@
-import { getMockPacing, mockPause, pacedAsPlainNode } from './mock-pacing';
+import { getMockPacing, mockPause, pacedAsPlainNode, type MockPacing } from './mock-pacing';
 import { topoSort } from "@/lib/topoSort";
 import type { Edge } from "@xyflow/react";
 import type { TypedNode, Id } from "@/types";
@@ -96,6 +96,15 @@ export interface ExecutionEngine {
    * made while the error prompt was open (new prompt, uploaded file) is used.
    */
   getNode?: (nodeId: Id) => TypedNode | undefined;
+  /**
+   * 'hold': end the run before a Human Review node starts, and report it as
+   * `heldAt`. Unset, a run with nobody to ask auto-approves.
+   */
+  reviewPolicy?: 'hold';
+  /** Global memory for this run only; the page-wide one when unset */
+  globalMemory?: MemoryManager;
+  /** Leave out the waits that let a person watch a run */
+  unpaced?: boolean;
 }
 
 interface NodeExecutionContext {
@@ -108,6 +117,8 @@ interface NodeExecutionContext {
   routerDecisions: Record<Id, string>;
   executionControl: { current: ExecutionStatus };
   workflowMemory: MemoryManager;
+  globalMemory?: MemoryManager;
+  pacing: MockPacing;
   auditLog: AuditLog;
   reviewDecisionRef?: { current: ReviewDecisionResult | null };
   options?: RunOptions;
@@ -142,7 +153,7 @@ async function executeNode(
 
     // A node that calls no model would finish in an instant: hold it long enough to be seen running
     if (pacedAsPlainNode(node.type, node.data as Record<string, unknown>)) {
-      await mockPause(getMockPacing().nodeMs, { signal: context.signal, executionControl });
+      await mockPause(context.pacing.nodeMs, { signal: context.signal, executionControl });
     }
 
     const result = await executor.execute({
@@ -152,6 +163,8 @@ async function executeNode(
       inputs,
       context: {
         workflowMemory,
+        globalMemory: context.globalMemory,
+        pacing: context.pacing,
         auditLog,
         emitter,
         executionControl,
@@ -233,10 +246,13 @@ export async function runParallel(
   allEdges: Edge[],
   engine: ExecutionEngine,
   options?: RunOptions,
-): Promise<{ memory: MemoryManager; auditLog: AuditLog; stats: RunStats }> {
+): Promise<{ memory: MemoryManager; auditLog: AuditLog; stats: RunStats; heldAt?: Id }> {
   const { emitter, control: executionControl, errorRecovery: errorRecoveryAction, reviewDecision: reviewDecisionRef } = engine;
   const runStartedAt = Date.now();
   const errorPolicy = engine.errorPolicy ?? 'ask';
+  const pacing: MockPacing = engine.unpaced
+    ? { thinkMs: 0, streamMs: 0, tickMs: 0, judgeMs: 0, nodeMs: 0 }
+    : getMockPacing();
 
   // Create a workflow-scoped MemoryManager for this execution run
   const workflowMemory = new MemoryManager('workflow');
@@ -586,6 +602,12 @@ export async function runParallel(
       emitter.emit({ type: 'log:append', message: `⚡ Level ${waveIndex + 1}: Executing ${nodesToExecute.length} nodes in parallel...` });
     }
 
+    if (engine.reviewPolicy === 'hold') {
+      // Before the wave starts, so nothing runs alongside or after the review
+      const heldAt = nodesToExecute.find((id) => nodesById[id].type === 'human-review');
+      if (heldAt) return { ...finish(), heldAt };
+    }
+
     const context: NodeExecutionContext = {
       nodesById,
       getInputs,
@@ -595,6 +617,8 @@ export async function runParallel(
       routerDecisions,
       executionControl,
       workflowMemory,
+      globalMemory: engine.globalMemory,
+      pacing,
       auditLog,
       reviewDecisionRef,
       options,
@@ -717,7 +741,7 @@ export async function runParallel(
       }
     }
 
-    await new Promise((resolve) => setTimeout(resolve, STEP_DELAY_MS));
+    if (!engine.unpaced) await new Promise((resolve) => setTimeout(resolve, STEP_DELAY_MS));
 
     // Once a router or loop has decided, show which branches are active. Every
     // later wave refreshes it, so an edge turns green when its source has run

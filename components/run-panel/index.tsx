@@ -5,13 +5,18 @@ import Console from '@/components/console';
 import { MemoryInspector } from '@/components/memory-inspector';
 import { AuditTrail } from '@/components/audit-trail';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
+import { BatchPanel } from '@/components/batch/batch-panel';
+import { useBatchStore } from '@/lib/store/batch-store';
+import { isDemo } from '@/lib/demo';
 
-type Tab = 'console' | 'memory' | 'audit';
+type Tab = 'console' | 'memory' | 'audit' | 'batch';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'console', label: 'Console' },
   { id: 'memory', label: 'Memory' },
   { id: 'audit', label: 'Audit trail' },
+  // The demo runs no batches
+  ...(isDemo() ? [] : [{ id: 'batch' as const, label: 'Batch' }]),
 ];
 
 /**
@@ -31,7 +36,10 @@ export function RunPanel() {
   const logCount = useWorkflowStore(s => s.logs.length);
   const auditCount = runAuditLog?.getEntries().length ?? 0;
   const memoryCount = runMemory ? Object.keys(runMemory.getAll()).length : 0;
-  const counts: Record<Tab, number> = { console: 0, memory: memoryCount, audit: auditCount };
+  const counts: Record<Tab, number> = { console: 0, memory: memoryCount, audit: auditCount, batch: 0 };
+  const batchProgress = useBatchStore(s => s.status === 'running'
+    ? ` ${s.rows.filter(r => r.status !== 'not-run' && r.status !== 'running').length}/${s.rows.length}`
+    : '');
 
   return (
     <div className="flex flex-col" data-log-count={logCount}>
@@ -49,7 +57,7 @@ export function RunPanel() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {label}
+              {label}{id === 'batch' ? batchProgress : ''}
               {counts[id] > 0 && (
                 <span className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">{counts[id]}</span>
               )}
@@ -96,6 +104,7 @@ export function RunPanel() {
           {tab === 'console' && <Console />}
           {tab === 'memory' && <MemoryInspector workflowMemory={runMemory} isExecuting={isExecuting} />}
           {tab === 'audit' && <AuditTrail auditLog={runAuditLog} />}
+          {tab === 'batch' && <BatchPanel />}
         </div>
       )}
     </div>

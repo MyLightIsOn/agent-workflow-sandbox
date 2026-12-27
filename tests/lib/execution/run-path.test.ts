@@ -11,6 +11,8 @@ import { syncEndpointProviders } from '@/lib/providers';
 import type { CompletionParams, ModelProvider, StreamChunk } from '@/lib/providers/base';
 import { buildMessages } from '@/lib/execution/executors/agent-executor';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
+import { runBatch } from '@/lib/batch/batch-runner';
+import { matchColumns } from '@/lib/batch/columns';
 import type { ModelCall, TypedNode } from '@/types';
 
 // End-to-end checks of the path the Run button uses: runParallel with the real
@@ -365,21 +367,21 @@ describe('compare mode', () => {
 
 // --- Built-in templates --------------------------------------------------
 
+// Mock mode with canned tools: no network, no keys. The LLM Judge Router's
+// judge is in mock mode as shipped, so it needs no stand-in
+const mockable = (nodes: TypedNode[]) => nodes.map(n => {
+  if (n.type === 'agent') return { ...n, data: { ...n.data, mode: 'mock' } } as TypedNode;
+  if (n.type === 'tool') return { ...n, type: 'test-tool' } as unknown as TypedNode;
+  if (n.type === 'document') return { ...n, data: { ...n.data, content: 'Some document text. More text.' } } as TypedNode;
+  return n;
+});
+
+registerNodeExecutor({
+  type: 'test-tool',
+  async execute({ inputs }) { return { output: `tool(${inputs.join('|').slice(0, 20)})` }; },
+});
+
 describe('built-in templates', () => {
-  // Mock mode with canned tools: no network, no keys. The LLM Judge Router's
-  // judge is in mock mode as shipped, so it needs no stand-in
-  const mockable = (nodes: TypedNode[]) => nodes.map(n => {
-    if (n.type === 'agent') return { ...n, data: { ...n.data, mode: 'mock' } } as TypedNode;
-    if (n.type === 'tool') return { ...n, type: 'test-tool' } as unknown as TypedNode;
-    if (n.type === 'document') return { ...n, data: { ...n.data, content: 'Some document text. More text.' } } as TypedNode;
-    return n;
-  });
-
-  registerNodeExecutor({
-    type: 'test-tool',
-    async execute({ inputs }) { return { output: `tool(${inputs.join('|').slice(0, 20)})` }; },
-  });
-
   it.each(BUILT_IN_TEMPLATES.map(t => [t.name, t] as const))('%s runs to completion in mock mode', async (_name, template) => {
     const { nodes, edges } = template.buildWorkflow();
     const engine = makeEngine({ errorPolicy: 'skip', reviewDecision: undefined });
@@ -1289,6 +1291,36 @@ describe('stored endpoints', () => {
     } finally {
       unregisterProvider('local');
       vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('built-in templates as batches', () => {
+  const batchable = BUILT_IN_TEMPLATES.filter(t => {
+    const types = t.buildWorkflow().nodes.map(n => n.type);
+    return types.includes('prompt') && types.includes('result');
+  });
+
+  it.each(batchable.map(t => [t.name, t] as const))('%s runs two mock rows without an error', async (_name, template) => {
+    const built = template.buildWorkflow();
+    const nodes = mockable(built.nodes);
+    const { edges } = built;
+    const prompt = nodes.find(n => n.type === 'prompt')!;
+    const { name, text } = prompt.data as { name: string; text: string };
+    const columns = [name];
+    const { mapping, problems } = matchColumns(columns, nodes);
+    expect(problems).toEqual([]);
+
+    const rows = await runBatch({
+      nodes, edges, mapping, // The template's own text, so a keyword router finds its route
+      dataset: { columns, rows: [[text], [`${text} (again)`]] },
+      concurrency: 2, signal: new AbortController().signal, onRow: () => {},
+    });
+
+    const reviewed = nodes.some(n => n.type === 'human-review');
+    for (const row of rows) {
+      expect(row.error).toBeUndefined();
+      expect(['done', ...(reviewed ? ['needs-review'] : [])]).toContain(row.status);
     }
   });
 });

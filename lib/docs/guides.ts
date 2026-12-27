@@ -7,6 +7,7 @@ export const GUIDES = [
   { slug: 'nodes', title: 'Node types' },
   { slug: 'templates', title: 'Workflow templates' },
   { slug: 'compare', title: 'Compare Mode' },
+  { slug: 'batch-runs', title: 'Batch runs' },
   { slug: 'history', title: 'Run history and stats' },
   { slug: 'api-keys', title: 'API keys' },
 ] as const
