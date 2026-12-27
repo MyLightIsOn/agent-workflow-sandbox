@@ -24,7 +24,7 @@ function readMemory(keys: string[] | undefined, context: ExecutorContext): strin
     .map(key => key.trim())
     .filter(Boolean)
     .flatMap(key => {
-      const value = context.workflowMemory.get(key) ?? globalMemoryInstance.get(key);
+      const value = context.workflowMemory.get(key) ?? (context.globalMemory ?? globalMemoryInstance).get(key);
       return value === undefined ? [] : [`${key}: ${formatMemoryValue(value)}`];
     });
 }
@@ -118,7 +118,7 @@ export const agentExecutor: NodeExecutor = {
           ? `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties.]`
           : `[Mock reply from ${agentName}: no model was called. Add scripted replies in this agent's properties, or switch to Live for a real answer.]`);
       const header = `🤖 ${agentName} (${modelStr}) [MOCK]`;
-      const pacing = getMockPacing();
+      const pacing = context.pacing ?? getMockPacing();
       if (pacing.thinkMs <= 0 && pacing.streamMs <= 0) {
         writeMemory(data, nodeId, output, context);
         context.emitter.emit({ type: 'log:append', message: `${header}\n${output}` });

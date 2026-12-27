@@ -12,7 +12,7 @@ export const memoryExecutor: NodeExecutor = {
     const memInput = inputs.join('\n\n');
 
     // Determine correct manager based on scope
-    const manager = data.scope === 'global' ? globalMemoryInstance : context.workflowMemory;
+    const manager = data.scope === 'global' ? context.globalMemory ?? globalMemoryInstance : context.workflowMemory;
 
     if (data.mode === 'read') {
       // Output the requested keys (or everything) so downstream nodes can use them

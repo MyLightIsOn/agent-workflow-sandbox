@@ -1,6 +1,7 @@
 import type { ExecutionEventEmitter } from './events';
 import type { MemoryManager } from './memory-manager';
 import type { AuditLog } from './audit-log';
+import type { MockPacing } from './mock-pacing';
 
 export type ExecutionStatus = 'idle' | 'running' | 'paused' | 'cancelled';
 
@@ -33,6 +34,10 @@ export interface NodeExecutionInput {
 
 export interface ExecutorContext {
   workflowMemory: MemoryManager;
+  /** The run's global memory; the page-wide one when unset */
+  globalMemory?: MemoryManager;
+  /** How long mock work takes in this run; the page's setting when unset */
+  pacing?: MockPacing;
   auditLog: AuditLog;
   emitter: ExecutionEventEmitter;
   executionControl: { current: ExecutionStatus };
