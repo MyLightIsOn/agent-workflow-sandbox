@@ -5,6 +5,9 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
+import { ResultsTable } from '@/components/batch/results-table';
+import { downloadBatchCsv } from '@/lib/batch/export-csv';
+import type { ResultColumn, RowResult } from '@/lib/batch/types';
 
 interface RunOutput {
   id: string;
@@ -24,6 +27,7 @@ interface RunDetail {
   node_count: number | null;
   workflow: string; // JSON string from DB
   outputs: RunOutput[];
+  batch: { columns: string[]; resultColumns: ResultColumn[]; rows: RowResult[] } | null;
 }
 
 interface RunDetailDrawerProps {
@@ -106,7 +110,7 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
 
       {/* Drawer panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-[480px] bg-card border-l border-border shadow-2xl shadow-black/60 z-50 overflow-y-auto transition-transform duration-200 ${
+        className={`fixed top-0 right-0 h-full ${run?.batch ? 'w-[min(960px,92vw)]' : 'w-[480px]'} bg-card border-l border-border shadow-2xl shadow-black/60 z-50 overflow-y-auto transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -169,6 +173,23 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
                   Restore Workflow
                 </button>
               </div>
+
+              {run.batch && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="eyebrow">Rows ({run.batch.rows.length})</div>
+                    <button
+                      onClick={() => downloadBatchCsv(run.name, run.batch!.columns, run.batch!.resultColumns, run.batch!.rows)}
+                      className="inline-flex h-7 items-center rounded-md border border-input px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent"
+                    >
+                      Export CSV
+                    </button>
+                  </div>
+                  <div className="max-h-[50vh] overflow-auto rounded-lg border">
+                    <ResultsTable {...run.batch} />
+                  </div>
+                </div>
+              )}
 
               {/* Node outputs */}
               {run.outputs.length > 0 && (

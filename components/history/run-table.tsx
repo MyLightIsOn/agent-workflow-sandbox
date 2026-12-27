@@ -9,6 +9,7 @@ export interface RunSummary {
   status: 'completed' | 'error' | 'cancelled';
   total_cost: number | null;
   node_count: number | null;
+  is_batch?: 0 | 1;
 }
 
 interface RunTableProps {
@@ -133,7 +134,12 @@ export function RunTable({ onView }: RunTableProps) {
           <tbody className="divide-y">
             {runs.map((run) => (
               <tr key={run.id} className="hover:bg-muted/40">
-                <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">{run.name}</td>
+                <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">
+                  {run.name}
+                  {run.is_batch ? (
+                    <span className="ml-2 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info">batch</span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-2.5">
                   <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${STATUS_BADGE[run.status] ?? ''}`}>
                     <span className="size-1.5 rounded-full bg-current" />

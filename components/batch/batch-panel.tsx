@@ -2,6 +2,7 @@
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { projectCost } from '@/lib/batch/estimate'
+import { downloadBatchCsv } from '@/lib/batch/export-csv'
 import { useBatchStore } from '@/lib/store/batch-store'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
 import { ResultsTable } from './results-table'
@@ -29,6 +30,15 @@ export function BatchPanel() {
           <span className="text-muted-foreground">
             {running ? 'Projected total' : 'At this rate, all rows'}: <span className="font-mono">${projected.toFixed(4)}</span>
           </span>
+        )}
+        {rows.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => downloadBatchCsv(useWorkflowStore.getState().workflowName, columns, resultColumns, rows)}
+          >
+            Export CSV
+          </Button>
         )}
         {saveError && <span className="text-destructive">{saveError}</span>}
       </div>
