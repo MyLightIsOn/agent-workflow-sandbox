@@ -1,0 +1,80 @@
+import type { Dataset } from './types'
+
+export const MAX_ROWS = 200
+
+export type ParsedCsv = { ok: true; dataset: Dataset } | { ok: false; error: string }
+
+interface Line { cells: string[]; number: number }
+
+/** RFC 4180 records, each with the line it starts on. Blank lines are left out. */
+function readRecords(text: string): Line[] | null {
+  const records: Line[] = []
+  let cells: string[] = []
+  let cell = ''
+  let quoted = false
+  let wasQuoted = false
+  let line = 1
+  let startLine = 1
+
+  const endRecord = () => {
+    cells.push(cell)
+    if (cells.length > 1 || cells[0] !== '' || wasQuoted) records.push({ cells, number: startLine })
+    cells = []
+    cell = ''
+    wasQuoted = false
+  }
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === '\n') line++
+    if (quoted) {
+      if (char !== '"') cell += char
+      else if (text[i + 1] === '"') { cell += '"'; i++ }
+      else quoted = false
+    } else if (char === '"' && cell === '') {
+      quoted = wasQuoted = true
+    } else if (char === ',') {
+      cells.push(cell)
+      cell = ''
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[i + 1] === '\n') { i++; line++ }
+      endRecord()
+      startLine = line
+    } else {
+      cell += char
+    }
+  }
+  if (quoted) return null
+  if (cell !== '' || cells.length > 0 || wasQuoted) endRecord()
+  return records
+}
+
+export function parseCsv(text: string): ParsedCsv {
+  const fail = (error: string): ParsedCsv => ({ ok: false, error })
+  const records = readRecords(text.replace(/^\uFEFF/, ''))
+  if (!records) return fail('A quoted cell is never closed.')
+  if (records.length === 0) return fail('The CSV is empty.')
+
+  const [header, ...body] = records
+  const columns = header.cells.map((c) => c.trim())
+  const repeated = columns.find((c, i) => columns.indexOf(c) !== i)
+  if (repeated !== undefined) return fail(`There are two columns named "${repeated}".`)
+  if (body.length === 0) return fail('The CSV has column names but no rows.')
+  if (body.length > MAX_ROWS) return fail(`The CSV has ${body.length} rows. The limit is ${MAX_ROWS}.`)
+
+  const long = body.find((r) => r.cells.length > columns.length)
+  if (long) return fail(`Line ${long.number} has more cells than there are columns.`)
+
+  const rows = body.map((r) => columns.map((_, i) => r.cells[i] ?? ''))
+  return { ok: true, dataset: { columns, rows } }
+}
+
+function writeCell(value: string): string {
+  // A spreadsheet runs a cell that starts like this as a formula
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+export function toCsv(rows: string[][]): string {
+  return rows.map((row) => row.map(writeCell).join(',')).join('\r\n')
+}
