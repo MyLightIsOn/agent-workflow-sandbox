@@ -29,6 +29,21 @@ describe('parseCsv', () => {
     expect(ok('a,\n1,x').columns).toEqual(['a', ''])
   })
 
+  it('ignores extra cells that are empty', () => {
+    expect(ok('a,b\n1,2,, \n').rows).toEqual([['1', '2']])
+  })
+
+  it.each([
+    ['a,b\r1,2\r1,2,3', /line 3/i],
+    ['a\r"x\ry"\r1,2', /line 4/i],
+    ['a\r\n"x\r\ny"\r\n1,2', /line 4/i],
+    ['Question;Tone\nHello, there;kind', /semicolons/i],
+  ])('says what is wrong with %j', (text, message) => {
+    const r = parseCsv(text)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toMatch(message)
+  })
+
   it('keeps a row whose only cell is a quoted empty string', () => {
     expect(ok('a\n""\n').rows).toEqual([['']])
   })

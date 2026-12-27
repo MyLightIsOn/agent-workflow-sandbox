@@ -8,7 +8,7 @@ import type { Dataset } from '@/lib/batch/types'
 import { priceLabel } from '@/lib/execution/live-summary'
 import { MAX_CONCURRENCY, useBatchStore } from '@/lib/store/batch-store'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
-import { DEFAULT_OUTPUT_TOKENS } from '@/lib/batch/estimate'
+import { DEFAULT_OUTPUT_TOKENS, formatEstimate } from '@/lib/batch/estimate'
 
 /** Load rows, see what they will run and cost, start. Mounted while open */
 export function SetupDialog({ onClose }: { onClose: () => void }) {
@@ -90,7 +90,7 @@ export function SetupDialog({ onClose }: { onClose: () => void }) {
               )}
               <p>
                 Cost, a rough upper estimate:{' '}
-                <span className="font-mono">{models.length === 0 ? '$0 (all mock)' : `$${plan.estimate.usd.toFixed(4)}`}</span>
+                <span className="font-mono">{models.length === 0 ? '$0 (all mock)' : formatEstimate(plan.estimate.usd)}</span>
               </p>
               {plan.estimate.unpriced.length > 0 && (
                 <p className="text-warning">Not included, price not known: {plan.estimate.unpriced.join(', ')}.</p>

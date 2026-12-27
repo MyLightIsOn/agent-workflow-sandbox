@@ -13,9 +13,14 @@ export function insertBatch(db: Database.Database, runId: string, columns: strin
     .run(runId, JSON.stringify(columns), JSON.stringify(resultColumns));
 }
 
+/** Saves a row and keeps the run's cost at what its rows have cost, in case it never ends */
 export function upsertBatchRow(db: Database.Database, runId: string, row: RowResult): void {
   db.prepare('INSERT OR REPLACE INTO batch_rows (run_id, row_index, data) VALUES (?, ?, ?)')
     .run(runId, row.index, JSON.stringify(row));
+  db.prepare(`
+    UPDATE runs SET total_cost = (SELECT SUM(json_extract(data, '$.costUsd')) FROM batch_rows WHERE run_id = @id)
+    WHERE id = @id
+  `).run({ id: runId });
 }
 
 export function getBatch(db: Database.Database, runId: string): StoredBatch | null {

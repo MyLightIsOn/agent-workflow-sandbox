@@ -53,3 +53,18 @@ describe('applyRow', () => {
     expect((applyRow(nodes, mapping, [''])[0].data as { text: string }).text).toBe('')
   })
 })
+
+describe('a semicolon-separated file', () => {
+  const nodes = [
+    { id: 'q', type: 'prompt', position: { x: 0, y: 0 }, data: { name: 'Question' } },
+    { id: 'r', type: 'result', position: { x: 0, y: 0 }, data: { name: 'Answer' } },
+  ] as never
+
+  it('is named as the reason no column matches', () => {
+    expect(matchColumns(['Question;Tone'], nodes).problems.join(' ')).toMatch(/semicolons/i)
+  })
+
+  it('is not suspected otherwise', () => {
+    expect(matchColumns(['nobody'], nodes).problems.join(' ')).not.toMatch(/semicolons/i)
+  })
+})

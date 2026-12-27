@@ -1,6 +1,10 @@
 import type { Dataset } from './types'
 
 export const MAX_ROWS = 200
+export const SEMICOLONS = 'This file looks separated by semicolons. Save it as a comma-separated CSV.'
+
+/** A header that is one cell with semicolons in it was almost surely meant as several */
+export const looksSemicolonSeparated = (columns: string[]) => columns.length === 1 && columns[0].includes(';')
 
 export type ParsedCsv = { ok: true; dataset: Dataset } | { ok: false; error: string }
 
@@ -27,7 +31,8 @@ function readRecords(text: string): Line[] | null {
 
   for (let i = 0; i < text.length; i++) {
     const char = text[i]
-    if (char === '\n') line++
+    // A line ends at LF, or at a CR on its own. Of a CRLF pair, the LF counts
+    if (char === '\n' || (char === '\r' && text[i + 1] !== '\n')) line++
     if (quoted) {
       if (char !== '"') cell += char
       else if (text[i + 1] === '"') { cell += '"'; i++ }
@@ -63,7 +68,8 @@ export function parseCsv(text: string): ParsedCsv {
   if (body.length === 0) return fail('The CSV has column names but no rows.')
   if (body.length > MAX_ROWS) return fail(`The CSV has ${body.length} rows. The limit is ${MAX_ROWS}.`)
 
-  const long = body.find((r) => r.cells.length > columns.length)
+  const long = body.find((r) => r.cells.slice(columns.length).some((c) => c.trim() !== ''))
+  if (long && looksSemicolonSeparated(columns)) return fail(SEMICOLONS)
   if (long) return fail(`Line ${long.number} has more cells than there are columns.`)
 
   // A spreadsheet pads every line out to the widest part of the sheet

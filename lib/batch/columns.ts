@@ -1,4 +1,5 @@
 import type { TypedNode } from '@/types'
+import { looksSemicolonSeparated, SEMICOLONS } from './csv'
 import type { ColumnMapping, ResultColumn } from './types'
 
 const nameOf = (node: TypedNode) => ((node.data as { name?: string }).name ?? '').trim()
@@ -17,7 +18,9 @@ export function matchColumns(columns: string[], nodes: TypedNode[]) {
     else mapping.push({ column, index, nodeId: matches[0].id })
   })
 
-  if (ignored.length === columns.length) problems.push('No column matches the name of a Prompt node.')
+  if (ignored.length === columns.length) {
+    problems.push(looksSemicolonSeparated(columns) ? SEMICOLONS : 'No column matches the name of a Prompt node.')
+  }
   if (!nodes.some((n) => n.type === 'result')) problems.push('Add a Result node: the batch table shows what reaches it.')
 
   return { mapping, ignored, problems }

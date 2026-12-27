@@ -121,16 +121,15 @@ export function getRunById(
   return { ...run, outputs };
 }
 
-/** Sets how a run ended: a batch is saved before it is over */
+/** Sets how a run ended: a batch is saved before it is over. What is left out stays */
 export function updateRun(
   db: Database.Database,
   id: string,
-  end: Pick<RunRow, 'status' | 'finished_at' | 'total_cost'>,
+  end: Pick<RunRow, 'status'> & Partial<Pick<RunRow, 'finished_at' | 'total_cost'>>,
 ): boolean {
-  const result = db.prepare(`
-    UPDATE runs SET status = @status, finished_at = @finished_at, total_cost = @total_cost
-    WHERE id = @id
-  `).run({ ...end, id });
+  const set = (['status', 'finished_at', 'total_cost'] as const).filter((key) => end[key] !== undefined);
+  const result = db.prepare(`UPDATE runs SET ${set.map((key) => `${key} = @${key}`).join(', ')} WHERE id = @id`)
+    .run({ ...end, id });
   return result.changes > 0;
 }
 

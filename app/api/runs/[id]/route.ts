@@ -35,8 +35,8 @@ export async function PATCH(
   try {
     const updated = updateRun(getDb(), id, {
       status: body.status,
-      finished_at: body.finished_at ?? null,
-      total_cost: body.total_cost ?? null,
+      finished_at: body.finished_at,
+      total_cost: body.total_cost,
     });
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ ok: true });

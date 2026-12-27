@@ -93,6 +93,50 @@ describe('batch store', () => {
     expect(batch().saveError).toContain('500')
   })
 
+  /** A server that fails the first create, then answers the next one with `status` */
+  const flakyServer = (status: number) => {
+    let creates = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      requests.push({ method: init.method!, url, body: JSON.parse(init.body as string) })
+      if (url !== '/api/runs') return new Response('{}')
+      if (creates++ === 0) throw new Error('offline')
+      return new Response('{}', { status })
+    }))
+  }
+
+  it.each([
+    ['failed', 200],
+    ['was saved but never answered', 409],
+  ])('tries again when creating the History entry %s, then sends the rows', async (_why, status) => {
+    flakyServer(status)
+    load('a', 'b')
+    await batch().start()
+    const id = requests[0].body.id
+    expect(requests.map((r) => r.url)).toEqual([
+      '/api/runs', '/api/runs', `/api/runs/${id}/rows`, `/api/runs/${id}/rows`, `/api/runs/${id}`,
+    ])
+    expect(batch().saveError).toBeNull()
+  })
+
+  it('frees Run once the rows are done, and gives up on a save that hangs', async () => {
+    const giveUp = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(giveUp.signal)
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      const fail = () => reject(new Error('timed out'))
+      if (init.signal?.aborted) fail()
+      else init.signal?.addEventListener('abort', fail)
+    })))
+    load('a')
+    const running = batch().start()
+    await vi.waitFor(() => expect(batch().status).toBe('idle'), { timeout: 500 })
+    expect(useWorkflowStore.getState().batchActive).toBe(false)
+    giveUp.abort()
+    // Without a time limit on the request this never returns
+    await Promise.race([running, new Promise((_, reject) => setTimeout(() => reject(new Error('still saving')), 500))])
+    expect(batch().saveError).toContain('timed out')
+    timeout.mockRestore()
+  })
+
   it('stops: the batch is saved as cancelled', async () => {
     batch().setConcurrency(1)
     load('wait', 'b')

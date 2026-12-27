@@ -6,6 +6,7 @@ import { getRunById, insertRun } from '@/lib/db/runs-repo'
 import { getBatch, insertBatch } from '@/lib/db/batch-repo'
 import { emptyRow } from '@/lib/batch/run-row'
 import { POST as importRun } from '@/app/api/runs/import/route'
+import { PATCH as endRun } from '@/app/api/runs/[id]/route'
 import { POST as saveRow } from '@/app/api/runs/[id]/rows/route'
 
 let db: Database.Database
@@ -61,5 +62,28 @@ describe('saving a row', () => {
     const save = (body: unknown) => saveRow(request(body), { params: Promise.resolve({ id: 'b' }) })
     expect((await save({ index: 0, inputs: [] })).status).toBe(400)
     expect((await save(row)).status).toBe(201)
+  })
+})
+
+describe('a batch in History before it has ended', () => {
+  const open = () => {
+    insertRun(db, { ...run, id: 'b', finished_at: null, total_cost: null, workflow: '{}' } as never, [])
+    insertBatch(db, 'b', ['Q'], batch.resultColumns)
+  }
+  const params = { params: Promise.resolve({ id: 'b' }) }
+
+  it('shows the cost of the rows saved so far', async () => {
+    open()
+    await saveRow(request({ ...row, costUsd: 0.25 }), params)
+    await saveRow(request({ ...row, index: 1, costUsd: 0.5 }), params)
+    await saveRow(request({ ...row, index: 1, costUsd: 0.75 }), params)
+    expect(getRunById(db, 'b')!.total_cost).toBe(1)
+  })
+
+  it('keeps what a PATCH leaves out', async () => {
+    open()
+    await endRun(request({ status: 'completed', finished_at: 9, total_cost: 2 }), params)
+    expect((await endRun(request({ status: 'error' }), params)).status).toBe(200)
+    expect(getRunById(db, 'b')).toMatchObject({ status: 'error', finished_at: 9, total_cost: 2 })
   })
 })

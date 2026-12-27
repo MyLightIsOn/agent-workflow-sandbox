@@ -126,6 +126,9 @@ export function estimateBatch(nodes: TypedNode[], edges: Edge[], dataset: Datase
   return { usd, assumedOutput, unpriced: [...unpriced], uncountedTools: nodes.some((n) => n.type === 'tool') }
 }
 
+/** An estimate in dollars. One too small for four decimals is not nothing */
+export const formatEstimate = (usd: number) => (usd > 0 && usd < 0.0001 ? '<$0.0001' : `$${usd.toFixed(4)}`)
+
 /** The whole batch at the mean cost of the rows finished so far */
 export function projectCost(rows: RowResult[], total: number): number | null {
   const finished = rows.filter((r) => r.status === 'done' || r.status === 'needs-review' || r.status === 'error')

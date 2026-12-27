@@ -1,7 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { projectCost } from '@/lib/batch/estimate'
+import { formatEstimate, projectCost } from '@/lib/batch/estimate'
 import { downloadBatchCsv } from '@/lib/batch/export-csv'
 import { useBatchStore } from '@/lib/store/batch-store'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
@@ -28,7 +28,7 @@ export function BatchPanel() {
         )}
         {projected !== null && projected > 0 && (
           <span className="text-muted-foreground">
-            {running ? 'Projected total' : 'At this rate, all rows'}: <span className="font-mono">${projected.toFixed(4)}</span>
+            {running ? 'Projected total' : 'At this rate, all rows'}: <span className="font-mono">{formatEstimate(projected)}</span>
           </span>
         )}
         {rows.length > 0 && (
