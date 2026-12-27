@@ -44,10 +44,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# brainstorming sessions
+# internal planning notes and AI agent files (kept local, not published)
 .superpowers/
-# worktrees
-.worktrees/
+.claude/
+docs/superpowers/
+docs/implementation-plans/
 
 # local dev / IDE
 .idea/
