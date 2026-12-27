@@ -1,4 +1,5 @@
 'use client';
+import { formatCost } from '@/lib/format-cost';
 
 interface StatsData {
   total: number;
@@ -24,7 +25,7 @@ export function StatsBar({ stats }: { stats: StatsData }) {
       ? `${Math.round((stats.completed / stats.total) * 100)}%`
       : '—';
   const totalCost =
-    stats.total_cost > 0 ? `$${stats.total_cost.toFixed(4)}` : '$0.00';
+    stats.total_cost > 0 ? formatCost(stats.total_cost) : '$0.00';
   const avgDuration =
     stats.avg_duration_ms > 0
       ? `${(stats.avg_duration_ms / 1000).toFixed(1)}s`

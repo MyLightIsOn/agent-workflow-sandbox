@@ -1,4 +1,5 @@
 'use client';
+import { formatCost } from '@/lib/format-cost';
 import React, { useMemo } from 'react';
 import {
   LineChart,
@@ -138,14 +139,14 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
                 axisLine={AXIS_LINE}
                 tickLine={false}
               />
-              <YAxis tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} tickFormatter={(v) => `$${v.toFixed(4)}`} width={52} />
+              <YAxis tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} tickFormatter={formatCost} width={52} />
               <Tooltip
                 {...TOOLTIP_PROPS}
                 labelFormatter={(i) => {
                   const point = costData[Number(i)];
                   return point ? `${point.date}, ${point.time}` : '';
                 }}
-                formatter={(v: unknown) => [`$${typeof v === 'number' ? v.toFixed(4) : v}`, 'Cost']}
+                formatter={(v: unknown) => [typeof v === 'number' ? formatCost(v) : `$${v}`, 'Cost']}
               />
               <Line type="monotone" dataKey="cost" stroke={ACCENT} dot={false} strokeWidth={2} />
             </LineChart>

@@ -1,4 +1,5 @@
 'use client';
+import { formatCost } from '@/lib/format-cost';
 import React, { useEffect, useState, useCallback } from 'react';
 
 export interface RunSummary {
@@ -149,7 +150,7 @@ export function RunTable({ onView }: RunTableProps) {
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDate(run.started_at)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDuration(run.started_at, run.finished_at)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                  {run.total_cost != null ? `$${run.total_cost.toFixed(4)}` : '—'}
+                  {run.total_cost != null ? formatCost(run.total_cost) : '—'}
                 </td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{run.node_count ?? '—'}</td>
                 <td className="px-4 py-2.5">

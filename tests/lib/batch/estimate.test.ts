@@ -3,7 +3,7 @@ import type { Edge } from '@xyflow/react'
 import type { TypedNode } from '@/types'
 import '@/lib/providers'
 import { getProvider } from '@/lib/providers/registry'
-import { estimateBatch, formatEstimate, projectCost } from '@/lib/batch/estimate'
+import { estimateBatch, projectCost } from '@/lib/batch/estimate'
 import { emptyRow } from '@/lib/batch/run-row'
 import { JUDGE_MAX_TOKENS } from '@/lib/execution/judge'
 
@@ -82,17 +82,5 @@ describe('projectCost', () => {
     ]
     expect(projectCost(rows, 10)).toBe(20)
     expect(projectCost([emptyRow(0, [], 'not-run')], 10)).toBeNull()
-  })
-})
-
-describe('formatEstimate', () => {
-  it.each([
-    [0, '$0.0000'],
-    [0.000004, '<$0.0001'],
-    [0.00009, '<$0.0001'],
-    [0.0001, '$0.0001'],
-    [1.5, '$1.5000'],
-  ])('writes %f as %s', (usd, text) => {
-    expect(formatEstimate(usd)).toBe(text)
   })
 })

@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { ResultColumn, RowResult, RowStatus } from '@/lib/batch/types'
 import { RowDetail } from './row-detail'
+import { formatCost } from '@/lib/format-cost'
 
 const STATUS: Record<RowStatus, { label: string; style: string }> = {
   'not-run': { label: 'not run', style: 'text-muted-foreground' },
@@ -54,7 +55,7 @@ export function ResultsTable({ columns, resultColumns, rows }: {
                 {finished(row.status) ? row.promptTokens + row.completionTokens : ''}
               </td>
               <td className="px-3 py-1.5 font-mono text-muted-foreground">
-                {finished(row.status) ? `$${row.costUsd.toFixed(4)}` : ''}
+                {finished(row.status) ? formatCost(row.costUsd) : ''}
               </td>
             </tr>
           ))}

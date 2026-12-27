@@ -1,4 +1,5 @@
 'use client';
+import { formatCost } from '@/lib/format-cost';
 import { AnnotationBar } from '@/components/annotation-bar';
 import { parseWorkflowJSON } from '@/lib/parseWorkflow';
 import React, { useEffect, useState } from 'react';
@@ -146,7 +147,7 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
                 </dd>
                 <dt className="text-muted-foreground">Cost</dt>
                 <dd className="text-foreground/80">
-                  {run.total_cost != null ? `$${run.total_cost.toFixed(4)}` : '—'}
+                  {run.total_cost != null ? formatCost(run.total_cost) : '—'}
                 </dd>
                 <dt className="text-muted-foreground">Nodes</dt>
                 <dd className="text-foreground/80">{run.node_count ?? '—'}</dd>
