@@ -132,3 +132,10 @@ export function projectCost(rows: RowResult[], total: number): number | null {
   if (finished.length === 0) return null
   return (finished.reduce((sum, r) => sum + r.costUsd, 0) / finished.length) * total
 }
+
+/** The cost line above the table: a projection while rows run, then what was spent */
+export function costSummary(rows: RowResult[], running: boolean) {
+  const usd = running ? projectCost(rows, rows.length) : rows.reduce((sum, r) => sum + r.costUsd, 0)
+  if (!usd) return null
+  return { label: running ? 'Projected total' : 'Total', usd }
+}

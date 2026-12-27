@@ -21,7 +21,32 @@ Question,Tone
 
 ## Running
 
-Open the **Batch** tab in the bottom panel and choose **Load dataset**. Pick a file or paste the text. Before you start, the dialog lists the models that live agents will call and a rough upper estimate of the cost. The estimate assumes every reply is as long as the agent's max tokens. An agent with none is assumed to write 4096 tokens, and a model with no limit can write more. Text returned by tools is left out. Empty rows in the file are skipped.
+Open the **Batch** tab in the bottom panel and choose **Load dataset**. Pick a file or paste the text, then choose how many rows run at once (1 to 10, 3 unless you change it). Press **Start**. Text pasted into the dialog is lost if you close it without starting.
+
+Empty rows in the file, and empty columns with no name, are skipped. The file must be separated by commas: some spreadsheets save CSV with semicolons, and the dialog says so.
+
+## Cost estimate
+
+Before you start, the dialog lists the models that live agents and judges will call, and a rough upper estimate of the cost. Treat it as a ceiling, not a prediction. It can be many times the real cost, because it:
+
+- assumes every reply is as long as the agent's [max tokens](nodes.md#agent) allows, and 4096 tokens for an agent with none set
+- counts every branch of a router, although each row takes only one
+- counts every pass a loop is allowed, although it may stop early
+
+It can also be too low. A model with no output limit can write more than 4096 tokens, text returned by tools is not counted, and neither is text read from memory. A model with no known price is named and left out.
+
+To get a closer figure, set **Max Tokens** on each agent, or run two or three rows first. While a batch runs, the tab shows a **Projected total** worked out from the rows finished so far, and afterwards the **Total**. Amounts under $0.0001 are shown as `<$0.0001`.
+
+## Models and warnings
+
+Each agent keeps the model it already has. Changing the [default model](canvas.md#default-model) in Settings does not change agents on the canvas, so check the models the dialog lists before you start.
+
+The dialog will not start a batch when:
+
+- no column matches a Prompt node
+- two Prompt nodes have the name of a column
+- the workflow has no Result node
+- a live model has no API key, or its provider does not exist
 
 Each agent and judge uses its own Mock or Live setting. Model calls are made from your browser, so keep the tab open until the batch ends.
 
@@ -33,13 +58,15 @@ The batch uses the workflow as it was when you pressed Start. You can keep editi
 |---|---|
 | done | The row ran to the end |
 | needs review | The row reached a [Human Review](nodes.md#human-review) node and stopped there. Nothing is approved for you |
-| error | A node failed. The other rows carry on |
+| error | A node failed, or a router found no route and has no default. The other rows carry on. There is no automatic retry, for rate limits either: use **Run again** |
 | cancelled, not run | You stopped the batch |
 
-Click a row to see its inputs and what every node produced. **Export CSV** saves the table.
+Click a row to see its inputs and what every node produced. **Export CSV** saves the table. A value that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is exported with a `'` in front, so `-5` becomes `'-5`.
+
+A row stops before the whole step that holds a Human Review node, so a branch running alongside the review has no result for that row.
 
 Rows do not share memory, including [global memory](nodes.md#memory). Each one starts empty. A tool node that sends an HTTP request sends it once per row.
 
 ## History
 
-Each batch is one entry in [Run history](history.md), marked **batch**. Rows are saved as they finish, so a batch cut short by closing the tab keeps the finished ones and shows as cancelled.
+Each batch is one entry in [Run history](history.md), marked **batch**. Rows are saved as they finish, so a batch cut short by closing the tab keeps the finished ones and their cost, and shows as cancelled. Rows that were still running are not saved, although their model calls may have been billed. A batch with any failed row shows as `error`.

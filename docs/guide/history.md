@@ -4,7 +4,7 @@
 
 After a run, **Stats** in the toolbar opens a panel with latency, token counts and cost per node.
 
-Every single (non-compare) run is saved automatically. The **History** page shows:
+Every single (non-compare) run is saved automatically, and so is each [batch run](batch-runs.md), as one entry that opens to its rows. The **History** page shows:
 
 - Totals: number of runs, success rate, total cost, average duration
 - Charts of cost over time, status breakdown and most-used models

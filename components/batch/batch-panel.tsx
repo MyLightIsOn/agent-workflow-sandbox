@@ -1,7 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { projectCost } from '@/lib/batch/estimate'
+import { costSummary } from '@/lib/batch/estimate'
 import { downloadBatchCsv } from '@/lib/batch/export-csv'
 import { useBatchStore } from '@/lib/store/batch-store'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
@@ -15,7 +15,7 @@ export function BatchPanel() {
   const runBusy = useWorkflowStore((s) => s.executionStatus !== 'idle')
   const [setupOpen, setSetupOpen] = useState(false)
   const running = status === 'running'
-  const projected = projectCost(rows, rows.length)
+  const cost = costSummary(rows, running)
 
   return (
     <div className="flex h-full flex-col">
@@ -27,9 +27,9 @@ export function BatchPanel() {
             {rows.length > 0 ? 'Run again' : 'Load dataset'}
           </Button>
         )}
-        {projected !== null && projected > 0 && (
+        {cost && (
           <span className="text-muted-foreground">
-            {running ? 'Projected total' : 'At this rate, all rows'}: <span className="font-mono">{formatCost(projected)}</span>
+            {cost.label}: <span className="font-mono">{formatCost(cost.usd)}</span>
           </span>
         )}
         {rows.length > 0 && (

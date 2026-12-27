@@ -3,7 +3,7 @@ import type { Edge } from '@xyflow/react'
 import type { TypedNode } from '@/types'
 import '@/lib/providers'
 import { getProvider } from '@/lib/providers/registry'
-import { estimateBatch, projectCost } from '@/lib/batch/estimate'
+import { costSummary, estimateBatch, projectCost } from '@/lib/batch/estimate'
 import { emptyRow } from '@/lib/batch/run-row'
 import { JUDGE_MAX_TOKENS } from '@/lib/execution/judge'
 
@@ -82,5 +82,24 @@ describe('projectCost', () => {
     ]
     expect(projectCost(rows, 10)).toBe(20)
     expect(projectCost([emptyRow(0, [], 'not-run')], 10)).toBeNull()
+  })
+})
+
+describe('costSummary', () => {
+  const row = (index: number, status: 'done' | 'not-run' | 'running' | 'cancelled', costUsd = 0) =>
+    ({ ...emptyRow(index, [], status), costUsd })
+
+  it('projects over all rows while the batch runs', () => {
+    expect(costSummary([row(0, 'done', 0.25), row(1, 'running')], true)).toEqual({ label: 'Projected total', usd: 0.5 })
+  })
+
+  it('is what was spent once it ends, finished or stopped', () => {
+    expect(costSummary([row(0, 'done', 0.25), row(1, 'cancelled', 0.1), row(2, 'not-run')], false))
+      .toEqual({ label: 'Total', usd: 0.35 })
+  })
+
+  it('is left out when nothing has cost anything', () => {
+    expect(costSummary([row(0, 'done')], false)).toBeNull()
+    expect(costSummary([row(0, 'running')], true)).toBeNull()
   })
 })

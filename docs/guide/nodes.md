@@ -27,7 +27,7 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 | System prompt | Optional. The agent's role and standing instructions, sent as the system message. Leave empty to send none. |
 | Prompt | Instructions for the model. Combined with any upstream context. |
 | Temperature | 0–2. 0 = deterministic, 2 = highly creative. Default: 0.7 |
-| Max Tokens | Maximum response length. Range 1–100,000. Default: 1000 |
+| Max Tokens | Maximum response length, under **Advanced Settings**. Range 1–100,000. Until you change it no limit is sent, although the field shows 1000: Anthropic models then stop at 4096 tokens, and other providers use their own limit. |
 | Read Keys | Comma-separated memory keys to read before execution (see [Memory](#memory)) |
 | Write Key | Memory key to write the agent's output to after execution |
 
