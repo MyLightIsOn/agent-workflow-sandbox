@@ -139,7 +139,7 @@ export function TrendCharts({ trend, statusCounts, models }: TrendChartsProps) {
                 axisLine={AXIS_LINE}
                 tickLine={false}
               />
-              <YAxis tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} tickFormatter={formatCost} width={52} />
+              <YAxis tick={AXIS_TICK} axisLine={AXIS_LINE} tickLine={false} tickFormatter={(v) => `$${v.toFixed(4)}`} width={52} />
               <Tooltip
                 {...TOOLTIP_PROPS}
                 labelFormatter={(i) => {
