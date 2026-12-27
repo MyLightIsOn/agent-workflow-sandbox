@@ -123,6 +123,10 @@ Undo and redo live in `lib/store/workflow-history.ts`, which subscribes to the s
 
 The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
 
+### Batch runs
+
+`lib/batch/` runs a workflow once per CSV row: `csv.ts`, `columns.ts` (a column fills the Prompt node of the same name), `run-row.ts` / `batch-runner.ts`, `estimate.ts`, `plan.ts` (what the setup dialog and `start()` both check) and `export-csv.ts`. Each row is one `runParallel` call with `errorPolicy: 'skip'`, `reviewPolicy: 'hold'` (the run ends before a Human Review node; it never auto-approves), its own `globalMemory` and `unpaced: true`. `lib/store/batch-store.ts` owns the lifecycle: it works from a snapshot of the graph, sets `batchActive` in the workflow store (which blocks Run and Compare), stops on `onWorkflowReplaced`, and saves to History as it goes (`POST /api/runs` with `batch`, one `POST /api/runs/[id]/rows` per row, then `PATCH`). Batches live in the `batches` and `batch_rows` tables. The demo runs no batches.
+
 ### Component Organization
 
 ```
@@ -205,6 +209,7 @@ lib/
   docs/                 # GUIDES list, guide file loader, link and heading-id helpers
   annotation/           # Annotation storage (localStorage) and CSV/JSON export
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
+  batch/                # Dataset runs (see "Batch runs")
   press.ts              # Tells when a mouse press is over, for a field that commits on blur
   topoSort.ts           # Topological sort + cycle detection
   exportJSON.ts         # Workflow download (named after the workflow, without run state)
