@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { listRuns, countRuns, insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
+import { insertBatch } from '@/lib/db/batch-repo';
+import type { ResultColumn } from '@/lib/batch/types';
 
 export async function GET(req: NextRequest) {
   const blocked = demoBlocked();
@@ -38,6 +40,8 @@ interface CreateRunBody {
     node_name: string | null;
     output: string | null;
   }>;
+  /** Present for a batch, whose rows are sent one by one as they finish */
+  batch?: { columns: string[]; resultColumns: ResultColumn[] };
 }
 
 export async function POST(req: NextRequest) {
@@ -73,7 +77,11 @@ export async function POST(req: NextRequest) {
   }));
 
   try {
-    insertRun(getDb(), run, outputs);
+    const db = getDb();
+    db.transaction(() => {
+      insertRun(db, run, outputs);
+      if (body.batch) insertBatch(db, run.id, body.batch.columns, body.batch.resultColumns);
+    })();
     return NextResponse.json({ id: run.id }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

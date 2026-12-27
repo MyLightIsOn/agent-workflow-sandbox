@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
+import { insertBatch, upsertBatchRow, type StoredBatch } from '@/lib/db/batch-repo';
 
 interface ImportPayload {
   version: number;
@@ -20,6 +21,7 @@ interface ImportPayload {
     node_name: string | null;
     output: string | null;
   }>;
+  batch?: StoredBatch;
 }
 
 export async function POST(req: NextRequest) {
@@ -55,7 +57,14 @@ export async function POST(req: NextRequest) {
   }));
 
   try {
-    insertRun(getDb(), run, outputs);
+    const db = getDb();
+    db.transaction(() => {
+      insertRun(db, run, outputs);
+      if (payload.batch) {
+        insertBatch(db, run.id, payload.batch.columns, payload.batch.resultColumns);
+        for (const row of payload.batch.rows) upsertBatchRow(db, run.id, row);
+      }
+    })();
     return NextResponse.json({ id: run.id }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

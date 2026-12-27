@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { getRunById } from '@/lib/db/runs-repo';
+import { getBatch } from '@/lib/db/batch-repo';
 
 export async function GET(
   _req: NextRequest,
@@ -27,6 +28,7 @@ export async function GET(
         node_count: run.node_count,
         workflow: JSON.parse(run.workflow),
       },
+      batch: getBatch(getDb(), id) ?? undefined,
       outputs: run.outputs.map((o) => ({
         node_id: o.node_id,
         node_name: o.node_name,
