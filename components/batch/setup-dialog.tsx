@@ -8,6 +8,7 @@ import type { Dataset } from '@/lib/batch/types'
 import { priceLabel } from '@/lib/execution/live-summary'
 import { MAX_CONCURRENCY, useBatchStore } from '@/lib/store/batch-store'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
+import { DEFAULT_OUTPUT_TOKENS } from '@/lib/batch/estimate'
 
 /** Load rows, see what they will run and cost, start. Mounted while open */
 export function SetupDialog({ onClose }: { onClose: () => void }) {
@@ -93,6 +94,11 @@ export function SetupDialog({ onClose }: { onClose: () => void }) {
               </p>
               {plan.estimate.unpriced.length > 0 && (
                 <p className="text-warning">Not included, price not known: {plan.estimate.unpriced.join(', ')}.</p>
+              )}
+              {plan.estimate.assumedOutput && (
+                <p className="text-muted-foreground">
+                  Agents with no max tokens are assumed to write {DEFAULT_OUTPUT_TOKENS} each. A model with no limit can write more.
+                </p>
               )}
               {plan.estimate.uncountedTools && models.length > 0 && (
                 <p className="text-muted-foreground">Text returned by tools is not counted.</p>

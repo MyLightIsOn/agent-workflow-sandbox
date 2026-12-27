@@ -17,6 +17,18 @@ describe('parseCsv', () => {
     expect(ok('a,b\n\n1\n').rows).toEqual([['1', '']])
   })
 
+  it('skips the empty rows a spreadsheet writes as bare commas', () => {
+    expect(ok('a,b\r\n1,2\r\n,\r\n , \r\n3,\r\n').rows).toEqual([['1', '2'], ['3', '']])
+  })
+
+  it('drops the unnamed empty columns a spreadsheet pads a sheet with', () => {
+    expect(ok('a,b,,\n1,2,,\n')).toEqual({ columns: ['a', 'b'], rows: [['1', '2']] })
+  })
+
+  it('keeps an unnamed column that has something in it', () => {
+    expect(ok('a,\n1,x').columns).toEqual(['a', ''])
+  })
+
   it('keeps a row whose only cell is a quoted empty string', () => {
     expect(ok('a\n""\n').rows).toEqual([['']])
   })

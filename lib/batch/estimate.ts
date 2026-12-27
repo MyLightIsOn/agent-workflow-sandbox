@@ -10,7 +10,8 @@ import { getProvider } from '@/lib/providers/registry'
 import { applyRow } from './columns'
 import type { ColumnMapping, Dataset, RowResult } from './types'
 
-export const DEFAULT_OUTPUT_TOKENS = 1024
+/** For an agent with no limit of its own: what Anthropic is then allowed to write. Some providers set no limit */
+export const DEFAULT_OUTPUT_TOKENS = 4096
 const CHARS_PER_TOKEN = 4
 
 type Data = Record<string, unknown>
@@ -45,6 +46,7 @@ export function estimateBatch(nodes: TypedNode[], edges: Edge[], dataset: Datase
   const { times, bodies } = loops(nodes, edges)
   const byId = new Map(nodes.map((n) => [n.id, n]))
   let usd = 0
+  let assumedOutput = false
 
   const call = (model: string, input: number, output: number, count: number) => {
     const parsed = parseModel(model)
@@ -98,6 +100,7 @@ export function estimateBatch(nodes: TypedNode[], edges: Edge[], dataset: Datase
 
       if (node.type === 'agent' && data.mode === 'live') {
         const input = tokens(data.prompt) + tokens(data.systemPrompt) + inputSize(node.id)
+        assumedOutput ||= data.maxTokens === undefined
         call(String(data.model), input, outputSize(node.id), count)
       }
 
@@ -120,7 +123,7 @@ export function estimateBatch(nodes: TypedNode[], edges: Edge[], dataset: Datase
     }
   }
 
-  return { usd, unpriced: [...unpriced], uncountedTools: nodes.some((n) => n.type === 'tool') }
+  return { usd, assumedOutput, unpriced: [...unpriced], uncountedTools: nodes.some((n) => n.type === 'tool') }
 }
 
 /** The whole batch at the mean cost of the rows finished so far */

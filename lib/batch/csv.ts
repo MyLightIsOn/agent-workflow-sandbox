@@ -6,7 +6,7 @@ export type ParsedCsv = { ok: true; dataset: Dataset } | { ok: false; error: str
 
 interface Line { cells: string[]; number: number }
 
-/** RFC 4180 records, each with the line it starts on. Blank lines are left out. */
+/** RFC 4180 records, each with the line it starts on. Blank lines and rows of empty cells are left out. */
 function readRecords(text: string): Line[] | null {
   const records: Line[] = []
   let cells: string[] = []
@@ -18,7 +18,8 @@ function readRecords(text: string): Line[] | null {
 
   const endRecord = () => {
     cells.push(cell)
-    if (cells.length > 1 || cells[0] !== '' || wasQuoted) records.push({ cells, number: startLine })
+    // A spreadsheet writes an empty row as bare commas. Quoted empty text was meant
+    if (wasQuoted || cells.some((c) => c.trim() !== '')) records.push({ cells, number: startLine })
     cells = []
     cell = ''
     wasQuoted = false
@@ -57,7 +58,7 @@ export function parseCsv(text: string): ParsedCsv {
 
   const [header, ...body] = records
   const columns = header.cells.map((c) => c.trim())
-  const repeated = columns.find((c, i) => columns.indexOf(c) !== i)
+  const repeated = columns.find((c, i) => c !== '' && columns.indexOf(c) !== i)
   if (repeated !== undefined) return fail(`There are two columns named "${repeated}".`)
   if (body.length === 0) return fail('The CSV has column names but no rows.')
   if (body.length > MAX_ROWS) return fail(`The CSV has ${body.length} rows. The limit is ${MAX_ROWS}.`)
@@ -65,8 +66,10 @@ export function parseCsv(text: string): ParsedCsv {
   const long = body.find((r) => r.cells.length > columns.length)
   if (long) return fail(`Line ${long.number} has more cells than there are columns.`)
 
-  const rows = body.map((r) => columns.map((_, i) => r.cells[i] ?? ''))
-  return { ok: true, dataset: { columns, rows } }
+  // A spreadsheet pads every line out to the widest part of the sheet
+  const kept = columns.map((_, i) => i).filter((i) => columns[i] !== '' || body.some((r) => (r.cells[i] ?? '') !== ''))
+  const rows = body.map((r) => kept.map((i) => r.cells[i] ?? ''))
+  return { ok: true, dataset: { columns: kept.map((i) => columns[i]), rows } }
 }
 
 function writeCell(value: string): string {

@@ -21,7 +21,7 @@ Question,Tone
 
 ## Running
 
-Open the **Batch** tab in the bottom panel and choose **Load dataset**. Pick a file or paste the text. Before you start, the dialog lists the models that live agents will call and a rough upper estimate of the cost. The estimate assumes every reply is as long as it is allowed to be, and leaves out text returned by tools.
+Open the **Batch** tab in the bottom panel and choose **Load dataset**. Pick a file or paste the text. Before you start, the dialog lists the models that live agents will call and a rough upper estimate of the cost. The estimate assumes every reply is as long as the agent's max tokens. An agent with none is assumed to write 4096 tokens, and a model with no limit can write more. Text returned by tools is left out. Empty rows in the file are skipped.
 
 Each agent and judge uses its own Mock or Live setting. Model calls are made from your browser, so keep the tab open until the batch ends.
 

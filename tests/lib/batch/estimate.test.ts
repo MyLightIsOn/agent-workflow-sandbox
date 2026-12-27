@@ -35,9 +35,15 @@ describe('estimateBatch', () => {
     expect(r.usd).toBeCloseTo(2 * (price(100, 100) + price(100, 100)), 12)
   })
 
-  it('counts the prompt and system prompt, and assumes 1024 tokens out when unset', () => {
+  // 4096 is what Anthropic is allowed to write when an agent sets no limit
+  it('counts the prompt and system prompt, and assumes 4096 tokens out when unset', () => {
     const r = estimate([q, agent('a', { prompt: 'p'.repeat(40), systemPrompt: 's'.repeat(40), maxTokens: undefined })], [edge('Q', 'a')])
-    expect(r.usd).toBeCloseTo(2 * price(120, 1024), 12)
+    expect(r.usd).toBeCloseTo(2 * price(120, 4096), 12)
+    expect(r.assumedOutput).toBe(true)
+  })
+
+  it('says nothing was assumed when every live agent sets a limit', () => {
+    expect(estimate([q, agent('a'), agent('m', { mode: 'mock', maxTokens: undefined })], [edge('Q', 'a')]).assumedOutput).toBe(false)
   })
 
   it('costs nothing in mock mode', () => {

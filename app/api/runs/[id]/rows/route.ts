@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { demoBlocked } from '@/lib/demo-guard';
+import { isRowResult } from '@/lib/batch/validate';
 import { getDb } from '@/lib/db/index';
 import { getBatch, upsertBatchRow } from '@/lib/db/batch-repo';
 
@@ -12,7 +13,7 @@ export async function POST(
   if (blocked) return blocked;
   const { id } = await params;
   const row = await req.json().catch(() => null);
-  if (!row || !Number.isInteger(row.index) || !Array.isArray(row.inputs)) {
+  if (!isRowResult(row)) {
     return NextResponse.json({ error: 'Not a batch row' }, { status: 400 });
   }
   try {

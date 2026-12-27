@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { demoBlocked } from '@/lib/demo-guard';
+import { isStoredBatch } from '@/lib/batch/validate';
 import { getDb } from '@/lib/db/index';
 import { insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 import { insertBatch, upsertBatchRow, type StoredBatch } from '@/lib/db/batch-repo';
@@ -36,6 +37,10 @@ export async function POST(req: NextRequest) {
 
   if (payload.version !== 1 || !payload.run?.id || !payload.run?.name) {
     return NextResponse.json({ error: 'Invalid export format' }, { status: 400 });
+  }
+
+  if (payload.batch !== undefined && !isStoredBatch(payload.batch)) {
+    return NextResponse.json({ error: 'Invalid batch in the export' }, { status: 400 });
   }
 
   const run: RunRow = {
