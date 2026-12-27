@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 agent-workflow-sandbox is a visual, node-based editor for designing, executing, and evaluating multi-agent AI workflows. Built with Next.js, React Flow, and TypeScript.
 
-The project was previously named `dnd-ai-prototype` and then `inference-sandbox`; a local checkout directory may still carry one of those names, but the package, repository and app are `agent-workflow-sandbox`. See `docs/superpowers/specs/` for design specs.
+The project was previously named `dnd-ai-prototype` and then `inference-sandbox`; a local checkout directory may still carry one of those names, but the package, repository and app are `agent-workflow-sandbox`.
 
 ## Common Commands
 
