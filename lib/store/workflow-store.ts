@@ -22,6 +22,8 @@ interface WorkflowState {
   logs: string[];
   currentError: { nodeId: string; nodeName: string; message: string } | null;
   reviewRequest: import('@/lib/execution/events').ReviewRequest | null;
+  /** A batch is running (kept by `lib/store/batch-store.ts`): no single or compare run can start */
+  batchActive: boolean;
   /** Memory and audit log of the current (or most recent) single run */
   runMemory: MemoryManager | null;
   runAuditLog: AuditLog | null;
@@ -120,6 +122,7 @@ export const initialWorkflowState = {
   edges: [] as Edge[],
   selectedId: null as string | null,
   executionStatus: 'idle' as ExecutionStatus,
+  batchActive: false,
   logs: [] as string[],
   currentError: null as { nodeId: string; nodeName: string; message: string } | null,
   runMemory: null as MemoryManager | null,
@@ -307,6 +310,14 @@ export function setLiveWarningDismissed(dismissed: boolean): void {
   else localStorage.removeItem(LIVE_WARNING_KEY);
 }
 
+const replacedListeners = new Set<() => void>();
+
+/** Called whenever the canvas is swapped for another workflow */
+export function onWorkflowReplaced(listener: () => void): () => void {
+  replacedListeners.add(listener);
+  return () => { replacedListeners.delete(listener); };
+}
+
 export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   ...initialWorkflowState,
 
@@ -372,6 +383,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
 
   replaceWorkflow: ({ nodes, edges, name, id }) => {
     get().cancel();
+    replacedListeners.forEach(listener => listener());
     // Compare columns stop at their next checkpoint, as they do on Cancel
     get().compareControls.forEach(ref => {
       if (ref.current === 'running' || ref.current === 'paused') ref.current = 'cancelled';
@@ -429,7 +441,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
 
   run: async (options?: RunOptions) => {
     // Prevent double-run
-    if (activeRun) return;
+    if (activeRun || get().batchActive) return;
 
     // A workflow can reach the demo's canvas live (saved in this browser before
     // the site was a demo, or put back by undo): it still runs in mock
