@@ -31,6 +31,7 @@ const workflow = () => ({
   edges: [edge('Q', 'gate'), edge('gate', 'answer')],
 })
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- request bodies are whatever was sent
 let requests: Array<{ method: string; url: string; body: any }> = []
 const load = (...cells: string[]) =>
   useBatchStore.getState().setDataset({ columns: ['Q'], rows: cells.map((c) => [c]) })

@@ -5,6 +5,7 @@ import {
 import { Button } from "../ui/button";
 import type { ExecutionStatus } from "@/lib/execution/parallel-runner";
 import { isDemo } from "@/lib/demo";
+import { useWorkflowStore } from "@/lib/store/workflow-store";
 
 function Divider() {
   return <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />;
@@ -62,6 +63,7 @@ function ToolBar({
   const isIdle = executionStatus === 'idle' || executionStatus === 'cancelled';
   // The demo runs in mock mode only and keeps nothing on the server
   const demo = isDemo();
+  const batchActive = useWorkflowStore((s) => s.batchActive);
 
   return (
     <div className="flex items-center gap-0.5">
@@ -129,6 +131,7 @@ function ToolBar({
         <Button
           variant="ghost"
           onClick={onToggleCompare}
+          disabled={batchActive}
           aria-pressed={compareMode}
           className={compareMode ? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary' : ''}
           title="Run the same workflow against several models side by side"
@@ -193,7 +196,12 @@ function ToolBar({
           </Button>
         )}
         {isIdle && (
-          <Button onClick={onRun} className="min-w-[88px]">
+          <Button
+            onClick={onRun}
+            disabled={batchActive}
+            title={batchActive ? 'A batch is running' : undefined}
+            className="min-w-[88px]"
+          >
             <Play className="fill-current" /> Run
           </Button>
         )}
