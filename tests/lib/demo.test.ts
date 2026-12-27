@@ -10,6 +10,7 @@ import * as runs from '@/app/api/runs/route';
 import * as run from '@/app/api/runs/[id]/route';
 import * as runExport from '@/app/api/runs/[id]/export/route';
 import * as runImport from '@/app/api/runs/import/route';
+import * as runRows from '@/app/api/runs/[id]/rows/route';
 import * as runStats from '@/app/api/runs/stats/route';
 import * as templates from '@/app/api/templates/route';
 import * as template from '@/app/api/templates/[id]/route';
@@ -305,6 +306,8 @@ describe('the demo: no server storage', () => {
     ['POST /api/runs', () => runs.POST(request('POST'))],
     ['GET /api/runs/[id]', () => run.GET(request(), context)],
     ['DELETE /api/runs/[id]', () => run.DELETE(request('DELETE'), context)],
+    ['PATCH /api/runs/[id]', () => run.PATCH(request('PATCH'), context)],
+    ['POST /api/runs/[id]/rows', () => runRows.POST(request('POST'), context)],
     ['GET /api/runs/[id]/export', () => runExport.GET(request(), context)],
     ['POST /api/runs/import', () => runImport.POST(request('POST'))],
     ['GET /api/runs/stats', () => runStats.GET()],

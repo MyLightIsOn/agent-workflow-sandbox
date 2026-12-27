@@ -34,6 +34,17 @@ export function migrate(db: Database.Database): void {
       node_types  TEXT NOT NULL,
       workflow    TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS batches (
+      run_id         TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+      columns        TEXT NOT NULL,
+      result_columns TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS batch_rows (
+      run_id    TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+      row_index INTEGER NOT NULL,
+      data      TEXT NOT NULL,
+      PRIMARY KEY (run_id, row_index)
+    );
     CREATE INDEX IF NOT EXISTS idx_runs_started_at ON runs(started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_run_outputs_run_id ON run_outputs(run_id);
     CREATE INDEX IF NOT EXISTS idx_templates_created_at ON templates(created_at DESC);

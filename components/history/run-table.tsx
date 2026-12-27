@@ -1,4 +1,5 @@
 'use client';
+import { formatCost } from '@/lib/format-cost';
 import React, { useEffect, useState, useCallback } from 'react';
 
 export interface RunSummary {
@@ -9,6 +10,7 @@ export interface RunSummary {
   status: 'completed' | 'error' | 'cancelled';
   total_cost: number | null;
   node_count: number | null;
+  is_batch?: 0 | 1;
 }
 
 interface RunTableProps {
@@ -133,7 +135,12 @@ export function RunTable({ onView }: RunTableProps) {
           <tbody className="divide-y">
             {runs.map((run) => (
               <tr key={run.id} className="hover:bg-muted/40">
-                <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">{run.name}</td>
+                <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">
+                  {run.name}
+                  {run.is_batch ? (
+                    <span className="ml-2 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info">batch</span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-2.5">
                   <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${STATUS_BADGE[run.status] ?? ''}`}>
                     <span className="size-1.5 rounded-full bg-current" />
@@ -143,7 +150,7 @@ export function RunTable({ onView }: RunTableProps) {
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDate(run.started_at)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDuration(run.started_at, run.finished_at)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                  {run.total_cost != null ? `$${run.total_cost.toFixed(4)}` : '—'}
+                  {run.total_cost != null ? formatCost(run.total_cost) : '—'}
                 </td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{run.node_count ?? '—'}</td>
                 <td className="px-4 py-2.5">

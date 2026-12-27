@@ -1,5 +1,5 @@
 // lib/tools/code-exec/prepare.ts
-// Pure helpers for the Run Code tool: what goes into index.js and what comes back out.
+// Pure helpers for the Run Code tool: what goes into the script file and what comes back out.
 
 const FENCE = /^(`{3,}|~{3,})[^\n]*\n([\s\S]*?)\n?\1[ \t]*$/;
 
