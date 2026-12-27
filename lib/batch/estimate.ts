@@ -1,0 +1,116 @@
+/** A rough upper figure for what a batch will cost, worked out before it runs */
+
+import type { Edge } from '@xyflow/react'
+import type { TypedNode } from '@/types'
+import '@/lib/providers'
+import { JUDGE_MAX_TOKENS } from '@/lib/execution/judge'
+import { formatModel, parseModel } from '@/lib/providers/model-id'
+import { hasKnownPrice } from '@/lib/providers/model-lookup'
+import { getProvider } from '@/lib/providers/registry'
+import { applyRow } from './columns'
+import type { ColumnMapping, Dataset, RowResult } from './types'
+
+export const DEFAULT_OUTPUT_TOKENS = 1024
+const CHARS_PER_TOKEN = 4
+
+type Data = Record<string, unknown>
+
+const tokens = (text: unknown) => (typeof text === 'string' ? Math.ceil(text.length / CHARS_PER_TOKEN) : 0)
+
+/** How many times each node can run: the product of the limits of the loops whose body holds it */
+function passes(nodes: TypedNode[], edges: Edge[]): Map<string, number> {
+  const times = new Map<string, number>()
+  for (const loop of nodes.filter((n) => n.type === 'loop')) {
+    const limit = ((loop.data as Data).maxIterations as number) || 10
+    const body = new Set<string>()
+    const queue = edges.filter((e) => e.source === loop.id && e.sourceHandle === 'continue').map((e) => e.target)
+    while (queue.length > 0) {
+      const id = queue.pop()!
+      if (id === loop.id || body.has(id)) continue
+      body.add(id)
+      queue.push(...edges.filter((e) => e.source === id).map((e) => e.target))
+    }
+    body.forEach((id) => times.set(id, (times.get(id) ?? 1) * limit))
+  }
+  return times
+}
+
+export function estimateBatch(nodes: TypedNode[], edges: Edge[], dataset: Dataset, mapping: ColumnMapping[]) {
+  const unpriced = new Set<string>()
+  const times = passes(nodes, edges)
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  let usd = 0
+
+  const call = (model: string, input: number, output: number, count: number) => {
+    const parsed = parseModel(model)
+    if (!parsed || !hasKnownPrice(model)) {
+      unpriced.add(model)
+      return
+    }
+    const usage = { inputTokens: input, outputTokens: output, totalTokens: input + output }
+    // A free provider lists no prices to calculate from
+    const provider = getProvider(parsed.provider)!
+    if (provider.pricing !== 'free') usd += count * provider.calculateCost(parsed.id, usage)
+  }
+
+  for (const cells of dataset.rows) {
+    const rowNodes = new Map(applyRow(nodes, mapping, cells).map((n) => [n.id, n]))
+    const sizes = new Map<string, number>()
+
+    const inputSize = (id: string): number =>
+      edges.filter((e) => e.target === id && byId.has(e.source)).reduce((sum, e) => sum + outputSize(e.source), 0)
+
+    const outputSize = (id: string): number => {
+      const known = sizes.get(id)
+      if (known !== undefined) return known
+      // A loop's return edge leads back here: count it once
+      sizes.set(id, 0)
+      const node = rowNodes.get(id)!
+      const data = node.data as Data
+      const size =
+        node.type === 'agent' ? (data.maxTokens as number | undefined) ?? DEFAULT_OUTPUT_TOKENS
+        : node.type === 'prompt' ? tokens(data.text)
+        : node.type === 'document' ? tokens(data.content)
+        : node.type === 'tool' ? 0
+        : inputSize(id)
+      sizes.set(id, size)
+      return size
+    }
+
+    for (const node of rowNodes.values()) {
+      const data = node.data as Data
+      const count = times.get(node.id) ?? 1
+
+      if (node.type === 'agent' && data.mode === 'live') {
+        const input = tokens(data.prompt) + tokens(data.systemPrompt) + inputSize(node.id)
+        call(String(data.model), input, outputSize(node.id), count)
+      }
+
+      if (node.type === 'router' && data.strategy === 'llm-judge' && data.judgeMode !== 'mock') {
+        const routes = (data.routes as Array<{ condition?: { type?: string; model?: string; judgePrompt?: string } }>) ?? []
+        for (const { condition } of routes) {
+          if (condition?.type !== 'llm-judge') continue
+          const model = condition.model || (data.judgeModel as string)
+          call(String(model), tokens(condition.judgePrompt) + inputSize(node.id), JUDGE_MAX_TOKENS, count)
+        }
+      }
+
+      if (node.type === 'loop') {
+        const judge = data.breakCondition as { type?: string; mode?: string; provider?: string; model?: string; prompt?: string } | undefined
+        if (judge?.type === 'llm-judge' && judge.mode !== 'mock' && judge.provider && judge.model) {
+          const limit = (data.maxIterations as number) || 10
+          call(formatModel(judge.provider, judge.model), tokens(judge.prompt) + inputSize(node.id), JUDGE_MAX_TOKENS, limit * count)
+        }
+      }
+    }
+  }
+
+  return { usd, unpriced: [...unpriced], uncountedTools: nodes.some((n) => n.type === 'tool') }
+}
+
+/** The whole batch at the mean cost of the rows finished so far */
+export function projectCost(rows: RowResult[], total: number): number | null {
+  const finished = rows.filter((r) => r.status === 'done' || r.status === 'needs-review' || r.status === 'error')
+  if (finished.length === 0) return null
+  return (finished.reduce((sum, r) => sum + r.costUsd, 0) / finished.length) * total
+}
