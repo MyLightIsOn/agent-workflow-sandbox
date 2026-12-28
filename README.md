@@ -1,8 +1,8 @@
 # agent-workflow-sandbox
 
-A visual editor for building multi-agent AI workflows, running them, and comparing how different models handle them.
+A visual editor for building multi-agent AI workflows, running them, and testing how they behave across models and inputs.
 
-**[Try the demo](https://agent-workflow-sandbox.vercel.app)** in your browser: load a template and press Run. The demo runs in mock mode only, so no model is called; for real models, run it on your own machine as described below.
+**[Try the demo](https://agent-workflow-sandbox.vercel.app)** in your browser: load a template and press Run. The demo runs in mock mode only, so no model is called, and it has no Settings, Compare Mode, batch runs or run history. To use those, run it on your own machine as described below.
 
 ![The editor with a workflow that has just run](docs/screenshot.png)
 
@@ -16,10 +16,13 @@ This is a personal project. Apart from the mock-mode demo, it runs on your own m
 - **Any model.** Type any model ID, or add OpenAI-compatible endpoints such as OpenRouter, LM Studio or vLLM.
 - **Parallel runs.** Nodes that do not depend on each other run at the same time. Routers pick a branch and loops repeat a section.
 - **Compare Mode.** Run one workflow against up to four models and read the outputs side by side, with a word or sentence diff when there are two.
+- **Batch runs.** Run one workflow over a CSV of up to 200 rows, see a cost estimate before you start, and export the results.
+- **Mock or live.** Switch every agent at once. Before going live, the app lists the models it will call and their prices.
+- **See what each model got.** After a run, an agent shows the exact messages it sent. An audit trail records router decisions, human reviews and memory writes.
 - **Real tools.** Web search through Brave, HTTP requests, and JavaScript run in the browser with WebContainers.
 - **Human review.** Pause a run until one or more reviewers approve, reject or edit the content.
 - **Run history.** Every run is saved to a local SQLite file with its outputs, cost and status. You can rate runs, export them and restore their workflow.
-- **Undo and redo.** Every edit on the canvas can be undone, including Clear.
+- **Saved workflows.** The canvas saves itself in your browser as you work, and every edit can be undone, including Clear.
 - **Templates.** Eleven built-in workflows to start from, plus any you save.
 
 ## Quick start
@@ -39,7 +42,7 @@ Run history and templates are stored in `data/runs.db`, which is created on firs
 
 ## Running real models
 
-Click **Settings** in the toolbar and paste a key for any provider you want to use, then switch an Agent node from **Mock** to **Live** in its properties panel. Keys are kept in your browser's `localStorage` and are only sent to the provider they belong to. Ollama needs no key. For other servers, add an [OpenAI-compatible endpoint](docs/guide/api-keys.md#openai-compatible-endpoints) in Settings.
+Click **Settings** in the toolbar and paste a key for any provider you want to use, then set the **Mock / Live** switch next to Run to **Live**. You can also set the mode on one agent at a time in its properties panel. Keys are kept in your browser's `localStorage` and are only sent to the provider they belong to. Ollama needs no key. For other servers, add an [OpenAI-compatible endpoint](docs/guide/api-keys.md#openai-compatible-endpoints) in Settings.
 
 You can also put keys in `.env.local`. Copy `.env.example` to get the exact variable names. The [API keys guide](docs/guide/api-keys.md) has the details.
 
@@ -51,6 +54,7 @@ The user guide is in the app under **Docs**, and the same pages are in [`docs/gu
 - [Node types](docs/guide/nodes.md)
 - [Workflow templates](docs/guide/templates.md)
 - [Compare Mode](docs/guide/compare.md)
+- [Batch runs](docs/guide/batch-runs.md)
 - [Run history and stats](docs/guide/history.md)
 - [API keys](docs/guide/api-keys.md)
 
@@ -76,11 +80,10 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 ## Roadmap
 
-The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). In rough order:
+The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). Next up, in rough order:
 
-- **First ten minutes:** a hosted read-only demo.
-- **Evaluation:** run a workflow over a set of inputs, save and rate Compare Mode runs, a scoring node, prompt versioning.
-- **More realistic workflows:** agents that call tools, a retrieval node, a separate system prompt, real database connections.
+- **Evaluation:** save and rate Compare Mode runs, a scoring node, prompt versioning, expected outputs in datasets, repeated runs.
+- **More realistic workflows:** agents that call tools, retrieval for the RAG template, real database connections.
 - **Trust:** send provider calls through the server so keys stay out of the browser.
 
 ## Contributing
