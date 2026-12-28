@@ -30,7 +30,7 @@ pnpm typecheck     # TypeScript type check
 
 Unit tests live in `tests/`. Manual test scenarios are in `docs/TESTING_GUIDE.md`.
 
-The user guide lives in `docs/guide/*.md` and is shown in the app at `/docs`. `README.md` is the short landing page and links to it. To add a guide page, add the file and an entry in `GUIDES` (`lib/docs/guides.ts`); link between pages by file name (`nodes.md#memory`) so the links work on GitHub and in the app. `tests/lib/docs/guides.test.ts` checks the list and the links.
+The user guide lives in `docs/guide/*.md` and is shown in the app at `/docs`. `README.md` is the short landing page and links to it. To add a guide page, add the file and an entry in `GUIDES` (`lib/docs/guides.ts`); link between pages by file name (`nodes.md#memory`) so the links work on GitHub and in the app. `tests/lib/docs/guides.test.ts` checks the list, the links and the images. Screenshots are PNGs in `docs/guide/images/`, written as `![alt text](images/name.png)` so they show on GitHub and at `/docs` (served by the static route `app/docs/images/[file]`); retake one when the screen it shows changes, with mock mode and no real keys or run history on screen.
 
 `tests/lib/execution/run-path.test.ts` and `tests/lib/store/workflow-store-run.test.ts` drive the same path as the Run button (real executors, a fake LLM provider, every built-in template in mock mode). Extend them when changing the runner, the store's run lifecycle, or an executor.
 

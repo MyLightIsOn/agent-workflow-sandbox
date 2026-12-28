@@ -25,6 +25,8 @@ Open the **Batch** tab in the bottom panel and choose **Load dataset**. Pick a f
 
 Empty rows in the file, and empty columns with no name, are skipped. The file must be separated by commas: some spreadsheets save CSV with semicolons, and the dialog says so.
 
+![The Run a dataset dialog with four rows pasted in, the matched column, the cost estimate and the Start button](images/batch-setup.png)
+
 ## Cost estimate
 
 Before you start, the dialog lists the models that live agents and judges will call, and a rough upper estimate of the cost. Treat it as a ceiling, not a prediction. It can be many times the real cost, because it:
@@ -60,6 +62,8 @@ The batch uses the workflow as it was when you pressed Start. You can keep editi
 | needs review | The row reached a [Human Review](nodes.md#human-review) node and stopped there. Nothing is approved for you |
 | error | A node failed, or a router found no route and has no default. The other rows carry on. There is no automatic retry, for rate limits either: use **Run again** |
 | cancelled, not run | You stopped the batch |
+
+![The Batch tab after a run, with one table row per input showing its status, results, time, tokens and cost](images/batch-results.png)
 
 Click a row to see its inputs and what every node produced. **Export CSV** saves the table. A value that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is exported with a `'` in front, so `-5` becomes `'-5`.
 
