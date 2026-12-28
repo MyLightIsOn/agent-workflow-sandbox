@@ -34,6 +34,18 @@ const components: Components = {
   blockquote: ({ children }) => (
     <blockquote className="mt-4 rounded-md border border-border bg-card px-3 pb-2.5 [&>p]:mt-2.5 [&>p]:text-[13px]">{children}</blockquote>
   ),
+  // Guides name images relative to their own folder (`images/x.png`), which GitHub reads as a file
+  // and the app as the /docs/images/x.png route
+  img: ({ src, alt }) => {
+    const url = typeof src === 'string' ? src : undefined
+    // Shown at the column's width, so a screenshot opens full size on click
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="mt-4 block w-fit max-w-full">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={alt ?? ''} loading="lazy" className="h-auto max-h-[520px] w-auto max-w-full rounded-md border border-border" />
+      </a>
+    )
+  },
   strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
   a: ({ href = '', children }) => {
     const resolved = resolveGuideHref(href)

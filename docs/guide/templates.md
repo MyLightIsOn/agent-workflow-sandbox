@@ -4,6 +4,8 @@
 
 Visit the **Templates** page to load any of the pre-built workflows below. Each one loads into the canvas as a new workflow you can modify. The workflow you had open is not lost: it stays in the list of [saved workflows](canvas.md#saved-workflows).
 
+![The Templates page, with a card and a Load button for each built-in template](images/templates.png)
+
 **Save as Template** in the toolbar stores the current workflow, with a name and description, under your own templates on the same page.
 
 The built-in agents start in mock mode, on the [default model](canvas.md#default-model) for the API keys and endpoints you have: with only an Anthropic key, for example, they load with Claude Haiku 5.5. To run a template for real, switch **Mock / Live** next to the Run button to **Live**; it sets every agent in the workflow at once.

@@ -20,6 +20,8 @@ Each pill represents one parallel run lane.
 
 By default, two provider lanes are shown when Compare Mode is first activated.
 
+![Compare Mode with two model pills under the toolbar and one console column for each](images/compare.png)
+
 A pill takes [any model ID](nodes.md#choosing-a-model), including one on an [endpoint you added](api-keys.md#openai-compatible-endpoints), so you can put several servers side by side. It shows the model's name if the model is listed and its ID otherwise. Hover over a pill's model to read its note, if it has one:
 
 - `Write the model as provider/model-id.`: the provider or the model ID is missing.

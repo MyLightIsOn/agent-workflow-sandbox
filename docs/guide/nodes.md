@@ -33,6 +33,8 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 
 **Model input.** After a run, select an agent to see a **Model input** section at the bottom of its properties: the exact messages the model was given (system prompt, memory, context and prompt, in the order sent) with the model, temperature and max tokens. There is one entry per call, so an agent in a loop has one per pass. It works in mock mode too, where it shows what would have been sent. A router or loop with a live LLM judge shows its judge calls the same way. The section covers the latest run on the canvas and is not saved.
 
+![Agent properties after a run, showing Read Keys, Write Key and the Model input section with the message that would be sent](images/agent-properties.png)
+
 ### Choosing a model
 
 Every model field is a text field with suggestions: agents, a router's or loop's LLM judge, and the pills in [Compare Mode](compare.md). A model is written as `provider/model-id`. The provider is `openai`, `anthropic`, `google`, `ollama` or the name of an [endpoint you added](api-keys.md#openai-compatible-endpoints). You can type any model ID, listed or not. The ID may contain slashes, as in `openrouter/meta-llama/llama-3.1-70b`.
@@ -91,6 +93,8 @@ The Chunker node splits large text into smaller, overlapping chunks. This is use
 
 Output chunks are joined with a `---CHUNK---` delimiter. The canvas node badge shows the number of chunks produced after execution.
 
+![Chunker properties: Semantic strategy, chunk size 500, overlap 50, and a result of 3 chunks](images/chunker.png)
+
 ## Router
 
 The Router node evaluates incoming text against configurable conditions and routes execution to exactly one downstream path. Connect each route's output handle to a different branch of your workflow.
@@ -107,6 +111,8 @@ The Router node evaluates incoming text against configurable conditions and rout
 **Strategy: Keyword**
 
 Each route defines a list of keywords, a match mode (Any = any one keyword matches, All = all must match), and optional case sensitivity. Fast and free, no API call required.
+
+![A keyword router after a run, with the taken route highlighted and the routes listed in the properties panel](images/router-keyword.png)
 
 **Strategy: Sentiment**
 
@@ -142,6 +148,8 @@ The Loop node repeats a section of the workflow up to a maximum number of iterat
 | Keyword | Exits early if the loop body's output contains any of the specified keywords. A keyword on a line of its own at the end of the output is removed from what the loop passes on |
 | LLM Judge | Exits early if an LLM evaluates a custom prompt as true. Needs a judge model, written as `provider/model-id` ([any model ID](#choosing-a-model)). In mock **Judge mode** it makes no model call and never breaks. A live judge that returns no text fails the node with `The judge model returned no text.`, and one whose provider needs a key and has none fails it too |
 
+![A loop that exited on its second pass, with its break condition and status in the properties panel](images/loop.png)
+
 ## Memory
 
 The Memory node provides a named key-value store for passing data between nodes that are not directly connected, or for persisting values across loop iterations. Agents read from and write to memory using the **Read Keys** and **Write Key** properties on their properties panel.
@@ -158,6 +166,8 @@ The Memory node provides a named key-value store for passing data between nodes 
 Agents use memory directly: **Read Keys** are looked up before the model is called and passed to it as a `Memory:` message, and the agent's output is stored under its **Write Key**. Agent keys live in workflow memory, with global memory as a fallback when reading.
 
 **Show Memory** on the canvas draws which nodes read and write the same keys. Stored values are listed in the **Memory** tab next to the console.
+
+![The Memory tab listing the key an agent wrote, with its type and value](images/memory-tab.png)
 
 ## Human Review
 
@@ -180,6 +190,8 @@ When Multi-Reviewer is enabled, you also configure the approval rule:
 | all-required | Every reviewer must approve |
 | m-of-n | At least M out of N reviewers must approve |
 
+![The review dialog, with the instructions, the content to review and the Reject and Approve buttons](images/human-review.png)
+
 ## Tool
 
 The Tool node performs external actions, web searches, HTTP requests, JavaScript execution, or database queries. It receives upstream text as context and passes its output downstream.
@@ -189,9 +201,9 @@ The Tool node performs external actions, web searches, HTTP requests, JavaScript
 | Property | Description |
 |---|---|
 | Name | Label shown on canvas |
-| Kind | The type of tool action (see below) |
+| Tool Type | The type of tool action (see below) |
 
-**Kind: Web Search**
+**Tool Type: Web Search**
 
 Searches the web using Brave Search.
 
@@ -203,7 +215,7 @@ Searches the web using Brave Search.
 
 Requires a `BRAVE_API_KEY` environment variable set in your `.env.local` file (see [API keys](api-keys.md)). On [the demo site](canvas.md#the-demo-site) it returns sample results.
 
-**Kind: HTTP**
+**Tool Type: HTTP Request**
 
 Makes an HTTP request to any URL and returns the response body.
 
@@ -215,7 +227,9 @@ Makes an HTTP request to any URL and returns the response body.
 | Body | Optional request body (for POST/PUT) |
 | Auth | Optional Bearer token or API key header |
 
-**Kind: Code Execution**
+![HTTP tool properties: method, URL, headers, auth and body](images/tool-http.png)
+
+**Tool Type: Code Execution**
 
 Runs JavaScript in a browser-side Node.js environment powered by WebContainers. The sandbox boots on first use, which can take a few seconds.
 
@@ -224,7 +238,7 @@ Runs JavaScript in a browser-side Node.js environment powered by WebContainers. 
 | Code | The JavaScript to execute (textarea) |
 | Timeout | Maximum execution time in seconds. Range 1–60. Default: 10 |
 
-**Kind: Database** *(mock only)*
+**Tool Type: Database** *(mock only)*
 
 Accepts a SQL query and returns simulated data. No real database connection is made.
 

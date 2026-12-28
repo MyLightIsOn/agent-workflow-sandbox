@@ -11,6 +11,8 @@ To run live LLM calls, click the **Settings** button in the toolbar (the row tha
 | Google AI | https://aistudio.google.com/app/apikeys |
 | Ollama | No key needed, run Ollama locally and it is auto-detected |
 
+![Settings with a key field and Test button for each provider](images/settings.png)
+
 To use any other server that speaks the OpenAI chat API, add it under [OpenAI-compatible endpoints](#openai-compatible-endpoints).
 
 Keys are stored in your browser's `localStorage`. They are never sent anywhere except to the provider they belong to (for an endpoint, the server at its base URL). **Test** checks a key against the provider (this makes a small API call). Saving with a field emptied removes that key.
@@ -39,6 +41,8 @@ An endpoint is a server that speaks the OpenAI chat API, such as OpenRouter, LM 
 | Base URL | What an OpenAI client takes, usually ending in `/v1`. `http` or `https`, with no username, password, `?` or `#` |
 | API key (optional) | Only if the server needs one |
 | Default model (optional) | A model ID on that server, without the endpoint's name |
+
+![A new endpoint card filled in with a name and base URL](images/settings-endpoint.png)
 
 A name is up to 32 lowercase letters, digits and hyphens, starting with a letter. It cannot be `openai`, `anthropic`, `google`, `ollama` or the name of another endpoint. It cannot be changed once saved: to rename an endpoint, remove it and add it again, then change the models that used the old name.
 

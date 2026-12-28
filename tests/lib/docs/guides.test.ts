@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GUIDES, GUIDE_DIR, headingId, readGuide, resolveGuideHref } from '@/lib/docs/guides'
 
@@ -23,7 +24,7 @@ describe('user guide', () => {
     }
     const dead: string[] = []
     for (const [slug, source] of sources) {
-      for (const [, href] of source.matchAll(/\]\(([^)\s]+)\)/g)) {
+      for (const [, href] of source.matchAll(/(?<!!\[[^\]]*)\]\(([^)\s]+)\)/g)) {
         if (/^https?:/.test(href)) continue
         const resolved = resolveGuideHref(href)
         const [page, anchor] = resolved.startsWith('#')
@@ -33,6 +34,30 @@ describe('user guide', () => {
       }
     }
     expect(dead).toEqual([])
+  })
+})
+
+describe('guide images', () => {
+  const images = async () => {
+    const found: { slug: string; alt: string; src: string }[] = []
+    for (const { slug } of GUIDES) {
+      for (const [, alt, src] of (await readGuide(slug)).matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)) {
+        found.push({ slug, alt, src })
+      }
+    }
+    return found
+  }
+
+  it('are files in docs/guide/images, each with alt text', async () => {
+    const bad = (await images()).filter(
+      ({ alt, src }) => !alt.trim() || !/^images\/[a-z0-9-]+\.png$/.test(src) || !existsSync(path.join(GUIDE_DIR, src)),
+    )
+    expect(bad).toEqual([])
+  })
+
+  it('are all used by a page', async () => {
+    const used = new Set((await images()).map(({ src }) => path.basename(src)))
+    expect(readdirSync(path.join(GUIDE_DIR, 'images')).filter((f) => !used.has(f))).toEqual([])
   })
 })
 
