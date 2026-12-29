@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
+import { CompareLanes } from '@/components/history/compare-lanes';
 import { ResultsTable } from '@/components/batch/results-table';
 import { downloadBatchCsv } from '@/lib/batch/export-csv';
 import { WHOLE_RUN, type CompareLane, type Rating } from '@/types/compare-run';
@@ -114,7 +115,7 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
 
       {/* Drawer panel */}
       <div
-        className={`fixed top-0 right-0 h-full ${run?.batch ? 'w-[min(960px,92vw)]' : 'w-[480px]'} bg-card border-l border-border shadow-2xl shadow-black/60 z-50 overflow-y-auto transition-transform duration-200 ${
+        className={`fixed top-0 right-0 h-full ${run?.batch || run?.compare ? 'w-[min(960px,92vw)]' : 'w-[480px]'} bg-card border-l border-border shadow-2xl shadow-black/60 z-50 overflow-y-auto transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -202,8 +203,12 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
                 </div>
               )}
 
-              {/* Node outputs */}
-              {run.outputs.length > 0 && (
+              {run.compare && (
+                <CompareLanes key={run.id} runId={run.id} lanes={run.compare.lanes} ratings={run.ratings} />
+              )}
+
+              {/* Node outputs. Each lane of a compare run shows its own */}
+              {!run.compare && run.outputs.length > 0 && (
                 <div>
                   <div className="eyebrow mb-2">Node Outputs</div>
                   <div className="space-y-2">

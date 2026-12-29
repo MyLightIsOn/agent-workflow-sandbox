@@ -11,6 +11,7 @@ export interface RunSummary {
   total_cost: number | null;
   node_count: number | null;
   is_batch?: 0 | 1;
+  is_compare?: 0 | 1;
 }
 
 interface RunTableProps {
@@ -139,6 +140,9 @@ export function RunTable({ onView }: RunTableProps) {
                   {run.name}
                   {run.is_batch ? (
                     <span className="ml-2 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info">batch</span>
+                  ) : null}
+                  {run.is_compare ? (
+                    <span className="ml-2 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info">compare</span>
                   ) : null}
                 </td>
                 <td className="px-4 py-2.5">
