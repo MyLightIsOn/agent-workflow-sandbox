@@ -67,3 +67,5 @@ Click **Flip** to swap which lane is treated as the baseline for diff calculatio
 A finished compare run is saved to History as one run with a lane for each model. A run you cancel is not saved, and neither is one that stops because you cleared the canvas or opened another workflow while it ran.
 
 Open it there to read the lanes side by side, rate each one and mark the one you prefer. See [compare runs in History](history.md#compare-runs).
+
+A run is saved in mock mode too. Each lane then has a `mock` badge, or `part mock` if only some of the workflow's agents and LLM judges were live. See [mock, part mock and live lanes](history.md#mock-part-mock-and-live-lanes).
