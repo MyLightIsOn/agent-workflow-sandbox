@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { Edge } from '@xyflow/react'
 import type { TypedNode } from '@/types'
 import type { RunStats } from '@/types'
+import type { LaneOutput } from '@/types/compare-run'
 import type { ExecutionStatus, ExecutionEngine } from '@/lib/execution/parallel-runner'
 import { runParallel } from '@/lib/execution/parallel-runner'
 import { ExecutionEventEmitter, createLogReducer } from './events'
@@ -13,6 +14,15 @@ export interface CompareProvider {
   displayName: string
   /** When true, this provider is locked (Shadow Test — must be Ollama) */
   isLocked: boolean
+}
+
+/** How one provider's run ended */
+export interface LaneRun {
+  stats: RunStats
+  /** Last output of each node that produced one, in the order of the workflow's nodes */
+  outputs: LaneOutput[]
+  /** The message, when the run itself failed (a node that failed is in `stats`) */
+  error?: string
 }
 
 /**
@@ -55,6 +65,7 @@ function buildCompareEngine(
  * Runs the same workflow against N providers in parallel.
  * Each provider gets its own log array and emitter. Node visual states are
  * suppressed (no node/edge state listeners registered on the emitter).
+ * Returns one `LaneRun` per provider, in order.
  */
 export async function runCompare(
   providers: CompareProvider[],
@@ -62,7 +73,7 @@ export async function runCompare(
   edges: Edge[],
   setCompareLogs: Dispatch<SetStateAction<string[][]>>,
   executionControls: Array<{ current: ExecutionStatus }>,
-): Promise<RunStats[]> {
+): Promise<LaneRun[]> {
   if (executionControls.length < providers.length) {
     throw new Error(
       `runCompare: executionControls.length (${executionControls.length}) must be >= providers.length (${providers.length})`
@@ -71,27 +82,43 @@ export async function runCompare(
 
   // providers may be empty — Promise.allSettled([]) resolves immediately with no runs
   const results = await Promise.allSettled(
-    providers.map((provider, i) => {
+    providers.map(async (provider, i): Promise<LaneRun> => {
       const engine = buildCompareEngine(i, setCompareLogs, executionControls[i]);
-      return runParallel(
+      // A node in a loop completes once per pass: the last output replaces the others
+      const outputs = new Map<string, string>();
+      engine.emitter.on('node:complete', (e) => { outputs.set(e.nodeId, e.output); });
+      const { stats } = await runParallel(
         nodes,
         edges,
         engine,
         { providerOverride: provider.model },
       );
+      return {
+        stats,
+        outputs: nodes.filter(n => outputs.has(n.id)).map(n => ({
+          nodeId: n.id,
+          nodeName: (n.data as { name?: string }).name ?? n.type ?? n.id,
+          nodeType: n.type ?? 'unknown',
+          output: outputs.get(n.id)!,
+        })),
+      };
     })
   )
 
   return results.map((result, i) => {
-    if (result.status === 'fulfilled') return result.value.stats
+    if (result.status === 'fulfilled') return result.value
     return {
-      provider: providers[i].model,
-      totalLatencyMs: 0,
-      promptTokens: 0,
-      completionTokens: 0,
-      totalTokens: 0,
-      totalCostUsd: 0,
-      nodes: [],
-    } satisfies RunStats
+      stats: {
+        provider: providers[i].model,
+        totalLatencyMs: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        totalCostUsd: 0,
+        nodes: [],
+      },
+      outputs: [],
+      error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+    }
   })
 }

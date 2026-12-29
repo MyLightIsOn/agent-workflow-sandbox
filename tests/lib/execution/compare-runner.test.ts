@@ -1,2 +1,83 @@
-// buildCompareSetLogs was removed as dead code (no longer called by runCompare).
-// runCompare is an integration-level function exercised via e2e/parallel-runner tests.
+import { describe, it, expect } from 'vitest';
+import type { Edge } from '@xyflow/react';
+import type { TypedNode } from '@/types';
+import { runCompare, type CompareProvider } from '@/lib/execution/compare-runner';
+
+const node = (id: string, type: string, data: Record<string, unknown> = {}): TypedNode =>
+  ({ id, type, position: { x: 0, y: 0 }, data: { name: id, ...data } } as unknown as TypedNode);
+
+const edge = (source: string, target: string, sourceHandle?: string): Edge =>
+  ({ id: `${source}-${target}`, source, target, sourceHandle });
+
+const provider = (model: string): CompareProvider => ({ model, displayName: model, isLocked: false });
+
+const run = (providers: CompareProvider[], nodes: TypedNode[], edges: Edge[], setCompareLogs = () => {}) =>
+  runCompare(providers, nodes, edges, setCompareLogs, providers.map(() => ({ current: 'running' as const })));
+
+describe('runCompare', () => {
+  it("collects each lane's node outputs", async () => {
+    // Listed out of running order: the outputs follow the list
+    const lanes = await run(
+      [provider('openai/gpt-6-luna'), provider('anthropic/claude-haiku-5-5')],
+      [
+        node('out', 'result'),
+        node('p', 'prompt', { text: 'question' }),
+        node('a', 'agent', { name: 'Writer', mode: 'mock', prompt: 'answer', mockResponses: ['the reply'] }),
+      ],
+      [edge('p', 'a'), edge('a', 'out')],
+    );
+
+    expect(lanes.map(l => l.stats.provider)).toEqual(['openai/gpt-6-luna', 'anthropic/claude-haiku-5-5']);
+    for (const lane of lanes) {
+      expect(lane.error).toBeUndefined();
+      expect(lane.outputs.map(o => [o.nodeId, o.nodeName, o.nodeType])).toEqual([
+        ['out', 'out', 'result'],
+        ['p', 'p', 'prompt'],
+        ['a', 'Writer', 'agent'],
+      ]);
+      expect(lane.outputs[1].output).toBe('question');
+      expect(lane.outputs[2].output).toBe('the reply');
+    }
+  });
+
+  it('keeps the last output of a node that ran more than once', async () => {
+    const [lane] = await run(
+      [provider('openai/gpt-6-luna')],
+      [
+        node('p', 'prompt', { text: 'draft' }),
+        node('loop', 'loop', { maxIterations: 2 }),
+        node('body', 'agent', { mode: 'mock', prompt: 'improve', mockResponses: ['first pass', 'second pass'] }),
+        node('out', 'result'),
+      ],
+      [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop'), edge('loop', 'out', 'exit')],
+    );
+
+    expect(lane.stats.nodes.filter(n => n.nodeId === 'body')).toHaveLength(2);
+    expect(lane.outputs.filter(o => o.nodeId === 'body').map(o => o.output)).toEqual(['second pass']);
+  });
+
+  it('leaves a failed node out of the outputs', async () => {
+    const [lane] = await run([provider('openai/gpt-6-luna')], [node('p', 'prompt', { text: 'hi' }), node('x', 'test-unknown')], []);
+
+    expect(lane.outputs.map(o => o.nodeId)).toEqual(['p']);
+    expect(lane.error).toBeUndefined();
+  });
+
+  it('reports a lane whose run rejected, with empty stats and no outputs', async () => {
+    const lanes = await run(
+      [provider('openai/gpt-6-luna')],
+      [node('p', 'prompt', { text: 'hi' })],
+      [],
+      () => { throw new Error('boom'); },
+    );
+
+    expect(lanes).toEqual([{
+      stats: {
+        provider: 'openai/gpt-6-luna', totalLatencyMs: 0, promptTokens: 0, completionTokens: 0,
+        totalTokens: 0, totalCostUsd: 0, nodes: [],
+      },
+      outputs: [],
+      error: 'boom',
+    }]);
+  });
+});
