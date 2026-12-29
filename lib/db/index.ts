@@ -45,6 +45,25 @@ export function migrate(db: Database.Database): void {
       data      TEXT NOT NULL,
       PRIMARY KEY (run_id, row_index)
     );
+    CREATE TABLE IF NOT EXISTS compare_lanes (
+      run_id     TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+      lane_index INTEGER NOT NULL,
+      model      TEXT NOT NULL,
+      preferred  INTEGER NOT NULL DEFAULT 0,
+      data       TEXT NOT NULL,              -- the CompareLane as JSON, without \`preferred\`
+      PRIMARY KEY (run_id, lane_index)
+    );
+    CREATE TABLE IF NOT EXISTS ratings (
+      id         TEXT PRIMARY KEY,
+      run_id     TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+      lane       INTEGER NOT NULL DEFAULT -1,
+      thumbs     INTEGER,
+      rating     INTEGER,
+      notes      TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (run_id, lane)
+    );
     CREATE INDEX IF NOT EXISTS idx_runs_started_at ON runs(started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_run_outputs_run_id ON run_outputs(run_id);
     CREATE INDEX IF NOT EXISTS idx_templates_created_at ON templates(created_at DESC);

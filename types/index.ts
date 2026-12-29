@@ -13,3 +13,4 @@ export * from "./run";
 export type { NodeStats, RunStats } from './stats'
 export type { ModelCall } from './model-call'
 export type { Annotation } from './annotation'
+export * from './compare-run'
