@@ -96,6 +96,48 @@ describe('compare run', () => {
     expect(requests).toHaveLength(1)
   })
 
+  // What the header does when a model's pill is removed: the array in the store is shortened in place
+  const removeSecondModel = () => {
+    store().setCompareProviders(store().compareProviders.slice(0, 1))
+    store().compareControls.splice(1)
+  }
+
+  it('resumes a lane whose model was removed during the pause', async () => {
+    const running = startCompareRun()
+    pauseCompareRun()
+    removeSecondModel()
+    resumeCompareRun()
+    await running
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body.compare.lanes).toHaveLength(2)
+    expect(store().executionStatus).toBe('idle')
+  })
+
+  it.each([
+    ['cancelling', () => cancelCompareRun()],
+    ['replacing the workflow', () => store().replaceWorkflow({ nodes: [], edges: [] })],
+  ])('%s stops a lane whose model was removed', async (_case, stop) => {
+    const running = startCompareRun()
+    const controls = [...store().compareControls]
+    pauseCompareRun()
+    removeSecondModel()
+    stop()
+
+    expect(controls.map((c) => c.current)).toEqual(['cancelled', 'cancelled'])
+    await running
+    expect(requests).toEqual([])
+    expect(store().executionStatus).toBe('idle')
+  })
+
+  it('does not start a second run over one in flight', async () => {
+    const running = startCompareRun()
+    await startCompareRun()
+    expect(store().executionStatus).toBe('running')
+    await running
+    expect(requests).toHaveLength(1)
+  })
+
   it('does nothing on pause, resume or cancel when no compare run is active', () => {
     const before = store()
     pauseCompareRun()

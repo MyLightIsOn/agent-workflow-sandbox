@@ -4,11 +4,16 @@ import { isDemo } from '@/lib/demo'
 import { runCompare } from '@/lib/execution/compare-runner'
 import type { ExecutionStatus } from '@/lib/execution/parallel-runner'
 import type { CreateRunBody } from '@/types/run'
-import { useWorkflowStore } from './workflow-store'
+import { onWorkflowReplaced, useWorkflowStore } from './workflow-store'
 
 type Control = { current: ExecutionStatus }
 
-const isActive = (control: Control) => control.current === 'running' || control.current === 'paused'
+/**
+ * Controls of the run in flight, one per lane. The array in the store is a copy
+ * for others to read: the header shortens it when a model is removed, and the
+ * lane it belonged to still has to be resumed or cancelled.
+ */
+let active: Control[] | null = null
 
 async function save(body: CreateRunBody): Promise<void> {
   try {
@@ -26,7 +31,7 @@ async function save(body: CreateRunBody): Promise<void> {
 /** Runs the workflow on the canvas once per compare model, side by side, and saves the result to History */
 export async function startCompareRun(): Promise<void> {
   const store = useWorkflowStore.getState()
-  if (store.batchActive) return
+  if (active || store.batchActive) return
 
   // What is saved is what ran, whatever is edited meanwhile: the store replaces these, never changes them
   const { nodes, edges, compareProviders: providers, workflowName } = store
@@ -35,7 +40,8 @@ export async function startCompareRun(): Promise<void> {
   // Fresh control objects per run, so cancelling one run can never affect the next
   const controls = providers.map((): Control => ({ current: 'running' }))
   const wasCancelled = () => controls.some((control) => control.current === 'cancelled')
-  store.setCompareControls(controls)
+  active = controls
+  store.setCompareControls([...controls])
   store.setExecutionStatus('running')
   store.setCompareLogs(providers.map(() => []))
   store.setRunStats(null)
@@ -53,6 +59,7 @@ export async function startCompareRun(): Promise<void> {
   } finally {
     // After a cancel the toolbar is already idle (and may belong to a newer run)
     if (!wasCancelled()) {
+      active = null
       controls.forEach((control) => { control.current = 'idle' })
       store.setExecutionStatus('idle')
     }
@@ -61,24 +68,30 @@ export async function startCompareRun(): Promise<void> {
 
 /** These three do nothing when no compare run is active */
 export function pauseCompareRun(): void {
-  const { compareControls, setExecutionStatus } = useWorkflowStore.getState()
-  if (!compareControls.some(isActive)) return
-  compareControls.forEach((control) => { control.current = 'paused' })
-  setExecutionStatus('paused')
+  if (!active) return
+  active.forEach((control) => { control.current = 'paused' })
+  useWorkflowStore.getState().setExecutionStatus('paused')
 }
 
 export function resumeCompareRun(): void {
-  const { compareControls, setExecutionStatus } = useWorkflowStore.getState()
-  if (!compareControls.some(isActive)) return
-  compareControls.forEach((control) => { control.current = 'running' })
-  setExecutionStatus('running')
+  if (!active) return
+  active.forEach((control) => { control.current = 'running' })
+  useWorkflowStore.getState().setExecutionStatus('running')
+}
+
+/** Each lane stops at its next checkpoint; anything it logs after this is dropped */
+function stopLanes(): void {
+  active?.forEach((control) => { control.current = 'cancelled' })
+  active = null
 }
 
 export function cancelCompareRun(): void {
-  const { compareControls, setCompareLogs, setExecutionStatus } = useWorkflowStore.getState()
-  if (!compareControls.some(isActive)) return
-  // Each column stops at its next checkpoint; anything it logs after this is dropped
-  compareControls.forEach((control) => { control.current = 'cancelled' })
+  if (!active) return
+  stopLanes()
+  const { setCompareLogs, setExecutionStatus } = useWorkflowStore.getState()
   setCompareLogs((logs) => logs.map((column) => [...column, '🛑 Execution cancelled.']))
   setExecutionStatus('idle')
 }
+
+// Another workflow on the canvas: `replaceWorkflow` clears the columns and the status itself
+onWorkflowReplaced(stopLanes)
