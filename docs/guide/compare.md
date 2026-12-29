@@ -6,7 +6,7 @@ Compare Mode runs the same workflow against multiple models simultaneously and s
 
 ## Activating Compare Mode
 
-Click the **Compare** button in the toolbar. The console at the bottom switches to a multi-column layout, and provider pills appear below the toolbar run controls. In a compare run every agent uses the lane's model, a failing node is skipped rather than opening the error dialog, and the run is not saved to History.
+Click the **Compare** button in the toolbar. The console at the bottom switches to a multi-column layout, and provider pills appear below the toolbar run controls. In a compare run every agent uses the lane's model, and a failing node is skipped rather than opening the error dialog.
 
 ## Configuring providers
 
@@ -61,3 +61,9 @@ In diff mode:
 - The header shows the character count delta between the two outputs and a divergence percentage
 
 Click **Flip** to swap which lane is treated as the baseline for diff calculations.
+
+## Saved compare runs
+
+A finished compare run is saved to History as one run with a lane for each model. A run you cancel is not saved, and neither is one that stops because you cleared the canvas or opened another workflow while it ran.
+
+Open it there to read the lanes side by side, rate each one and mark the one you prefer. See [compare runs in History](history.md#compare-runs).

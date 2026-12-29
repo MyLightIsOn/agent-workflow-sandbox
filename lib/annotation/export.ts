@@ -1,8 +1,11 @@
 // lib/annotation/export.ts
 
-import type { Annotation } from '@/types'
+import { WHOLE_RUN, type Rating } from '@/types/compare-run'
 
-export function exportAnnotationsJson(annotations: Annotation[]): string {
+/** A rating with the model of its lane, which a whole-run rating does not have */
+type ExportedRating = Rating & { model: string | null }
+
+export function exportAnnotationsJson(annotations: ExportedRating[]): string {
   return JSON.stringify(annotations, null, 2)
 }
 
@@ -15,12 +18,13 @@ function csvCell(value: string | number | boolean | null | undefined): string {
   return str
 }
 
-export function exportAnnotationsCsv(annotations: Annotation[]): string {
-  const headers = ['id', 'runId', 'provider', 'thumbs', 'rating', 'notes', 'createdAt', 'updatedAt']
+export function exportAnnotationsCsv(annotations: ExportedRating[]): string {
+  const headers = ['id', 'runId', 'lane', 'provider', 'thumbs', 'rating', 'notes', 'createdAt', 'updatedAt']
   const rows = annotations.map(a => [
     a.id,
     a.runId,
-    a.provider,
+    a.lane === WHOLE_RUN ? null : a.lane,
+    a.model,
     a.thumbs,
     a.rating,
     a.notes,
@@ -30,7 +34,7 @@ export function exportAnnotationsCsv(annotations: Annotation[]): string {
   return [headers.join(','), ...rows].join('\n')
 }
 
-export function downloadAnnotations(annotations: Annotation[], format: 'json' | 'csv'): void {
+export function downloadAnnotations(annotations: ExportedRating[], format: 'json' | 'csv'): void {
   const content = format === 'json' ? exportAnnotationsJson(annotations) : exportAnnotationsCsv(annotations)
   const mimeType = format === 'json' ? 'application/json' : 'text/csv'
   const filename = `annotations-${new Date().toISOString().slice(0, 10)}.${format}`

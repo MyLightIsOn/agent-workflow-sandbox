@@ -1,38 +1,78 @@
 "use client"
 
-import { ThumbsUp, ThumbsDown, MessageSquare, Download } from 'lucide-react'
-import { useEffect, useState, useCallback } from 'react'
-import type { Annotation } from '@/types'
-import { getAnnotation, upsertAnnotation, getAnnotations } from '@/lib/annotation/storage'
-import { downloadAnnotations } from '@/lib/annotation/export'
+import { ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { saveRating } from '@/lib/annotation/api'
+import { createRatingSaver } from '@/lib/annotation/saver'
+import { MAX_NOTES } from '@/lib/compare/validate'
+import type { Rating, RatingPatch } from '@/types/compare-run'
+import { DownloadRatingsButton } from './download-ratings-button'
 import { StarRating } from './star-rating'
 
 interface AnnotationBarProps {
   runId: string
-  /** null = single-run annotation (no provider scope) */
-  provider: string | null
-  /** Show the "Download annotations" button. Only one bar per run should show this. */
+  /** The lane of a compare run, or WHOLE_RUN */
+  lane: number
+  /** The rating as it was fetched. Read when the bar appears; after that the bar shows its own changes */
+  initial: Rating | null
+  /** Show the button that downloads every rating */
   showDownload?: boolean
+  onSaved?: (rating: Rating) => void
 }
 
-export function AnnotationBar({ runId, provider, showDownload = false }: AnnotationBarProps) {
-  const [annotation, setAnnotation] = useState<Annotation | null>(null)
+export function AnnotationBar(props: AnnotationBarProps) {
+  // Another run or lane is another bar, with nothing carried over
+  return <Bar key={`${props.runId}:${props.lane}`} {...props} />
+}
+
+function Bar({ runId, lane, initial, showDownload = false, onSaved }: AnnotationBarProps) {
+  const [annotation, setAnnotation] = useState<Required<RatingPatch>>(() => ({
+    thumbs: initial?.thumbs ?? null,
+    rating: initial?.rating ?? null,
+    notes: initial?.notes ?? '',
+  }))
   const [notesOpen, setNotesOpen] = useState(false)
-
-  useEffect(() => {
-    setAnnotation(getAnnotation(runId, provider) ?? null)
-  }, [runId, provider])
-
-  const update = useCallback(
-    (patch: Partial<Pick<Annotation, 'thumbs' | 'rating' | 'notes'>>) => {
-      const updated = upsertAnnotation(runId, provider, patch)
-      setAnnotation(updated)
-    },
-    [runId, provider],
+  const [failed, setFailed] = useState(false)
+  const onSavedRef = useRef(onSaved)
+  const closing = useRef(false)
+  const [saver] = useState(() =>
+    createRatingSaver(
+      (patch) =>
+        saveRating(runId, lane, patch).catch((error) => {
+          // With the bar gone there is nowhere to show it
+          if (closing.current) console.error('Rating not saved', error)
+          throw error
+        }),
+      (state) => {
+        setFailed(state.failed)
+        if (state.saved) onSavedRef.current?.(state.saved)
+      },
+    ),
   )
 
-  const handleThumbsUp = () => update({ thumbs: annotation?.thumbs === true ? null : true })
-  const handleThumbsDown = () => update({ thumbs: annotation?.thumbs === false ? null : false })
+  useEffect(() => {
+    onSavedRef.current = onSaved
+  }, [onSaved])
+
+  // Notes still waiting are saved when the bar goes away, or the page does
+  useEffect(() => {
+    closing.current = false
+    const flush = () => saver.flush()
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      closing.current = true
+      flush()
+    }
+  }, [saver])
+
+  const update = (patch: RatingPatch) => {
+    setAnnotation((current) => ({ ...current, ...patch }))
+    saver.change(patch)
+  }
+
+  const handleThumbsUp = () => update({ thumbs: annotation.thumbs === true ? null : true })
+  const handleThumbsDown = () => update({ thumbs: annotation.thumbs === false ? null : false })
   const handleRating = (value: number | null) => update({ rating: value })
   const handleNotes = (e: React.ChangeEvent<HTMLTextAreaElement>) => update({ notes: e.target.value })
 
@@ -43,10 +83,10 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
         <button
           type="button"
           aria-label="Thumbs up"
-          aria-pressed={annotation?.thumbs === true}
+          aria-pressed={annotation.thumbs === true}
           onClick={handleThumbsUp}
           className={`transition-colors focus:outline-none ${
-            annotation?.thumbs === true ? 'text-success' : 'text-muted-foreground hover:text-success'
+            annotation.thumbs === true ? 'text-success' : 'text-muted-foreground hover:text-success'
           }`}
         >
           <ThumbsUp size={14} />
@@ -54,17 +94,17 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
         <button
           type="button"
           aria-label="Thumbs down"
-          aria-pressed={annotation?.thumbs === false}
+          aria-pressed={annotation.thumbs === false}
           onClick={handleThumbsDown}
           className={`transition-colors focus:outline-none ${
-            annotation?.thumbs === false ? 'text-destructive' : 'text-muted-foreground hover:text-destructive'
+            annotation.thumbs === false ? 'text-destructive' : 'text-muted-foreground hover:text-destructive'
           }`}
         >
           <ThumbsDown size={14} />
         </button>
 
         {/* Stars */}
-        <StarRating value={annotation?.rating ?? null} onChange={handleRating} />
+        <StarRating value={annotation.rating} onChange={handleRating} />
 
         {/* Notes toggle */}
         <button
@@ -72,30 +112,27 @@ export function AnnotationBar({ runId, provider, showDownload = false }: Annotat
           aria-label="Toggle notes"
           onClick={() => setNotesOpen(o => !o)}
           className={`transition-colors focus:outline-none ml-1 ${
-            annotation?.notes ? 'text-info' : 'text-muted-foreground hover:text-foreground'
+            annotation.notes ? 'text-info' : 'text-muted-foreground hover:text-foreground'
           }`}
         >
           <MessageSquare size={14} />
         </button>
 
+        {failed && <span role="status" className="text-xs text-destructive">Not saved</span>}
+
         {/* Download */}
         {showDownload && (
-          <button
-            type="button"
-            aria-label="Download all annotations as CSV"
-            title="Download all annotations (CSV)"
-            onClick={() => downloadAnnotations(getAnnotations(), 'csv')}
-            className="text-muted-foreground hover:text-foreground transition-colors focus:outline-none ml-auto"
-          >
-            <Download size={14} />
-          </button>
+          <div className="ml-auto flex">
+            <DownloadRatingsButton />
+          </div>
         )}
       </div>
 
       {/* Notes textarea — visible when open or when existing notes are non-empty */}
-      {(notesOpen || !!annotation?.notes) && (
+      {(notesOpen || !!annotation.notes) && (
         <textarea
-          value={annotation?.notes ?? ''}
+          value={annotation.notes}
+          maxLength={MAX_NOTES}
           onChange={handleNotes}
           placeholder="Add notes…"
           rows={2}

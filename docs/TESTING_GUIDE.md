@@ -521,21 +521,21 @@ After any completed run (compare or single), the **Stats** button in the toolbar
 
 ### Test 38: Annotation Bar
 
-After a completed run, each console column shows an annotation bar below the output.
+After a single run, open it in History and use the rating bar in the drawer.
 
 1. Click 👍 or 👎
 2. Select a star rating (1–5)
-3. Type a note in the text field
+3. Click the note icon and type a note
 
-**Expected:** Annotations persist in localStorage (visible if you re-open the same run in history).
+**Expected:** The rating is still there after a reload.
 
 ---
 
 ### Test 39: Export Annotations
 
-In the annotation bar, click **Export CSV** (if visible) or the export button.
+In the rating bar of a single run, click the download button. Then open a compare run and click the one next to the **Lanes** heading.
 
-**Expected:** A CSV file downloads with columns: run ID, provider, thumbs, rating, notes, timestamp.
+**Expected:** Each time, a CSV file downloads with every rating, with the columns `id`, `runId`, `lane`, `provider`, `thumbs`, `rating`, `notes`, `createdAt`, `updatedAt`. `lane` and `provider` are filled in for compare lanes only.
 
 ---
 
@@ -885,6 +885,26 @@ Needs a local OpenAI-compatible server with CORS turned on (LM Studio, vLLM, or 
 
 ---
 
+### Test 69: Saved Compare Runs
+
+1. Load a built-in template that starts from a Prompt node, leave it in mock, click **Compare** and run with two lanes
+2. Open History and click **View** on the run, which has a `compare` badge
+3. Rate the second lane, add a note and click **Preferred**, then reload and open it again
+4. Choose **Word diff**, then **Sentence diff**
+5. Run the template once without Compare and open that run
+6. Export the compare run, delete it, and import the file
+7. In Compare Mode, set the first lane's model to `nosuch/model`, switch to **Live** and run
+
+**Expected:**
+- Two lanes with `mock` badges and outputs; no rating for the run as a whole
+- The rating, note and **Preferred** mark survive the reload
+- Both diffs compare the two Result outputs
+- The single run has one rating bar
+- The imported run has its lanes, ratings and **Preferred** mark
+- The last run is saved as `error`, and the first lane shows its message
+
+---
+
 ## Checklist
 
 ### Core Setup
@@ -980,3 +1000,4 @@ Needs a local OpenAI-compatible server with CORS turned on (LM Studio, vLLM, or 
 - [ ] Test 66: Undo and Redo
 - [ ] Test 67: Demo Build
 - [ ] Test 68: Custom Models and Endpoints
+- [ ] Test 69: Saved Compare Runs

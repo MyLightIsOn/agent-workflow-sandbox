@@ -13,6 +13,8 @@ import {
   type RunRow,
   type RunOutputRow,
 } from '@/lib/db/runs-repo';
+import { insertLanes } from '@/lib/db/compare-repo';
+import type { CompareLane } from '@/types/compare-run';
 
 let db: Database.Database;
 
@@ -34,6 +36,11 @@ const makeOutput = (overrides: Partial<Omit<RunOutputRow, 'run_id'>> = {}): Omit
   node_name: 'Agent',
   output: 'Hello world',
   ...overrides,
+});
+
+const makeLane = (index: number, model: string, agentCount = 1): CompareLane => ({
+  index, model, displayName: model, status: 'completed', mode: 'mock', latencyMs: 0,
+  promptTokens: 0, completionTokens: 0, costUsd: 0, agentCount, preferred: false, outputs: [],
 });
 
 beforeEach(() => {
@@ -86,6 +93,15 @@ describe('listRuns', () => {
     const runs = listRuns(db, { limit: 2, offset: 1 });
     expect(runs).toHaveLength(2);
     expect(runs[0].id).toBe('r2');
+  });
+});
+
+describe('listRuns compare mark', () => {
+  it('listRuns marks compare runs', () => {
+    insertRun(db, makeRun({ id: 'single' }), []);
+    insertRun(db, makeRun({ id: 'compare' }), []);
+    insertLanes(db, 'compare', [makeLane(0, 'openai/gpt-6-luna')]);
+    expect(Object.fromEntries(listRuns(db).map((r) => [r.id, r.is_compare]))).toEqual({ single: 0, compare: 1 });
   });
 });
 
@@ -183,6 +199,27 @@ describe('getModelUsage', () => {
     const usage = getModelUsage(db);
     expect(usage[0]).toEqual({ model: 'openai/gpt-4o-mini', count: 2 });
     expect(usage[1]).toEqual({ model: 'anthropic/claude-haiku-4', count: 1 });
+  });
+
+  it('model usage counts lane models for a compare run', () => {
+    const agent = (id: string) => ({ id, type: 'agent', data: { model: 'openai/gpt-6-luna' } });
+    insertRun(db, makeRun({ id: 'compare', workflow: JSON.stringify({ nodes: [agent('1'), agent('2')], edges: [] }) }), []);
+    insertLanes(db, 'compare', [
+      makeLane(0, 'anthropic/claude-haiku-5-5', 2),
+      makeLane(1, 'google/gemini-3.5-flash-lite', 2),
+    ]);
+    insertRun(db, makeRun({ workflow: JSON.stringify({ nodes: [agent('1')], edges: [] }) }), []);
+    expect(Object.fromEntries(getModelUsage(db).map((u) => [u.model, u.count]))).toEqual({
+      'anthropic/claude-haiku-5-5': 2,
+      'google/gemini-3.5-flash-lite': 2,
+      'openai/gpt-6-luna': 1,
+    });
+  });
+
+  it('leaves out a lane model that ran no agent', () => {
+    insertRun(db, makeRun({ id: 'compare' }), []);
+    insertLanes(db, 'compare', [makeLane(0, 'anthropic/claude-haiku-5-5', 0)]);
+    expect(getModelUsage(db)).toEqual([]);
   });
 
   it('returns empty array for empty table', () => {

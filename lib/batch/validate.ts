@@ -7,10 +7,10 @@ const STATUSES: RowStatus[] = ['not-run', 'running', 'done', 'needs-review', 'er
 
 type Data = Record<string, unknown>
 
-const isObject = (v: unknown): v is Data => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isListOf = (v: unknown, test: (item: unknown) => boolean) => Array.isArray(v) && v.every(test)
-const isString = (v: unknown) => typeof v === 'string'
-const hasStrings = (v: unknown, keys: string[]) => isObject(v) && keys.every((k) => isString(v[k]))
+export const isObject = (v: unknown): v is Data => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isListOf = (v: unknown, test: (item: unknown) => boolean) => Array.isArray(v) && v.every(test)
+export const isString = (v: unknown) => typeof v === 'string'
+export const hasStrings = (v: unknown, keys: string[]) => isObject(v) && keys.every((k) => isString(v[k]))
 
 const isResultColumn = (v: unknown): v is ResultColumn => hasStrings(v, ['nodeId', 'name'])
 

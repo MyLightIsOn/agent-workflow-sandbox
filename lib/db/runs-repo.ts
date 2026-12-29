@@ -66,7 +66,7 @@ export function insertRun(
 export function listRuns(
   db: Database.Database,
   options: ListRunsOptions = {}
-): (RunRow & { is_batch: 0 | 1 })[] {
+): (RunRow & { is_batch: 0 | 1; is_compare: 0 | 1 })[] {
   const { status, search, limit = 25, offset = 0 } = options;
   const conditions: string[] = [];
   const params: Record<string, unknown> = { limit, offset };
@@ -81,8 +81,10 @@ export function listRuns(
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  return db.prepare<typeof params, RunRow & { is_batch: 0 | 1 }>(`
-    SELECT *, EXISTS (SELECT 1 FROM batches WHERE batches.run_id = runs.id) AS is_batch
+  return db.prepare<typeof params, RunRow & { is_batch: 0 | 1; is_compare: 0 | 1 }>(`
+    SELECT *,
+      EXISTS (SELECT 1 FROM batches WHERE batches.run_id = runs.id) AS is_batch,
+      EXISTS (SELECT 1 FROM compare_lanes WHERE compare_lanes.run_id = runs.id) AS is_compare
     FROM runs ${where}
     ORDER BY started_at DESC
     LIMIT @limit OFFSET @offset
@@ -165,15 +167,26 @@ export function getRunTrend(
   `).all(limit);
 }
 
+/** A compare run ran its lanes' models, not the ones in its saved workflow */
 export function getModelUsage(db: Database.Database): ModelUsageRow[] {
   return db.prepare<[], ModelUsageRow>(`
-    SELECT
-      json_extract(value, '$.data.model') AS model,
-      COUNT(*) AS count
-    FROM runs, json_each(json_extract(workflow, '$.nodes'))
-    WHERE json_extract(value, '$.type') = 'agent'
-      AND json_extract(value, '$.data.model') IS NOT NULL
+    SELECT model, SUM(count) AS count
+    FROM (
+      SELECT
+        json_extract(value, '$.data.model') AS model,
+        COUNT(*) AS count
+      FROM runs, json_each(json_extract(workflow, '$.nodes'))
+      WHERE json_extract(value, '$.type') = 'agent'
+        AND json_extract(value, '$.data.model') IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM compare_lanes WHERE compare_lanes.run_id = runs.id)
+      GROUP BY model
+      UNION ALL
+      SELECT model, SUM(json_extract(data, '$.agentCount')) AS count
+      FROM compare_lanes
+      GROUP BY model
+    )
     GROUP BY model
+    HAVING SUM(count) > 0
     ORDER BY count DESC
     LIMIT 10
   `).all();

@@ -16,11 +16,10 @@ import React, { useState } from "react";
 import { exportJSON } from "@/lib/exportJSON";
 import { importJSON } from "@/lib/importJSON";
 import { stripRunState } from "@/lib/parseWorkflow";
-import type { ExecutionStatus } from "@/lib/execution/parallel-runner";
-import { runCompare } from '@/lib/execution/compare-runner';
 import { CompareConsole } from '@/components/compare-console';
 import { ObservabilityPanel } from '@/components/observability-panel';
 import { useWorkflowStore } from "@/lib/store/workflow-store";
+import { cancelCompareRun, pauseCompareRun, resumeCompareRun, startCompareRun } from "@/lib/store/compare-run";
 import { WorkflowHistory } from "@/components/workflow-history";
 
 export default function App() {
@@ -29,9 +28,6 @@ export default function App() {
     edges,
     replaceWorkflow,
     errorRecoveryAction,
-    compareControls,
-    setCompareControls,
-    setExecutionStatus,
     setLogs,
     setCurrentError,
     setRunStats,
@@ -65,51 +61,20 @@ export default function App() {
   // Single runs: the store owns the status lifecycle (see `run` in workflow-store)
   const run = () => storeRun();
 
-  const runCompareFn = async () => {
-    if (useWorkflowStore.getState().batchActive) return;
-    // Fresh control objects per run, so cancelling one run can never affect the next
-    const controls = compareProviders.map(() => ({ current: 'running' as ExecutionStatus }));
-    setCompareControls(controls);
-    setExecutionStatus('running');
-    setCompareLogs(compareProviders.map(() => []));
-    setRunStats(null);
-    try {
-      const compareStats = await runCompare(compareProviders, nodes, edges, setCompareLogs, controls);
-      if (controls.every(ref => ref.current !== 'cancelled')) setRunStats(compareStats);
-    } finally {
-      // After a cancel the toolbar is already idle (and may belong to a newer run)
-      if (controls.every(ref => ref.current !== 'cancelled')) {
-        controls.forEach(ref => { ref.current = 'idle'; });
-        setExecutionStatus('idle');
-      }
-    }
-  };
-
+  // Compare runs live in lib/store/compare-run. Only one kind of run is ever
+  // active, and each of these does nothing for the kind that is not.
   const pause = () => {
-    if (compareMode) {
-      compareControls.forEach(ref => { ref.current = 'paused'; });
-      setExecutionStatus('paused');
-    } else {
-      storePause();
-    }
+    pauseCompareRun();
+    storePause();
   };
 
   const resume = () => {
-    if (compareMode) {
-      compareControls.forEach(ref => { ref.current = 'running'; });
-      setExecutionStatus('running');
-    } else {
-      storeResume();
-    }
+    resumeCompareRun();
+    storeResume();
   };
 
   const cancel = () => {
-    if (compareControls.some(ref => ref.current === 'running' || ref.current === 'paused')) {
-      // Each column stops at its next checkpoint; anything it logs after this is dropped
-      compareControls.forEach(ref => { ref.current = 'cancelled'; });
-      setCompareLogs(logs => logs.map(column => [...column, '🛑 Execution cancelled.']));
-      setExecutionStatus('idle');
-    }
+    cancelCompareRun();
     storeCancel();
     setRunStats(null);
     setStatsOpen(false);
@@ -174,7 +139,7 @@ export default function App() {
       <ReactFlowProvider>
         <WorkflowHistory />
         <Header
-          onRun={compareMode ? runCompareFn : run}
+          onRun={compareMode ? startCompareRun : run}
           onPause={pause}
           onResume={resume}
           onCancel={cancel}

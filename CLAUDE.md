@@ -47,7 +47,7 @@ A key from the environment takes priority over one saved in Settings. Placeholde
 
 ### Demo build
 
-A build made with `NEXT_PUBLIC_DEMO=1` is the public, read-only demo: mock mode only, no Settings, Compare, run history or saved templates. `isDemo()` (`lib/demo.ts`) is the one check, and the rules are enforced below the UI, so hiding a control is never the only thing in the way: the store refuses to go live, open Settings or enter Compare, sets a workflow to mock when it is opened and again when it runs, and posts no run; `getApiKey` returns nothing; web search returns labelled sample results; every API route answers 404 through `demoBlocked()` (`lib/demo-guard.ts`) and `getDb` throws. A new API route needs the `demoBlocked()` lines, and a new way to call a model or reach the server needs a rule here and a test in `tests/lib/demo.test.ts`. The welcome dialog and a "Demo" badge in the nav say which site this is. The agent executor also treats every agent as mock, and Ollama's model discovery is skipped. No OpenAI-compatible endpoint is listed or registered in the demo (`listEndpoints` returns nothing), and browser storage is not watched for them. The router and loop executors likewise treat every LLM judge as mock in the demo. Set the variable on the hosted project only, at build time (it is inlined, so setting it only at run time gives a full UI over blocked routes), and never together with a provider key: `next.config.ts` stops such a build (`demoBuildProblems` in `lib/demo-build-check.ts`), because a `NEXT_PUBLIC_` key is in the bundle whether or not the app uses it.
+A build made with `NEXT_PUBLIC_DEMO=1` is the public, read-only demo: mock mode only, no Settings, Compare, run history or saved templates. `isDemo()` (`lib/demo.ts`) is the one check, and the rules are enforced below the UI, so hiding a control is never the only thing in the way: the store refuses to go live, open Settings or enter Compare, sets a workflow to mock when it is opened and again when it runs, and posts no run; `getApiKey` returns nothing; web search returns labelled sample results; every API route answers 404 through `demoBlocked()` (`lib/demo-guard.ts`) and `getDb` throws. The rating bar, the ratings download (`lib/annotation/api.ts`), the copy of old ratings (`lib/annotation/copy-local.ts`) and the compare save (`lib/store/compare-run.ts`) make no request, and the four routes for ratings and the preferred lane answer 404 like the rest. A new API route needs the `demoBlocked()` lines, and a new way to call a model or reach the server needs a rule here and a test in `tests/lib/demo.test.ts`. The welcome dialog and a "Demo" badge in the nav say which site this is. The agent executor also treats every agent as mock, and Ollama's model discovery is skipped. No OpenAI-compatible endpoint is listed or registered in the demo (`listEndpoints` returns nothing), and browser storage is not watched for them. The router and loop executors likewise treat every LLM judge as mock in the demo. Set the variable on the hosted project only, at build time (it is inlined, so setting it only at run time gives a full UI over blocked routes), and never together with a provider key: `next.config.ts` stops such a build (`demoBuildProblems` in `lib/demo-build-check.ts`), because a `NEXT_PUBLIC_` key is in the bundle whether or not the app uses it.
 
 `better-sqlite3` is a native module, so pnpm has to be allowed to run its install script: `allowBuilds` in `pnpm-workspace.yaml` for pnpm 11 and later (which stops an install over a build script that is neither allowed nor denied there), `pnpm.onlyBuiltDependencies` in `package.json` for older versions. The build is tied to the Node version: the project uses Node 24 (`.nvmrc`, which CI reads), and after switching Node versions run `pnpm rebuild better-sqlite3` or the API routes fail with `ERR_DLOPEN_FAILED`.
 
@@ -94,7 +94,8 @@ Each node type has its own data structure in `types/`:
 - `types/human-review.ts` - HumanReviewData (name, instructions, mode, multiReview settings)
 - `types/output.ts` - OutputData (name, preview)
 - `types/run.ts` - StoredRun, StoredRunOutput (run history persistence)
-- `types/annotation.ts` - Annotation (thumbs, rating, notes, runId, provider)
+- `types/annotation.ts` - Annotation: a rating as it was kept in `localStorage`, read only to copy it to the database
+- `types/compare-run.ts` - CompareLane, LaneOutput, Rating, RatingPatch, `WHOLE_RUN` (saved compare runs and ratings)
 - `types/stats.ts` - NodeStats, RunStats (observability). `RunStats.nodes` has one entry per execution, so a node in a loop appears once per pass; `groupNodeStats` (`lib/stats/group-node-stats.ts`) folds them into one row per node for display. `totalLatencyMs` is the elapsed time of the run, and `waitingMs` is the part of it spent paused or at the error panel (History durations leave it out)
 
 All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling.
@@ -127,6 +128,12 @@ The app also uses React Flow's built-in state management for viewport interactio
 
 `lib/batch/` runs a workflow once per CSV row: `csv.ts`, `columns.ts` (a column fills the Prompt node of the same name), `run-row.ts` / `batch-runner.ts`, `estimate.ts`, `plan.ts` (what the setup dialog and `start()` both check) and `export-csv.ts`. Each row is one `runParallel` call with `errorPolicy: 'skip'`, `reviewPolicy: 'hold'` (the run ends before a Human Review node; it never auto-approves), its own `globalMemory` and `unpaced: true`. `lib/store/batch-store.ts` owns the lifecycle: it works from a snapshot of the graph, sets `batchActive` in the workflow store (which blocks Run and Compare), stops on `onWorkflowReplaced`, and saves to History as it goes (`POST /api/runs` with `batch`, one `POST /api/runs/[id]/rows` per row, then `PATCH`). Batches live in the `batches` and `batch_rows` tables. The demo runs no batches.
 
+### Compare runs in History
+
+`lib/store/compare-run.ts` owns the compare lifecycle (`startCompareRun`, `pauseCompareRun`, `resumeCompareRun`, `cancelCompareRun`). A finished run is posted to `POST /api/runs` with `compare.lanes` (built by `lib/compare/build-save.ts`) from the graph as it was at the start: one `runs` row plus one `compare_lanes` row per model (`lib/db/compare-repo.ts`). A cancelled run, or one stopped because the workflow was replaced, is not saved, and the demo saves none. `components/history/compare-lanes.tsx` shows a saved run (`lib/compare/lane-output.ts` picks the outputs); `PUT /api/runs/[id]/preferred` marks at most one lane.
+
+Ratings are in the `ratings` table (`lib/db/ratings-repo.ts`), keyed by run and lane, with `-1` (`WHOLE_RUN`) for the whole run: a compare run is rated only by lane, single and batch runs only as a whole (`laneAllowed` in `lib/compare/validate.ts`, which also checks lanes and ratings from a request or file). The rating bar saves through `lib/annotation/api.ts`, timed by `lib/annotation/saver.ts` (thumbs and stars at once, notes after 500 ms). Run export and import carry lanes and ratings. Whole-run ratings left in `localStorage` are copied to the server once, when History is opened (`lib/annotation/copy-local.ts`, `POST /api/ratings/import`); the browser copy stays. "Top models used" counts a compare run's lane models, not those in its saved workflow (`getModelUsage`).
+
 ### Component Organization
 
 ```
@@ -136,7 +143,8 @@ app/
   history/page.tsx      # Run history page (StatsBar, TrendCharts, RunTable, RunDetailDrawer)
   templates/page.tsx    # Template gallery (built-in + user-saved templates)
   docs/[slug]/page.tsx  # User guide, rendered from the markdown files in docs/guide/
-  api/runs/             # Run CRUD + stats + export/import API routes
+  api/runs/             # Run CRUD + stats + export/import API routes, ratings and preferred lane of a run
+  api/ratings/          # All ratings (GET) and the import of old ones
   api/templates/        # Template CRUD API routes
 
 components/
@@ -158,8 +166,8 @@ components/
   model-picker.tsx      # Model field with suggestions; any ID can be typed (agent, judges, Compare, endpoint cards)
   error-dialog.tsx      # Error recovery dialog (Retry, Skip, Abort)
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
-  annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer
-  history/              # StatsBar, TrendCharts, RunTable, RunDetailDrawer
+  annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer (one per lane for a compare run)
+  history/              # StatsBar, TrendCharts, RunTable, RunDetailDrawer, CompareLanes
   nav/                  # Top nav bar (Editor | History | Templates | Docs)
   docs/                 # Markdown renderer for the user guide
   templates/            # TemplateCard, SaveTemplateModal
@@ -190,9 +198,10 @@ lib/
     default-model.ts    # Which model templates and new agents start with
   settings/             # Endpoint card logic (endpoint-form.ts) and saving (save-endpoints.ts)
   tools/                # Tool dispatch (web-search, http, code-exec, database)
-  db/                   # SQLite via better-sqlite3 (runs-repo, templates-repo, getDb/migrate)
+  db/                   # SQLite via better-sqlite3 (runs-repo, batch-repo, compare-repo, ratings-repo, templates-repo, getDb/migrate)
   store/
     workflow-store.ts   # Zustand store (primary app state)
+    compare-run.ts      # Compare run lifecycle and saving (see "Compare runs in History")
     workflow-persistence.ts  # Autosave and restore of the canvas; open / new / rename / delete
     persistence-instance.ts  # The page's one persistence instance
     workflow-history.ts # Undo and redo of graph edits
@@ -207,7 +216,8 @@ lib/
     built-in.ts         # BUILT_IN_TEMPLATES static array (11 entries)
   storage/              # API keys and endpoints (localStorage), saved workflows (IndexedDB), stash for a closing tab
   docs/                 # GUIDES list, guide file loader, link and heading-id helpers
-  annotation/           # Annotation storage (localStorage) and CSV/JSON export
+  annotation/           # Ratings: API calls, save timing, CSV/JSON export, one-time copy from localStorage
+  compare/              # Saved compare runs: what is stored, validation, what the drawer shows
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
   batch/                # Dataset runs (see "Batch runs")
   press.ts              # Tells when a mouse press is over, for a field that commits on blur
@@ -556,7 +566,7 @@ SQLite-backed run history and observability. Key features:
 - **History page** (`/history`): StatsBar, TrendCharts (recharts), RunTable with search/filter/pagination, RunDetailDrawer
 - **Run export/import**: JSON round-trip for sharing runs
 - **ObservabilityPanel**: Per-node timing, token counts, cost per provider (shown via Stats toolbar button)
-- **AnnotationBar**: 👍/👎, 1–5 stars, freetext notes on a run, in the History drawer — persisted to localStorage, CSV export
+- **AnnotationBar**: 👍/👎, 1–5 stars, freetext notes on a run or compare lane, in the History drawer — saved in SQLite, CSV export
 
 ### Phase 4 (Templates) - Complete ✅
 Workflow template system. Key features:
@@ -581,4 +591,4 @@ Workflow template system. Key features:
 - Streaming uses AsyncIterableIterator for memory-efficient token processing
 - Cost tracking uses token counts and pricing table (`lib/providers/pricing.ts`)
 - Independent nodes at the same DAG level execute in parallel (`Promise.allSettled` per level)
-- Compare mode runs the same workflow against N providers concurrently (`runCompare` in `lib/execution/compare-runner.ts`)
+- Compare mode runs the same workflow against N providers concurrently (`runCompare` in `lib/execution/compare-runner.ts`); finished runs are saved to History (see "Compare runs in History")

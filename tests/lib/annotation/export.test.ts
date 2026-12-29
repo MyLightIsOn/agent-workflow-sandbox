@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { exportAnnotationsJson, exportAnnotationsCsv } from '@/lib/annotation/export'
-import type { Annotation } from '@/types'
+import type { Rating } from '@/types/compare-run'
 
-const sample: Annotation[] = [
+type Row = Rating & { model: string | null }
+
+const sample: Row[] = [
   {
     id: 'id-1',
     runId: 'run-1',
-    provider: 'anthropic/claude-sonnet-4',
+    lane: 1,
+    model: 'openai/gpt-6-luna',
     thumbs: true,
     rating: 5,
     notes: 'Great output',
@@ -16,7 +19,8 @@ const sample: Annotation[] = [
   {
     id: 'id-2',
     runId: 'run-1',
-    provider: null,
+    lane: -1,
+    model: null,
     thumbs: null,
     rating: null,
     notes: '',
@@ -35,28 +39,34 @@ describe('exportAnnotationsJson', () => {
 })
 
 describe('exportAnnotationsCsv', () => {
-  it('includes a header row and one data row per annotation', () => {
-    const csv = exportAnnotationsCsv(sample)
-    const lines = csv.trim().split('\n')
+  it('includes a header row and one data row per rating', () => {
+    const lines = exportAnnotationsCsv(sample).split('\n')
     expect(lines).toHaveLength(3)  // header + 2 data rows
-    expect(lines[0]).toContain('runId')
-    expect(lines[0]).toContain('provider')
-    expect(lines[0]).toContain('thumbs')
-    expect(lines[0]).toContain('rating')
-    expect(lines[0]).toContain('notes')
+    expect(lines[0]).toBe('id,runId,lane,provider,thumbs,rating,notes,createdAt,updatedAt')
+  })
+
+  it('gives a lane row its lane and model', () => {
+    const lines = exportAnnotationsCsv(sample).split('\n')
+    expect(lines[1]).toBe(
+      'id-1,run-1,1,openai/gpt-6-luna,true,5,Great output,2026-04-02T10:00:00.000Z,2026-04-02T10:01:00.000Z',
+    )
+  })
+
+  it('writes lane 0 as 0', () => {
+    const lines = exportAnnotationsCsv([{ ...sample[0], lane: 0 }]).split('\n')
+    expect(lines[1]).toMatch(/^id-1,run-1,0,/)
   })
 
   it('escapes commas in notes with double-quotes', () => {
-    const withComma: Annotation[] = [
+    const withComma: Row[] = [
       { ...sample[0], notes: 'Good, but verbose' },
     ]
     const csv = exportAnnotationsCsv(withComma)
     expect(csv).toContain('"Good, but verbose"')
   })
 
-  it('renders null provider as empty string', () => {
-    const csv = exportAnnotationsCsv([sample[1]])
-    const lines = csv.trim().split('\n')
-    expect(lines[1]).toMatch(/^id-2,run-1,,/)
+  it('leaves lane and provider empty for a whole-run rating', () => {
+    const lines = exportAnnotationsCsv([sample[1]]).split('\n')
+    expect(lines[1]).toMatch(/^id-2,run-1,,,/)
   })
 })

@@ -345,7 +345,7 @@ describe('compare mode', () => {
       columns = typeof updater === 'function' ? updater(columns) : updater;
     };
 
-    const stats = await runCompare(
+    const lanes = await runCompare(
       [
         { model: 'fake/good', displayName: 'Good', isLocked: false },
         { model: 'fake/bad', displayName: 'Bad', isLocked: false },
@@ -360,8 +360,8 @@ describe('compare mode', () => {
     expect(columns[0].some(l => l.includes('Waiting for response'))).toBe(false);
     expect(columns[1].some(l => l.includes('model exploded'))).toBe(true);
     expect(columns[1].at(-1)).toContain('Done');
-    expect(stats[0].nodes.every(n => n.status === 'completed')).toBe(true);
-    expect(stats[1].nodes.find(n => n.nodeId === 'a')?.status).toBe('error');
+    expect(lanes[0].stats.nodes.every(n => n.status === 'completed')).toBe(true);
+    expect(lanes[1].stats.nodes.find(n => n.nodeId === 'a')?.status).toBe('error');
   });
 });
 
