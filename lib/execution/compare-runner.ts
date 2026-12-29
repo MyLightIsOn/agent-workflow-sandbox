@@ -21,7 +21,7 @@ export interface LaneRun {
   stats: RunStats
   /** Last output of each node that produced one, in the order of the workflow's nodes */
   outputs: LaneOutput[]
-  /** The message, when the run itself failed (a node that failed is in `stats`) */
+  /** The message, when the run itself failed or was given up on (a node that failed is in `stats`) */
   error?: string
 }
 
@@ -87,6 +87,9 @@ export async function runCompare(
       // A node in a loop completes once per pass: the last output replaces the others
       const outputs = new Map<string, string>();
       engine.emitter.on('node:complete', (e) => { outputs.set(e.nodeId, e.output); });
+      // The runner gave up (e.g. a runaway loop) without throwing
+      let error: string | undefined;
+      engine.emitter.on('execution:error', (e) => { error ??= e.message; });
       const { stats } = await runParallel(
         nodes,
         edges,
@@ -101,6 +104,7 @@ export async function runCompare(
           nodeType: n.type ?? 'unknown',
           output: outputs.get(n.id)!,
         })),
+        error,
       };
     })
   )

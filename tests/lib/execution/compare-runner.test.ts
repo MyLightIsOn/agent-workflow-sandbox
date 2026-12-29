@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { Edge } from '@xyflow/react';
 import type { TypedNode } from '@/types';
 import { runCompare, type CompareProvider } from '@/lib/execution/compare-runner';
@@ -15,6 +15,8 @@ const run = (providers: CompareProvider[], nodes: TypedNode[], edges: Edge[], se
   runCompare(providers, nodes, edges, setCompareLogs, providers.map(() => ({ current: 'running' as const })));
 
 describe('runCompare', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it("collects each lane's node outputs", async () => {
     // Listed out of running order: the outputs follow the list
     const lanes = await run(
@@ -79,5 +81,21 @@ describe('runCompare', () => {
       outputs: [],
       error: 'boom',
     }]);
+  });
+
+  it('reports a lane the runner gave up on, and keeps what it had done', async () => {
+    // A loop that outlasts the runner's limit on waves; the clock skips the pause between them
+    vi.useFakeTimers();
+    const running = run(
+      [provider('openai/gpt-6-luna')],
+      [node('p', 'prompt', { text: 'draft' }), node('loop', 'loop', { maxIterations: 5000 }), node('body', 'prompt', { text: 'again' })],
+      [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 'loop')],
+    );
+    await vi.runAllTimersAsync();
+    const [lane] = await running;
+
+    expect(lane.error).toBe('Global iteration limit exceeded');
+    expect(lane.stats.nodes.length).toBeGreaterThan(900);
+    expect(lane.outputs.find(o => o.nodeId === 'body')?.output).toBe('again');
   });
 });
