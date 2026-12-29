@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { ResultsTable } from '@/components/batch/results-table';
 import { downloadBatchCsv } from '@/lib/batch/export-csv';
+import { WHOLE_RUN, type CompareLane, type Rating } from '@/types/compare-run';
 import type { ResultColumn, RowResult } from '@/lib/batch/types';
 
 interface RunOutput {
@@ -29,6 +30,8 @@ interface RunDetail {
   workflow: string; // JSON string from DB
   outputs: RunOutput[];
   batch: { columns: string[]; resultColumns: ResultColumn[]; rows: RowResult[] } | null;
+  compare: { lanes: CompareLane[] } | null;
+  ratings: Rating[];
 }
 
 interface RunDetailDrawerProps {
@@ -153,11 +156,18 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
                 <dd className="text-foreground/80">{run.node_count ?? '—'}</dd>
               </dl>
 
-              {/* Rating and notes (kept in this browser) */}
-              <div>
-                <div className="eyebrow mb-2">Your rating</div>
-                <AnnotationBar runId={run.id} provider={null} showDownload />
-              </div>
+              {/* Rating and notes. A compare run is rated lane by lane, not as a whole */}
+              {!run.compare && (
+                <div>
+                  <div className="eyebrow mb-2">Your rating</div>
+                  <AnnotationBar
+                    runId={run.id}
+                    lane={WHOLE_RUN}
+                    initial={run.ratings.find((r) => r.lane === WHOLE_RUN) ?? null}
+                    showDownload
+                  />
+                </div>
+              )}
 
               {/* Actions */}
               <div className="flex gap-3">

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Edge } from '@xyflow/react';
 import type { TypedNode } from '@/types';
 import { isDemo } from '@/lib/demo';
+import { saveRating, fetchAllRatings } from '@/lib/annotation/api';
 import { useWorkflowStore, initialWorkflowState, modelCallMode, setLiveWarningDismissed } from '@/lib/store/workflow-store';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { braveSearchTool } from '@/lib/tools/web-search/brave';
@@ -245,6 +246,12 @@ describe('the demo: below the store', () => {
 
     expect(listen.mock.calls.map(([type]) => type)).not.toContain('storage');
     expect(index.getProvider('demo-endpoint')).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('neither saves nor fetches ratings', async () => {
+    await expect(saveRating('run-1', -1, { rating: 3 })).rejects.toThrow('demo');
+    expect(await fetchAllRatings()).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
   });
 

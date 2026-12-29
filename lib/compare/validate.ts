@@ -4,7 +4,7 @@ import { hasStrings, isListOf, isObject, isString } from '@/lib/batch/validate'
 import type { CompareLane, Rating, RatingPatch } from '@/types/compare-run'
 import { WHOLE_RUN } from '@/types/compare-run'
 
-const MAX_NOTES = 10000
+export const MAX_NOTES = 10000
 
 const isThumbs = (v: unknown) => v === null || typeof v === 'boolean'
 const isStars = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5)

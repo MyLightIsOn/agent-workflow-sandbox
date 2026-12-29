@@ -6,6 +6,7 @@ import { RunTable } from '@/components/history/run-table';
 import { RunDetailDrawer } from '@/components/history/run-detail-drawer';
 import { ImportButton } from '@/components/history/import-button';
 import { isDemo, REPO_URL } from '@/lib/demo';
+import { copyLocalRatings } from '@/lib/annotation/copy-local';
 
 interface StatsResponse {
   total: number;
@@ -67,6 +68,11 @@ function History() {
   useEffect(() => {
     fetchStats();
   }, [fetchStats]);
+
+  // Ratings given before they were kept in the database
+  useEffect(() => {
+    copyLocalRatings().catch(console.error);
+  }, []);
 
   const handleImported = () => {
     fetchStats();
