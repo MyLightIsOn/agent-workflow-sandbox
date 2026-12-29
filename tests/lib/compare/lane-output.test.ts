@@ -6,7 +6,7 @@ const output = (nodeId: string, nodeType: string): LaneOutput => ({
   nodeId, nodeName: `Name of ${nodeId}`, nodeType, output: `text of ${nodeId}`,
 })
 const lane = (index: number, outputs: LaneOutput[]): CompareLane => ({
-  index, model: 'openai/gpt-6-luna', displayName: 'Luna', status: 'completed', live: false,
+  index, model: 'openai/gpt-6-luna', displayName: 'Luna', status: 'completed', mode: 'mock',
   latencyMs: 5, promptTokens: 1, completionTokens: 2, costUsd: 0.1, agentCount: 1, preferred: false,
   outputs,
 })

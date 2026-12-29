@@ -8,13 +8,19 @@ export interface LaneOutput {
   output: string
 }
 
+/**
+ * What the run's model calls (agents and LLM judges) were set to: all mock, some of each, or all
+ * live. It is the same for every lane of a run
+ */
+export type LaneMode = 'mock' | 'part-mock' | 'live'
+
 export interface CompareLane {
   index: number
   model: string            // "provider/model-id"
   displayName: string
   status: 'completed' | 'error'
   error?: string
-  live: boolean
+  mode: LaneMode
   latencyMs: number        // without time paused
   promptTokens: number
   completionTokens: number

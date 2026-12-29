@@ -57,7 +57,7 @@ describe('buildCompareSave', () => {
     const body = build({ lanes: [lane({ promptTokens: 7, completionTokens: 3 }, { outputs }), lane()] })
     expect(body.compare.lanes[0]).toEqual({
       index: 0, model: 'openai/gpt-6-luna', displayName: 'GPT-6 Luna', status: 'completed', error: undefined,
-      live: false, latencyMs: 0, promptTokens: 7, completionTokens: 3, costUsd: 0, agentCount: 2, preferred: false, outputs,
+      mode: 'mock', latencyMs: 0, promptTokens: 7, completionTokens: 3, costUsd: 0, agentCount: 2, preferred: false, outputs,
     })
     expect(body.compare.lanes[1]).toMatchObject({ index: 1, model: 'local/org/model', displayName: 'org/model', preferred: false })
   })
@@ -80,12 +80,28 @@ describe('buildCompareSave', () => {
     expect(body.status).toBe('error')
   })
 
-  it('is live when some agent is', () => {
-    expect(build().compare.lanes.map((l) => l.live)).toEqual([false, false])
+  it('counts every agent, whatever its mode', () => {
     const nodes = [...graph(), node('c', 'agent', { mode: 'live' })]
-    const { lanes } = build({ nodes }).compare
-    expect(lanes.map((l) => l.live)).toEqual([true, true])
-    expect(lanes.map((l) => l.agentCount)).toEqual([3, 3])
+    expect(build({ nodes }).compare.lanes.map((l) => l.agentCount)).toEqual([3, 3])
+  })
+
+  const liveAgent = node('a', 'agent', { mode: 'live' })
+  const mockAgent = node('b', 'agent', { mode: 'mock' })
+  const judge = (judgeMode?: string) => node('r', 'router', { strategy: 'llm-judge', judgeMode })
+  const loopJudge = (mode: string) => node('l', 'loop', { breakCondition: { type: 'llm-judge', mode } })
+
+  it.each([
+    ['mock', 'every agent is mock', graph()],
+    ['mock', 'nothing calls a model', [node('p', 'prompt'), node('r', 'router', { strategy: 'keyword' })]],
+    ['live', 'every agent is live', [node('p', 'prompt'), liveAgent]],
+    ['live', 'live agents have a live judge', [liveAgent, judge('live'), loopJudge('live')]],
+    ['part-mock', 'one agent is live and one mock', [liveAgent, mockAgent]],
+    ['part-mock', 'mock agents have a live router judge', [mockAgent, judge('live')]],
+    ['part-mock', 'mock agents have a judge saved without a mode', [mockAgent, judge()]],
+    ['part-mock', 'mock agents have a live loop judge', [mockAgent, loopJudge('live')]],
+    ['part-mock', 'a live agent has a mock judge', [liveAgent, judge('mock')]],
+  ])('is %s when %s', (mode, _why, nodes) => {
+    expect(build({ nodes }).compare.lanes.map((l) => l.mode)).toEqual([mode, mode])
   })
 
   it('stores the workflow without what a run left on it', () => {

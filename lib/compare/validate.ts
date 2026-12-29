@@ -1,7 +1,7 @@
 /** Checks compare lanes and ratings that come from a request or a file before they are stored */
 
 import { hasStrings, isListOf, isObject, isString } from '@/lib/batch/validate'
-import type { CompareLane, Rating, RatingPatch } from '@/types/compare-run'
+import type { CompareLane, LaneMode, Rating, RatingPatch } from '@/types/compare-run'
 import { WHOLE_RUN } from '@/types/compare-run'
 
 export const MAX_NOTES = 10000
@@ -10,13 +10,22 @@ const isThumbs = (v: unknown) => v === null || typeof v === 'boolean'
 const isStars = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5)
 const isNotes = (v: unknown) => typeof v === 'string' && v.length <= MAX_NOTES
 
+const isLaneMode = (v: unknown): v is LaneMode => v === 'mock' || v === 'part-mock' || v === 'live'
+
+/** A lane saved before `mode` existed has `live` instead: whether any agent was live */
+export function laneMode(lane: { mode?: unknown; live?: unknown }): LaneMode {
+  if (isLaneMode(lane.mode)) return lane.mode
+  return lane.live === true ? 'live' : 'mock'
+}
+
+/** Takes a lane with `mode`, or with the older `live`, which `getLanes` turns into a mode */
 function isCompareLane(v: unknown): v is CompareLane {
   return isObject(v)
     && Number.isInteger(v.index)
     && hasStrings(v, ['model', 'displayName'])
     && (v.status === 'completed' || v.status === 'error')
     && (v.error === undefined || isString(v.error))
-    && typeof v.live === 'boolean'
+    && (isLaneMode(v.mode) || (v.mode === undefined && typeof v.live === 'boolean'))
     && typeof v.preferred === 'boolean'
     && [v.latencyMs, v.promptTokens, v.completionTokens, v.costUsd].every((n) => Number.isFinite(n))
     && Number.isInteger(v.agentCount) && (v.agentCount as number) >= 0

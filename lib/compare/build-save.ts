@@ -5,7 +5,7 @@ import type { CompareProvider, LaneRun } from '@/lib/execution/compare-runner'
 import { stripRunState } from '@/lib/parseWorkflow'
 import { hasFailedNodes, modelCallMode } from '@/lib/store/workflow-store'
 import type { RunStats, TypedNode } from '@/types'
-import type { CompareLane } from '@/types/compare-run'
+import type { CompareLane, LaneMode } from '@/types/compare-run'
 import type { CreateRunBody } from '@/types/run'
 
 /** Message of the first node whose last attempt failed: one that succeeded on a later pass did not fail */
@@ -26,7 +26,9 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
   lanes: LaneRun[]
 }): CreateRunBody & { compare: { lanes: CompareLane[] } } {
   const agents = nodes.filter((node) => node.type === 'agent')
-  const live = agents.some((node) => modelCallMode(node) === 'live')
+  // Agents and LLM judges. A judge keeps its own model in every lane, but it is still a model call
+  const calls = nodes.map(modelCallMode).filter((mode) => mode !== null)
+  const mode: LaneMode = !calls.includes('live') ? 'mock' : calls.includes('mock') ? 'part-mock' : 'live'
 
   const lanes = runs.map(({ stats, outputs, error }, index): CompareLane => ({
     index,
@@ -34,7 +36,7 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
     displayName: providers[index].displayName,
     status: error !== undefined || hasFailedNodes(stats) ? 'error' : 'completed',
     error: error ?? firstFailure(stats),
-    live,
+    mode,
     latencyMs: stats.totalLatencyMs - (stats.waitingMs ?? 0),
     promptTokens: stats.promptTokens,
     completionTokens: stats.completionTokens,

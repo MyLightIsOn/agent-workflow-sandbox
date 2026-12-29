@@ -3,7 +3,7 @@ import { isCompareLanes, isRatingPatch, isRatings, laneAllowed } from '@/lib/com
 import type { CompareLane, Rating } from '@/types/compare-run'
 
 const lane = (index: number, patch: Partial<Record<keyof CompareLane, unknown>> = {}) => ({
-  index, model: 'openai/gpt-6-luna', displayName: 'Luna', status: 'completed', live: false,
+  index, model: 'openai/gpt-6-luna', displayName: 'Luna', status: 'completed', mode: 'mock',
   latencyMs: 5, promptTokens: 1, completionTokens: 2, costUsd: 0.1, agentCount: 1, preferred: false,
   outputs: [{ nodeId: 'r', nodeName: 'Answer', nodeType: 'output', output: 'text' }],
   ...patch,
@@ -24,6 +24,11 @@ describe('isCompareLanes', () => {
     expect(isCompareLanes([lane(1, { status: 'error', error: 'no key' }), lane(0, { preferred: true })])).toBe(true)
   })
 
+  it('takes each mode, and a lane saved with the older live flag', () => {
+    expect(isCompareLanes([lane(0, { mode: 'part-mock' }), lane(1, { mode: 'live' })])).toBe(true)
+    expect(isCompareLanes([{ ...lane(0, { mode: undefined }), live: true }])).toBe(true)
+  })
+
   it.each([
     ['is not a list', { lanes: two }],
     ['is empty', []],
@@ -38,7 +43,9 @@ describe('isCompareLanes', () => {
     ['has a token count that is a string', [lane(0, { promptTokens: '1' })]],
     ['has a negative agent count', [lane(0, { agentCount: -1 })]],
     ['has a fractional agent count', [lane(0, { agentCount: 1.5 })]],
-    ['has live that is not a boolean', [lane(0, { live: 'no' })]],
+    ['has a mode that is not one of the three', [lane(0, { mode: 'mixed' })]],
+    ['has neither a mode nor the older live flag', [lane(0, { mode: undefined })]],
+    ['has an older live flag that is not a boolean', [{ ...lane(0, { mode: undefined }), live: 'no' }]],
     ['has no preferred flag', [lane(0, { preferred: undefined })]],
     ['has an error that is not a string', [lane(0, { error: 3 })]],
     ['has a lane without a model', [lane(0, { model: undefined })]],

@@ -39,7 +39,7 @@ const makeOutput = (overrides: Partial<Omit<RunOutputRow, 'run_id'>> = {}): Omit
 });
 
 const makeLane = (index: number, model: string, agentCount = 1): CompareLane => ({
-  index, model, displayName: model, status: 'completed', live: false, latencyMs: 0,
+  index, model, displayName: model, status: 'completed', mode: 'mock', latencyMs: 0,
   promptTokens: 0, completionTokens: 0, costUsd: 0, agentCount, preferred: false, outputs: [],
 });
 

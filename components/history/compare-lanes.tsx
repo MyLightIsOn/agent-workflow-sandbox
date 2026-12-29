@@ -170,8 +170,13 @@ function LaneColumn({ lane, label, shownNodeId, text, preferred, preferredDisabl
       <div>
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground" title={lane.displayName}>{lane.displayName}</span>
-          {!lane.live && (
-            <span className="shrink-0 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info">mock</span>
+          {lane.mode !== 'live' && (
+            <span
+              className="shrink-0 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info"
+              title={lane.mode === 'mock' ? 'No model was called' : 'Some agents or judges were in mock mode'}
+            >
+              {lane.mode === 'mock' ? 'mock' : 'part mock'}
+            </span>
           )}
         </div>
         <div className="truncate font-mono text-xs text-muted-foreground" title={lane.model}>{lane.model}</div>

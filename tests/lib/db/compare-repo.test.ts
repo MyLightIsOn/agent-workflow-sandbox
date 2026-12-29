@@ -11,7 +11,7 @@ const run = (id: string): RunRow => ({
   total_cost: null, node_count: 2, workflow: '{"nodes":[],"edges":[]}',
 })
 const lane = (index: number, patch: Partial<CompareLane> = {}): CompareLane => ({
-  index, model: 'openai/gpt-6-luna', displayName: 'Luna', status: 'completed', live: false,
+  index, model: 'openai/gpt-6-luna', displayName: 'Luna', status: 'completed', mode: 'mock',
   latencyMs: 10, promptTokens: 3, completionTokens: 4, costUsd: 0.1, agentCount: 1, preferred: false,
   outputs: [{ nodeId: 'a', nodeName: 'Agent', nodeType: 'agent', output: `out ${index}` }],
   ...patch,
@@ -35,6 +35,15 @@ describe('compare repo', () => {
   it('keeps two lanes with the same model apart', () => {
     insertLanes(db, 'c', [lane(0), lane(1)])
     expect(getLanes(db, 'c')).toEqual([lane(0), lane(1)])
+  })
+
+  it('reads a lane saved with the older live flag as live or mock', () => {
+    const old = (index: number, live: boolean) => {
+      const { mode: _mode, ...rest } = lane(index)
+      return { ...rest, live } as unknown as CompareLane
+    }
+    insertLanes(db, 'c', [old(0, true), old(1, false)])
+    expect(getLanes(db, 'c')).toEqual([lane(0, { mode: 'live' }), lane(1, { mode: 'mock' })])
   })
 
   it('is null for a run with no lanes', () => {

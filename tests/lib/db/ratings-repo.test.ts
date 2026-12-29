@@ -80,7 +80,7 @@ describe('ratings repo', () => {
 
   it("listRatings gives the lane's model", () => {
     insertLanes(db, 'r', [{
-      index: 0, model: 'google/gemini-3.5-flash-lite', displayName: 'Flash', status: 'completed', live: false,
+      index: 0, model: 'google/gemini-3.5-flash-lite', displayName: 'Flash', status: 'completed', mode: 'mock',
       latencyMs: 0, promptTokens: 0, completionTokens: 0, costUsd: 0, agentCount: 1, preferred: false, outputs: [],
     }])
     upsertRating(db, 'r', 0, { rating: 3 })

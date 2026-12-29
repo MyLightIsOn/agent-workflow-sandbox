@@ -34,7 +34,7 @@ const run = (id: string) => ({
   workflow: { nodes: [], edges: [] }, outputs: [],
 })
 const lane = (index: number): CompareLane => ({
-  index, model: `openai/m${index}`, displayName: `M${index}`, status: 'completed', live: false,
+  index, model: `openai/m${index}`, displayName: `M${index}`, status: 'completed', mode: 'mock',
   latencyMs: 5, promptTokens: 1, completionTokens: 2, costUsd: 0.1, agentCount: 1, preferred: false,
   outputs: [{ nodeId: 'r', nodeName: 'Answer', nodeType: 'output', output: 'text' }],
 })

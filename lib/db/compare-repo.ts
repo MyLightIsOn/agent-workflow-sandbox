@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { CompareLane } from '@/types/compare-run';
+import { laneMode } from '@/lib/compare/validate';
 
 export function insertLanes(db: Database.Database, runId: string, lanes: CompareLane[]): void {
   const stmt = db.prepare('INSERT INTO compare_lanes (run_id, lane_index, model, preferred, data) VALUES (?, ?, ?, ?, ?)');
@@ -16,7 +17,10 @@ export function getLanes(db: Database.Database, runId: string): CompareLane[] | 
     'SELECT data, preferred FROM compare_lanes WHERE run_id = ? ORDER BY lane_index'
   ).all(runId);
   if (rows.length === 0) return null;
-  return rows.map((r) => ({ ...JSON.parse(r.data), preferred: r.preferred === 1 }));
+  return rows.map((r) => {
+    const { live, ...lane } = JSON.parse(r.data);
+    return { ...lane, mode: laneMode({ mode: lane.mode, live }), preferred: r.preferred === 1 };
+  });
 }
 
 /** Marks one lane as the preferred one, or none with null. False if the run has no such lane */

@@ -24,7 +24,7 @@ A run is `completed`, `error` (a node failed, even if it was skipped) or `cancel
 
 A [Compare Mode](compare.md) run has a `compare` badge in the table. **View** shows one column for each lane:
 
-- The model, and a `mock` badge if no agent in the run was live
+- The model, and a badge for what the run's agents and LLM judges were set to: `mock` if none was live, `part mock` if some were live and some mock, and no badge if all were live. A `part mock` lane can have a cost, and part of its output is scripted
 - Status, cost and duration, and the error message if the lane failed
 - The output of the Result node. If more than one Result node ran, pick which to show above the columns. If none ran, for example because the workflow has none, every column shows the same other node: the last one with an output in the first lane that has any, in the order the nodes were added to the workflow
 - **Other outputs**, closed until you open it, with what the other nodes put out
