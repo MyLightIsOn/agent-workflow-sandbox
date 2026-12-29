@@ -10,9 +10,9 @@ Runs are saved automatically. A [batch run](batch-runs.md) is one entry that ope
 
 - Totals: number of runs, success rate, total cost, average duration
 - Charts of cost over time, status breakdown and most-used models
-- A table of runs with search by name and a status filter
+- A table of runs with search by name and a status filter. A batch run has a `batch` badge next to its name and a compare run a `compare` badge
 
-![The History page with totals, three charts and the table of runs](images/history.png)
+![The History page with totals, three charts and the table of runs, where two runs have a compare badge and one a batch badge](images/history.png)
 
 A run is `completed`, `error` (a node failed, even if it was skipped) or `cancelled`. A compare run is `error` if any of its lanes is, and a cancelled one is not saved.
 
@@ -22,18 +22,45 @@ A run is `completed`, `error` (a node failed, even if it was skipped) or `cancel
 
 ## Compare runs
 
-A [Compare Mode](compare.md) run has a `compare` badge in the table. **View** shows one column for each lane:
+A finished [Compare Mode](compare.md) run is saved as one entry with a `compare` badge in the table. **View** shows one column for each lane, in the order of the model pills when the run started:
 
-- The model, and a badge for what the run's agents and LLM judges were set to: `mock` if none was live, `part mock` if some were live and some mock, and no badge if all were live. A `part mock` lane can have a cost, and part of its output is scripted
+- The model's name and ID, and a [badge](#mock-part-mock-and-live-lanes) if any of the run's model calls were mock
 - Status, cost and duration, and the error message if the lane failed
 - The output of the Result node. If more than one Result node ran, pick which to show above the columns. If none ran, for example because the workflow has none, every column shows the same other node: the last one with an output in the first lane that has any, in the order the nodes were added to the workflow
 - **Other outputs**, closed until you open it, with what the other nodes put out
+- The lane's rating bar and its **Preferred** button
 
 ![A saved compare run with two mock lanes side by side, one rated four stars with a note and marked Preferred](images/history-compare.png)
 
-**Word diff** and **Sentence diff** compare the output shown for two lanes. With three or four lanes you choose which two.
+The summary above the lanes is for the run as a whole: its cost is the lanes' costs added up, its duration is that of the slowest lane, and its status is `error` if any lane failed. **Restore Workflow** puts back the workflow as it was when the run started, with the models its agents had on the canvas and not the lanes' models.
 
-Each lane has its own rating bar, and the run as a whole has none. **Preferred** marks the lane you would pick. Only one lane can be marked, and clicking it again clears the mark.
+### Mock, part mock and live lanes
+
+The badge next to a lane's model says what the run's agents and LLM judges were set to. It is the same for every lane of a run, and it tells you how far the lanes can differ.
+
+| Badge | The run's agents and LLM judges | What to expect |
+|---|---|---|
+| `mock` | All mock | No model was called. Every lane has the same scripted output and costs nothing |
+| `part mock` | Some live, some mock | The lanes differ, but part of each output is scripted. A lane can have a cost |
+| none | All live | Every model call was real |
+
+In the run below the Researcher agent was mock and the Writer agent live, so each lane has a cost and its own text, written from the same scripted notes.
+
+![A part mock compare run: both lanes have a part mock badge, a cost and a different output, and the second is marked Preferred](images/history-compare-part-mock.png)
+
+An LLM judge on a Router or Loop node counts as a model call, although it keeps its own model in every lane. Mock agents with a live judge therefore make a `part mock` run.
+
+### Comparing two lanes
+
+**Word diff** and **Sentence diff** put the output shown for two lanes next to each other and highlight what only one of them has. Above the two texts are the difference in length and how far they diverge. With three or four lanes, two lists appear next to the diff buttons: pick the base lane in the first and the lane to compare it with in the second. With more than one Result node, the diff is of the one picked above the columns.
+
+![Word diff of two lanes: the words only one lane has are highlighted, with the length difference and divergence above and the rating bars below](images/history-compare-diff.png)
+
+The columns stay below the diff without their output, so you can rate while you read it. **Diff off** brings the outputs back.
+
+### Rating lanes
+
+Each lane has its own rating bar, and the run as a whole has none. **Preferred** marks the lane you would pick. Only one lane can be marked, and clicking it again clears the mark. How ratings are saved, downloaded and exported is under [Ratings](#ratings).
 
 ## Ratings
 
