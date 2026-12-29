@@ -440,8 +440,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   },
 
   run: async (options?: RunOptions) => {
-    // Prevent double-run
-    if (activeRun || get().batchActive) return;
+    // Prevent double-run. Not idle with no active run here: a compare run is in
+    // flight (a cancel sets idle at once, so it never holds back the next run)
+    if (activeRun || get().batchActive || get().executionStatus !== 'idle') return;
 
     // A workflow can reach the demo's canvas live (saved in this browser before
     // the site was a demo, or put back by undo): it still runs in mock

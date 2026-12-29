@@ -31,7 +31,8 @@ async function save(body: CreateRunBody): Promise<void> {
 /** Runs the workflow on the canvas once per compare model, side by side, and saves the result to History */
 export async function startCompareRun(): Promise<void> {
   const store = useWorkflowStore.getState()
-  if (active || store.batchActive) return
+  // Not idle with no compare run active: a single run is in flight
+  if (active || store.batchActive || store.executionStatus !== 'idle') return
 
   // What is saved is what ran, whatever is edited meanwhile: the store replaces these, never changes them
   const { nodes, edges, compareProviders: providers, workflowName } = store

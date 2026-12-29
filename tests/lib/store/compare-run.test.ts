@@ -138,6 +138,47 @@ describe('compare run', () => {
     expect(requests).toHaveLength(1)
   })
 
+  it('does not start while a single run is running', async () => {
+    const running = store().run()
+    const { compareLogs, compareControls } = store()
+    await startCompareRun()
+    expect(store().executionStatus).toBe('running')
+    expect(store().compareLogs).toBe(compareLogs)
+    expect(store().compareControls).toBe(compareControls)
+    await running
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body).not.toHaveProperty('compare')
+    expect(store().executionStatus).toBe('idle')
+  })
+
+  it('keeps a single run from starting until it ends', async () => {
+    const running = startCompareRun()
+    const { executionControl, logs } = store()
+    await store().run()
+    expect(store().executionStatus).toBe('running')
+    expect(store().executionControl).toBe(executionControl)
+    expect(store().logs).toBe(logs)
+    await running
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body).toHaveProperty('compare')
+
+    await store().run()
+    expect(requests).toHaveLength(2)
+    expect(requests[1].body).not.toHaveProperty('compare')
+  })
+
+  it('lets a single run start right after a cancel', async () => {
+    const cancelled = startCompareRun()
+    cancelCompareRun()
+    const running = store().run()
+    await cancelled
+    await running
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body).toMatchObject({ status: 'completed' })
+    expect(requests[0].body).not.toHaveProperty('compare')
+  })
+
   it('does nothing on pause, resume or cancel when no compare run is active', () => {
     const before = store()
     pauseCompareRun()

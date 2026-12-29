@@ -75,6 +75,26 @@ describe('saving a compare run', () => {
   })
 })
 
+describe('a run of two kinds', () => {
+  const output = { id: 'o', node_id: 'n', node_name: 'N', output: 'text' }
+  const batch = { columns: [], resultColumns: [], rows: [] }
+
+  it.each([
+    ['a batch and a compare run', { batch }, 'A run cannot be both a batch and a compare run'],
+    ['a compare run with outputs of its own', { outputs: [output] }, 'A compare run keeps its outputs in its lanes'],
+  ])('is refused by both routes when it is %s, and nothing is stored', async (_why, extra, error) => {
+    const responses = [
+      await createRun(request({ ...run('c'), compare: { lanes }, ...extra })),
+      await importRun(request({ version: 1, run: run('c'), outputs: [], compare: { lanes }, ...extra })),
+    ]
+    for (const response of responses) {
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error })
+    }
+    expect(getRunById(db, 'c')).toBeFalsy()
+  })
+})
+
 describe('rating a run', () => {
   beforeEach(async () => {
     await createCompare()

@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db/index';
 import { listRuns, countRuns, insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 import { insertBatch } from '@/lib/db/batch-repo';
 import { insertLanes } from '@/lib/db/compare-repo';
-import { isCompareLanes } from '@/lib/compare/validate';
+import { isCompareLanes, runShapeError } from '@/lib/compare/validate';
 import type { CreateRunBody } from '@/types/run';
 
 export async function GET(req: NextRequest) {
@@ -43,6 +43,11 @@ export async function POST(req: NextRequest) {
 
   if (body.compare !== undefined && !isCompareLanes(body.compare?.lanes)) {
     return NextResponse.json({ error: 'Invalid compare lanes' }, { status: 400 });
+  }
+
+  const shapeError = runShapeError(body);
+  if (shapeError) {
+    return NextResponse.json({ error: shapeError }, { status: 400 });
   }
 
   const run: RunRow = {

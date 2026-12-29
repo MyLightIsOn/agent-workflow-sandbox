@@ -32,6 +32,18 @@ export function isCompareLanes(v: unknown): v is CompareLane[] {
     && v.filter((lane) => lane.preferred).length <= 1
 }
 
+/** Why a run with these parts cannot be stored, or null when it can */
+export function runShapeError({ batch, compare, outputs }: {
+  batch?: unknown
+  compare?: unknown
+  outputs?: unknown[] | null
+}): string | null {
+  if (!compare) return null
+  if (batch) return 'A run cannot be both a batch and a compare run'
+  if (outputs?.length) return 'A compare run keeps its outputs in its lanes'
+  return null
+}
+
 export function isRatingPatch(v: unknown): v is RatingPatch {
   return isObject(v)
     && (v.thumbs === undefined || isThumbs(v.thumbs))

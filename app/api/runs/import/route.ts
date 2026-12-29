@@ -6,7 +6,7 @@ import { insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 import { insertBatch, upsertBatchRow, type StoredBatch } from '@/lib/db/batch-repo';
 import { insertLanes } from '@/lib/db/compare-repo';
 import { importRatings } from '@/lib/db/ratings-repo';
-import { isCompareLanes, isRatings, laneAllowed } from '@/lib/compare/validate';
+import { isCompareLanes, isRatings, laneAllowed, runShapeError } from '@/lib/compare/validate';
 import type { CompareLane, Rating } from '@/types/compare-run';
 
 interface ImportPayload {
@@ -51,6 +51,11 @@ export async function POST(req: NextRequest) {
 
   if (payload.compare !== undefined && !isCompareLanes(payload.compare?.lanes)) {
     return NextResponse.json({ error: 'Invalid compare lanes in the export' }, { status: 400 });
+  }
+
+  const shapeError = runShapeError(payload);
+  if (shapeError) {
+    return NextResponse.json({ error: shapeError }, { status: 400 });
   }
 
   const lanes = payload.compare?.lanes ?? null;
