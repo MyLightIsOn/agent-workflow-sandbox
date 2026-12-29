@@ -15,7 +15,7 @@ This is a personal project. Apart from the mock-mode demo, it runs on your own m
 - **Ten node types.** Prompt, Document, Chunker, Agent, Tool, Router, Loop, Memory, Human Review and Result.
 - **Any model.** Type any model ID, or add OpenAI-compatible endpoints such as OpenRouter, LM Studio or vLLM.
 - **Parallel runs.** Nodes that do not depend on each other run at the same time. Routers pick a branch and loops repeat a section.
-- **Compare Mode.** Run one workflow against up to four models and read the outputs side by side, with a word or sentence diff when there are two.
+- **Compare Mode.** Run one workflow against up to four models and read the outputs side by side, with a word or sentence diff when there are two. A finished compare run is saved to History, where you can rate each model's output and mark the one you prefer.
 - **Batch runs.** Run one workflow over a CSV of up to 200 rows, see a cost estimate before you start, and export the results.
 - **Mock or live.** Switch every agent at once. Before going live, the app lists the models it will call and their prices.
 - **See what each model got.** After a run, an agent shows the exact messages it sent. An audit trail records router decisions, human reviews and memory writes.
