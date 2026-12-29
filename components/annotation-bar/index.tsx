@@ -1,12 +1,12 @@
 "use client"
 
-import { ThumbsUp, ThumbsDown, MessageSquare, Download } from 'lucide-react'
+import { ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { fetchAllRatings, saveRating } from '@/lib/annotation/api'
-import { downloadAnnotations } from '@/lib/annotation/export'
+import { saveRating } from '@/lib/annotation/api'
 import { createRatingSaver } from '@/lib/annotation/saver'
 import { MAX_NOTES } from '@/lib/compare/validate'
 import type { Rating, RatingPatch } from '@/types/compare-run'
+import { DownloadRatingsButton } from './download-ratings-button'
 import { StarRating } from './star-rating'
 
 interface AnnotationBarProps {
@@ -15,7 +15,7 @@ interface AnnotationBarProps {
   lane: number
   /** The rating as it was fetched. Read when the bar appears; after that the bar shows its own changes */
   initial: Rating | null
-  /** Show the "Download annotations" button. Only one bar per run should show this. */
+  /** Show the button that downloads every rating */
   showDownload?: boolean
   onSaved?: (rating: Rating) => void
 }
@@ -75,11 +75,6 @@ function Bar({ runId, lane, initial, showDownload = false, onSaved }: Annotation
   const handleThumbsDown = () => update({ thumbs: annotation.thumbs === false ? null : false })
   const handleRating = (value: number | null) => update({ rating: value })
   const handleNotes = (e: React.ChangeEvent<HTMLTextAreaElement>) => update({ notes: e.target.value })
-  const handleDownload = () => {
-    fetchAllRatings()
-      .then((ratings) => downloadAnnotations(ratings, 'csv'))
-      .catch(console.error)
-  }
 
   return (
     <div className="border rounded-lg bg-muted/40 px-3 py-2 flex flex-col gap-2">
@@ -127,15 +122,9 @@ function Bar({ runId, lane, initial, showDownload = false, onSaved }: Annotation
 
         {/* Download */}
         {showDownload && (
-          <button
-            type="button"
-            aria-label="Download all annotations as CSV"
-            title="Download all annotations (CSV)"
-            onClick={handleDownload}
-            className="text-muted-foreground hover:text-foreground transition-colors focus:outline-none ml-auto"
-          >
-            <Download size={14} />
-          </button>
+          <div className="ml-auto flex">
+            <DownloadRatingsButton />
+          </div>
         )}
       </div>
 

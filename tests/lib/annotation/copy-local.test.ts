@@ -18,6 +18,7 @@ const annotation = (over: Partial<Annotation> = {}): Annotation => ({
 
 const store: Record<string, string> = {}
 const fetchMock = vi.fn()
+const info = vi.spyOn(console, 'info')
 
 const stored = (annotations: unknown) => { store[OLD_KEY] = JSON.stringify(annotations) }
 const posted = () => JSON.parse(fetchMock.mock.calls[0][1].body as string)
@@ -31,6 +32,7 @@ beforeEach(() => {
   })
   fetchMock.mockReset().mockImplementation(async () => new Response('{"imported":1,"skipped":0}'))
   vi.stubGlobal('fetch', fetchMock)
+  info.mockReset().mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -59,12 +61,23 @@ describe('copyLocalRatings', () => {
     expect(store[OLD_KEY]).toBe(before)
   })
 
+  it('logs what was copied', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response('{"imported":2,"skipped":1}'))
+    stored([
+      annotation(), annotation({ id: 'a-2' }), annotation({ id: 'a-3' }),
+      annotation({ id: 'a-4', provider: 'openai/gpt-6-luna' }),
+    ])
+    await copyLocalRatings()
+    expect(info.mock.calls).toEqual([['[ratings] copied from this browser: 4 found, 3 sent, 2 saved, 1 skipped']])
+  })
+
   it('does not set the flag when the request fails, and tries again next time', async () => {
     stored([annotation()])
     fetchMock.mockImplementationOnce(async () => new Response('{}', { status: 500 }))
 
     await expect(copyLocalRatings()).rejects.toThrow('500')
     expect(store[COPIED_KEY]).toBeUndefined()
+    expect(info).not.toHaveBeenCalled()
 
     await copyLocalRatings()
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -81,6 +94,7 @@ describe('copyLocalRatings', () => {
   it('sets the flag without a request when there is nothing to copy', async () => {
     await copyLocalRatings()
     expect(fetchMock).not.toHaveBeenCalled()
+    expect(info).not.toHaveBeenCalled()
     expect(store[COPIED_KEY]).toBeTruthy()
   })
 

@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AnnotationBar } from '@/components/annotation-bar';
+import { DownloadRatingsButton } from '@/components/annotation-bar/download-ratings-button';
 import { DiffOverlay, type DiffMode } from '@/components/compare-console/diff-overlay';
 import { laneText, otherOutputs, resultNodes } from '@/lib/compare/lane-output';
 import { formatCost } from '@/lib/format-cost';
@@ -71,6 +72,7 @@ export function CompareLanes({ runId, lanes, ratings }: CompareLanesProps) {
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div className="eyebrow">Lanes ({lanes.length})</div>
+        <DownloadRatingsButton />
         {results.length > 1 && (
           <select
             aria-label="Result node"
@@ -125,6 +127,8 @@ export function CompareLanes({ runId, lanes, ratings }: CompareLanesProps) {
           <LaneColumn
             key={lane.index}
             lane={lane}
+            label={`Lane ${position + 1}: ${lane.displayName}`}
+            shownNodeId={resultId || null}
             text={showDiff ? null : laneText(lane, resultId)}
             preferred={preferred === lane.index}
             preferredDisabled={savingPreferred}
@@ -134,8 +138,6 @@ export function CompareLanes({ runId, lanes, ratings }: CompareLanesProps) {
               runId={runId}
               lane={lane.index}
               initial={ratings.find((rating) => rating.lane === lane.index) ?? null}
-              // It downloads every rating there is, so one button is enough
-              showDownload={position === 0}
             />
           </LaneColumn>
         ))}
@@ -146,7 +148,11 @@ export function CompareLanes({ runId, lanes, ratings }: CompareLanesProps) {
 
 interface LaneColumnProps {
   lane: CompareLane;
-  /** The chosen Result node's text, or null while the diff shows it */
+  /** Numbered, because two lanes can have the same model */
+  label: string;
+  /** The node `text` is from, or null when no lane has an output */
+  shownNodeId: string | null;
+  /** The shown node's text, or null while the diff shows it */
   text: string | null;
   preferred: boolean;
   preferredDisabled: boolean;
@@ -155,12 +161,12 @@ interface LaneColumnProps {
   children: React.ReactNode;
 }
 
-function LaneColumn({ lane, text, preferred, preferredDisabled, onTogglePreferred, children }: LaneColumnProps) {
+function LaneColumn({ lane, label, shownNodeId, text, preferred, preferredDisabled, onTogglePreferred, children }: LaneColumnProps) {
   const [othersOpen, setOthersOpen] = useState(false);
-  const others = otherOutputs(lane);
+  const others = otherOutputs(lane, shownNodeId);
 
   return (
-    <section aria-label={lane.displayName} className="flex min-w-[270px] flex-1 flex-col gap-2 rounded-lg border p-3">
+    <section aria-label={label} className="flex min-w-[270px] flex-1 flex-col gap-2 rounded-lg border p-3">
       <div>
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground" title={lane.displayName}>{lane.displayName}</span>
@@ -215,10 +221,11 @@ function LaneColumn({ lane, text, preferred, preferredDisabled, onTogglePreferre
         {children}
         <button
           type="button"
+          aria-label={`Preferred, ${label}`}
           aria-pressed={preferred}
           disabled={preferredDisabled}
           onClick={onTogglePreferred}
-          className={`inline-flex h-7 items-center rounded-md border border-input px-2.5 text-xs font-medium transition-colors ${
+          className={`inline-flex h-7 items-center rounded-md border border-input px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             preferred ? 'bg-primary/15 text-primary' : 'text-foreground/90 hover:bg-accent'
           }`}
         >

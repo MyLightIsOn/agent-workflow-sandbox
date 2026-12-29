@@ -23,8 +23,15 @@ describe('resultNodes', () => {
     ])
   })
 
-  it('is empty when no lane reached a Result node', () => {
-    expect(resultNodes([failed, lane(1, [output('a', 'agent')])])).toEqual([])
+  it('is the last output of the first lane that has any when no lane reached a Result node', () => {
+    const lanes = [failed, lane(1, [output('p', 'prompt'), output('a', 'agent')]), lane(2, [output('p', 'prompt')])]
+    expect(resultNodes(lanes)).toEqual([{ nodeId: 'a', nodeName: 'Name of a' }])
+    expect(laneText(lanes[1], 'a')).toBe('text of a')
+    expect(otherOutputs(lanes[1], 'a')).toEqual([output('p', 'prompt')])
+  })
+
+  it('is empty when no lane has an output', () => {
+    expect(resultNodes([failed, lane(1, [])])).toEqual([])
   })
 })
 
@@ -41,7 +48,7 @@ describe('laneText', () => {
 
 describe('otherOutputs', () => {
   it('leaves out the Result nodes', () => {
-    expect(otherOutputs(second)).toEqual([output('p', 'prompt')])
-    expect(otherOutputs(failed)).toEqual([])
+    expect(otherOutputs(second, 'r1')).toEqual([output('p', 'prompt')])
+    expect(otherOutputs(failed, null)).toEqual([])
   })
 })

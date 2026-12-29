@@ -19,18 +19,25 @@ const toRating = ({ id, runId, thumbs, rating, notes, createdAt, updatedAt }: An
 export async function copyLocalRatings(): Promise<void> {
   if (isDemo() || localStorage.getItem(COPIED_KEY)) return
   const stored: unknown = getAnnotations()
-  const ratings = (Array.isArray(stored) ? (stored as (Annotation | null)[]) : [])
+  const found = Array.isArray(stored) ? (stored as (Annotation | null)[]) : []
+  const ratings = found
     .filter((a): a is Annotation => a?.provider === null)
     .map(toRating)
     // The server refuses the whole request over one bad rating
     .filter((r) => isRatings([r]))
-  if (ratings.length > 0) {
-    const res = await fetch('/api/ratings/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ratings }),
-    })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (ratings.length === 0) {
+    localStorage.setItem(COPIED_KEY, '1')
+    return
   }
+  const res = await fetch('/api/ratings/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ratings }),
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
   localStorage.setItem(COPIED_KEY, '1')
+  const { imported, skipped } = await res.json()
+  console.info(
+    `[ratings] copied from this browser: ${found.length} found, ${ratings.length} sent, ${imported} saved, ${skipped} skipped`,
+  )
 }
