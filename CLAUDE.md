@@ -134,13 +134,15 @@ The app also uses React Flow's built-in state management for viewport interactio
 
 Ratings are in the `ratings` table (`lib/db/ratings-repo.ts`), keyed by run and lane, with `-1` (`WHOLE_RUN`) for the whole run: a compare run is rated only by lane, single and batch runs only as a whole (`laneAllowed` in `lib/compare/validate.ts`, which also checks lanes and ratings from a request or file). The rating bar saves through `lib/annotation/api.ts`, timed by `lib/annotation/saver.ts` (thumbs and stars at once, notes after 500 ms). Run export and import carry lanes and ratings. Whole-run ratings left in `localStorage` are copied to the server once, when History is opened (`lib/annotation/copy-local.ts`, `POST /api/ratings/import`); the browser copy stays. "Top models used" counts a compare run's lane models, not those in its saved workflow (`getModelUsage`).
 
+Wins per model (`components/history/model-wins.tsx`) comes with the History stats: `GET /api/runs/stats` returns `wins`, built by `summarizeWins` (`lib/compare/wins.ts`) from `getContests` (`lib/db/compare-repo.ts`). A win is the preferred lane of a compare run. A run counts for nobody when its lanes all have one model, when it has no preferred lane, or when it is all mock (part mock counts); a model in two lanes entered the run once. The server sends one point per counted run and the page groups them by day in the reader's time zone (`cumulativeWinsByDay`). A model's line colour is its place in the order of first wins, so it never changes as runs are added. The page refetches the stats, without the loading state, when a preferred lane is saved or a run is deleted.
+
 ### Component Organization
 
 ```
 app/
   layout.tsx            # Root layout with nav bar (Editor | History | Templates | Docs)
   page.tsx              # Main editor — wires store to execution and UI
-  history/page.tsx      # Run history page (StatsBar, TrendCharts, RunTable, RunDetailDrawer)
+  history/page.tsx      # Run history page (StatsBar, TrendCharts, ModelWins, RunTable, RunDetailDrawer)
   templates/page.tsx    # Template gallery (built-in + user-saved templates)
   docs/[slug]/page.tsx  # User guide, rendered from the markdown files in docs/guide/
   api/runs/             # Run CRUD + stats + export/import API routes, ratings and preferred lane of a run
@@ -167,7 +169,7 @@ components/
   error-dialog.tsx      # Error recovery dialog (Retry, Skip, Abort)
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
   annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer (one per lane for a compare run)
-  history/              # StatsBar, TrendCharts, RunTable, RunDetailDrawer, CompareLanes
+  history/              # StatsBar, TrendCharts, ModelWins, RunTable, RunDetailDrawer, CompareLanes
   nav/                  # Top nav bar (Editor | History | Templates | Docs)
   docs/                 # Markdown renderer for the user guide
   templates/            # TemplateCard, SaveTemplateModal
@@ -217,7 +219,7 @@ lib/
   storage/              # API keys and endpoints (localStorage), saved workflows (IndexedDB), stash for a closing tab
   docs/                 # GUIDES list, guide file loader, link and heading-id helpers
   annotation/           # Ratings: API calls, save timing, CSV/JSON export, one-time copy from localStorage
-  compare/              # Saved compare runs: what is stored, validation, what the drawer shows
+  compare/              # Saved compare runs: what is stored, validation, what the drawer shows, wins per model
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)
   batch/                # Dataset runs (see "Batch runs")
   press.ts              # Tells when a mouse press is over, for a field that commits on blur

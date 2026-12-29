@@ -10,9 +10,10 @@ Runs are saved automatically. A [batch run](batch-runs.md) is one entry that ope
 
 - Totals: number of runs, success rate, total cost, average duration
 - Charts of cost over time, status breakdown and most-used models
+- [Wins per model](#wins-per-model), once two different models have been compared
 - A table of runs with search by name and a status filter. A batch run has a `batch` badge next to its name and a compare run a `compare` badge
 
-![The History page with totals, three charts and the table of runs, where two runs have a compare badge and one a batch badge](images/history.png)
+![The History page with totals, three charts, the wins per model chart and table, and the table of runs, where three runs have a compare badge and one a batch badge](images/history.png)
 
 A run is `completed`, `error` (a node failed, even if it was skipped) or `cancelled`. A compare run is `error` if any of its lanes is, and a cancelled one is not saved.
 
@@ -31,6 +32,8 @@ A finished [Compare Mode](compare.md) run is saved as one entry with a `compare`
 - The lane's rating bar and its **Preferred** button
 
 ![A saved compare run with two mock lanes side by side, one rated four stars with a note and marked Preferred](images/history-compare.png)
+
+Marking a lane **Preferred** gives its model the win for that run, which [Wins per model](#wins-per-model) adds up. Press the button again to take the mark off.
 
 The summary above the lanes is for the run as a whole: its cost is the lanes' costs added up, its duration is that of the slowest lane, and its status is `error` if any lane failed. **Restore Workflow** puts back the workflow as it was when the run started, with the models its agents had on the canvas and not the lanes' models.
 
@@ -61,6 +64,26 @@ The columns stay below the diff without their output, so you can rate while you 
 ### Rating lanes
 
 Each lane has its own rating bar, and the run as a whole has none. **Preferred** marks the lane you would pick. Only one lane can be marked, and clicking it again clears the mark. How ratings are saved, downloaded and exported is under [Ratings](#ratings).
+
+
+## Wins per model
+
+**Wins per model** on the History page adds up which model you preferred across your compare runs. A win is the **Preferred** lane of a compare run. The section appears once a compare run has set two different models against each other.
+
+![Wins per model: a line per model of its wins so far by day, next to a table of wins, runs entered and win rate, with Claude Haiku ahead on four wins from six runs](images/history-wins.png)
+
+- The chart shows each model's wins so far, with a point for every day that has a counted run. A day is dated by when the run started, not by when you marked the lane. Hover over a day for the totals. The first six models to win get a line; the table lists every model.
+- **Wins** is the number of runs where the model's lane was preferred.
+- **Runs entered** is the number of counted runs the model was in.
+- **Win rate** is wins as a share of runs entered.
+
+Three kinds of compare run count for no model, and the line above the chart says how many there are of the first two:
+
+- A run with no Preferred lane. Mark one to have it counted.
+- An all-mock run. Every lane has the same scripted output, so preferring one says nothing about the model. A [part mock](#mock-part-mock-and-live-lanes) run does count, because its lanes called their models.
+- A run whose lanes all use the same model.
+
+A model in two lanes of a run entered it once, and a win for either lane is one win. Changing or removing a Preferred mark, or deleting a run, updates the numbers.
 
 ## Ratings
 

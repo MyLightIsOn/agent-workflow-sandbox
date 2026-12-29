@@ -11,6 +11,7 @@ import { POST as importRun } from '@/app/api/runs/import/route'
 import { PUT as rate } from '@/app/api/runs/[id]/ratings/route'
 import { PUT as prefer } from '@/app/api/runs/[id]/preferred/route'
 import { GET as allRatings } from '@/app/api/ratings/route'
+import { GET as stats } from '@/app/api/runs/stats/route'
 import { POST as importRatings } from '@/app/api/ratings/import/route'
 import type { CompareLane, Rating } from '@/types/compare-run'
 
@@ -159,6 +160,40 @@ describe('the preferred lane', () => {
 
   it('does not find an unknown run', async () => {
     expect((await setPreferred('nope', { lane: 0 })).status).toBe(404)
+  })
+})
+
+describe('wins per model', () => {
+  const wins = async () => (await (await stats()).json()).wins
+  const createLive = () =>
+    createRun(request({ ...run('c'), compare: { lanes: lanes.map((l) => ({ ...l, mode: 'live' })) } }))
+
+  it('is empty before any compare run', async () => {
+    await createSingle()
+    expect(await wins()).toEqual({ decided: 0, undecided: 0, mock: 0, models: [], timeline: [] })
+  })
+
+  it('follows the preferred lane of a live run', async () => {
+    await createLive()
+    expect(await wins()).toMatchObject({ decided: 0, undecided: 1 })
+
+    await setPreferred('c', { lane: 1 })
+    expect(await wins()).toEqual({
+      decided: 1,
+      undecided: 0,
+      mock: 0,
+      models: [{ model: 'openai/m1', wins: 1, runs: 1 }, { model: 'openai/m0', wins: 0, runs: 1 }],
+      timeline: [{ startedAt: 1, winner: 'openai/m1' }],
+    })
+
+    await setPreferred('c', { lane: null })
+    expect(await wins()).toMatchObject({ decided: 0, undecided: 1, timeline: [] })
+  })
+
+  it('gives no win for the preferred lane of a mock run', async () => {
+    await createCompare()
+    await setPreferred('c', { lane: 1 })
+    expect(await wins()).toEqual({ decided: 0, undecided: 0, mock: 1, models: [], timeline: [] })
   })
 })
 

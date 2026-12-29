@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { CompareLane } from '@/types/compare-run';
 import { laneMode } from '@/lib/compare/validate';
+import type { Contest } from '@/lib/compare/wins';
 
 export function insertLanes(db: Database.Database, runId: string, lanes: CompareLane[]): void {
   const stmt = db.prepare('INSERT INTO compare_lanes (run_id, lane_index, model, preferred, data) VALUES (?, ?, ?, ?, ?)');
@@ -32,4 +33,24 @@ export function setPreferredLane(db: Database.Database, runId: string, lane: num
   // `IS` so that a null lane matches no row instead of giving null
   const result = db.prepare('UPDATE compare_lanes SET preferred = (lane_index IS ?) WHERE run_id = ?').run(lane, runId);
   return result.changes > 0;
+}
+
+/** Every saved compare run with its mode and the model and preferred mark of each lane, oldest first */
+export function getContests(db: Database.Database): Contest[] {
+  const rows = db.prepare<[], { run_id: string; started_at: number; model: string; preferred: number; mode: string | null; live: number | null }>(`
+    SELECT compare_lanes.run_id, runs.started_at, compare_lanes.model, compare_lanes.preferred,
+      json_extract(compare_lanes.data, '$.mode') AS mode,
+      json_extract(compare_lanes.data, '$.live') AS live
+    FROM compare_lanes JOIN runs ON runs.id = compare_lanes.run_id
+    ORDER BY runs.started_at, compare_lanes.run_id, compare_lanes.lane_index
+  `).all();
+  const contests = new Map<string, Contest>();
+  for (const row of rows) {
+    const contest = contests.get(row.run_id)
+      // json_extract gives a JSON true as 1
+      ?? { startedAt: row.started_at, mode: laneMode({ mode: row.mode, live: row.live === 1 }), lanes: [] };
+    contest.lanes.push({ model: row.model, preferred: row.preferred === 1 });
+    contests.set(row.run_id, contest);
+  }
+  return [...contests.values()];
 }
