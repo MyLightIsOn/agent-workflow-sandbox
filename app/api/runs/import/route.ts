@@ -55,7 +55,11 @@ export async function POST(req: NextRequest) {
 
   const lanes = payload.compare?.lanes ?? null;
   const ratings: unknown = payload.ratings ?? [];
-  if (!isRatings(ratings) || !ratings.every((r) => r.runId === payload.run.id && laneAllowed(lanes, r.lane))) {
+  if (
+    !isRatings(ratings)
+    || !ratings.every((r) => r.runId === payload.run.id && laneAllowed(lanes, r.lane))
+    || new Set(ratings.map((r) => r.lane)).size !== ratings.length
+  ) {
     return NextResponse.json({ error: 'Invalid ratings in the export' }, { status: 400 });
   }
 

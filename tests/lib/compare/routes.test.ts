@@ -159,6 +159,22 @@ describe('all ratings', () => {
     expect(getRatings(db, 'c')).toEqual([rating({ id: 'new' }), kept])
   })
 
+  it('skips those whose lane their run does not have', async () => {
+    await createCompare()
+    await createSingle()
+    const response = await importRatings(request({
+      ratings: [
+        rating({ id: 'a', lane: 5 }),
+        rating({ id: 'b', lane: -1 }),
+        rating({ id: 'c', runId: 's', lane: 0 }),
+        rating({ id: 'd', runId: 's', lane: -1 }),
+      ],
+    }))
+    expect(await response.json()).toEqual({ imported: 1, skipped: 3 })
+    expect(getRatings(db, 'c')).toEqual([])
+    expect(getRatings(db, 's')).toEqual([rating({ id: 'd', runId: 's', lane: -1 })])
+  })
+
   it.each([
     ['has no list', {}],
     ['has a rating out of range', { ratings: [rating({ id: 'ok' }), rating({ rating: 9 })] }],
@@ -206,6 +222,7 @@ describe('exporting and importing', () => {
     ['a rating of a lane that is not there', { compare: { lanes }, ratings: [rating({ lane: 5 })] }, 'Invalid ratings in the export'],
     ['a rating of another run', { compare: { lanes }, ratings: [rating({ runId: 'other' })] }, 'Invalid ratings in the export'],
     ['a lane rating on a single run', { ratings: [rating({ lane: 0 })] }, 'Invalid ratings in the export'],
+    ['two ratings of one lane', { compare: { lanes }, ratings: [rating({ id: 'a' }), rating({ id: 'b' })] }, 'Invalid ratings in the export'],
     ['two ratings with one id', { compare: { lanes }, ratings: [rating({}), rating({ lane: 1 })] }, 'Invalid ratings in the export'],
   ])('refuses a file with %s, and stores nothing', async (_why, extra, error) => {
     const response = await importRun(request(file(extra)))
