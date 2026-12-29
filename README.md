@@ -82,7 +82,7 @@ Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailw
 
 The plan is in the pinned [Roadmap issue](https://github.com/MyLightIsOn/agent-workflow-sandbox/issues/14). Next up, in rough order:
 
-- **Evaluation:** save and rate Compare Mode runs, a scoring node, prompt versioning, expected outputs in datasets, repeated runs.
+- **Evaluation:** wins per model over time for saved compare runs, a scoring node, prompt versioning, expected outputs in datasets, repeated runs.
 - **More realistic workflows:** agents that call tools, retrieval for the RAG template, real database connections.
 - **Trust:** send provider calls through the server so keys stay out of the browser.
 

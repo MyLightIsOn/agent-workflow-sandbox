@@ -533,9 +533,9 @@ After a single run, open it in History and use the rating bar in the drawer.
 
 ### Test 39: Export Annotations
 
-In a rating bar, click the download button.
+In the rating bar of a single run, click the download button. Then open a compare run and click the one next to the **Lanes** heading.
 
-**Expected:** A CSV file downloads with every rating, with the columns `id`, `runId`, `lane`, `provider`, `thumbs`, `rating`, `notes`, `createdAt`, `updatedAt`. `lane` and `provider` are filled in for compare lanes only.
+**Expected:** Each time, a CSV file downloads with every rating, with the columns `id`, `runId`, `lane`, `provider`, `thumbs`, `rating`, `notes`, `createdAt`, `updatedAt`. `lane` and `provider` are filled in for compare lanes only.
 
 ---
 
