@@ -3,7 +3,9 @@ import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { listRuns, countRuns, insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 import { insertBatch } from '@/lib/db/batch-repo';
-import type { ResultColumn } from '@/lib/batch/types';
+import { insertLanes } from '@/lib/db/compare-repo';
+import { isCompareLanes } from '@/lib/compare/validate';
+import type { CreateRunBody } from '@/types/run';
 
 export async function GET(req: NextRequest) {
   const blocked = demoBlocked();
@@ -25,25 +27,6 @@ export async function GET(req: NextRequest) {
   }
 }
 
-interface CreateRunBody {
-  id: string;
-  name: string;
-  started_at: number;
-  finished_at: number | null;
-  status: 'completed' | 'error' | 'cancelled';
-  total_cost: number | null;
-  node_count: number | null;
-  workflow: { nodes: unknown[]; edges: unknown[] };
-  outputs: Array<{
-    id: string;
-    node_id: string;
-    node_name: string | null;
-    output: string | null;
-  }>;
-  /** Present for a batch, whose rows are sent one by one as they finish */
-  batch?: { columns: string[]; resultColumns: ResultColumn[] };
-}
-
 export async function POST(req: NextRequest) {
   const blocked = demoBlocked();
   if (blocked) return blocked;
@@ -56,6 +39,10 @@ export async function POST(req: NextRequest) {
 
   if (!body.id || !body.name || !body.started_at || !body.status) {
     return NextResponse.json({ error: 'Missing required fields: id, name, started_at, status' }, { status: 400 });
+  }
+
+  if (body.compare !== undefined && !isCompareLanes(body.compare?.lanes)) {
+    return NextResponse.json({ error: 'Invalid compare lanes' }, { status: 400 });
   }
 
   const run: RunRow = {
@@ -81,6 +68,7 @@ export async function POST(req: NextRequest) {
     db.transaction(() => {
       insertRun(db, run, outputs);
       if (body.batch) insertBatch(db, run.id, body.batch.columns, body.batch.resultColumns);
+      if (body.compare) insertLanes(db, run.id, body.compare.lanes);
     })();
     return NextResponse.json({ id: run.id }, { status: 201 });
   } catch (err: unknown) {

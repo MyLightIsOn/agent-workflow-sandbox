@@ -76,14 +76,22 @@ export function listRatings(db: Database.Database): (Rating & { model: string | 
   `).all().map((row) => ({ ...toRating(row), model: row.model }));
 }
 
-/** Adds ratings from a file. Those for runs that are not here are skipped, as are rated ones unless overwriting */
+/**
+ * Adds ratings from a file, which the caller has checked (`isRatings`). Those for runs that are not here are
+ * skipped, as are rated ones unless overwriting. Overwriting throws on the id of another run's or lane's rating
+ */
 export function importRatings(
   db: Database.Database,
   ratings: Rating[],
   opts: { overwrite?: boolean } = {},
 ): { imported: number; skipped: number } {
   const hasRun = db.prepare('SELECT 1 FROM runs WHERE id = ?');
-  const insert = db.prepare(`INSERT OR ${opts.overwrite ? 'REPLACE' : 'IGNORE'} ${INSERT}`);
+  // Not OR REPLACE, which would delete whatever other rating has the same id
+  const insert = db.prepare(opts.overwrite
+    ? `INSERT ${INSERT} ON CONFLICT(run_id, lane) DO UPDATE SET
+        id = excluded.id, thumbs = excluded.thumbs, rating = excluded.rating, notes = excluded.notes,
+        created_at = excluded.created_at, updated_at = excluded.updated_at`
+    : `INSERT OR IGNORE ${INSERT}`);
   return db.transaction(() => {
     let imported = 0;
     for (const rating of ratings) {

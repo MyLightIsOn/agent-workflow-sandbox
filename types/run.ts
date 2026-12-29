@@ -1,3 +1,6 @@
+import type { ResultColumn } from '@/lib/batch/types'
+import type { CompareLane } from './compare-run'
+
 /** A single run output stored for annotation in Phase 2. */
 export interface StoredRunOutput {
   nodeId: string
@@ -21,4 +24,26 @@ export interface StoredRun {
   providers: string[]
   outputs: StoredRunOutput[]
   totalCostUsd: number
+}
+
+/** What `POST /api/runs` takes */
+export interface CreateRunBody {
+  id: string
+  name: string
+  started_at: number
+  finished_at: number | null
+  status: 'completed' | 'error' | 'cancelled'
+  total_cost: number | null
+  node_count: number | null
+  workflow: { nodes: unknown[]; edges: unknown[] }
+  outputs: Array<{
+    id: string
+    node_id: string
+    node_name: string | null
+    output: string | null
+  }>
+  /** Present for a batch, whose rows are sent one by one as they finish */
+  batch?: { columns: string[]; resultColumns: ResultColumn[] }
+  /** Present for a compare run */
+  compare?: { lanes: CompareLane[] }
 }

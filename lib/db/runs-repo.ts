@@ -186,6 +186,7 @@ export function getModelUsage(db: Database.Database): ModelUsageRow[] {
       GROUP BY model
     )
     GROUP BY model
+    HAVING SUM(count) > 0
     ORDER BY count DESC
     LIMIT 10
   `).all();

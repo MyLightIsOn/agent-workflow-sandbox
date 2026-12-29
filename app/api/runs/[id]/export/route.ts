@@ -3,6 +3,8 @@ import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { getRunById } from '@/lib/db/runs-repo';
 import { getBatch } from '@/lib/db/batch-repo';
+import { getLanes } from '@/lib/db/compare-repo';
+import { getRatings } from '@/lib/db/ratings-repo';
 
 export async function GET(
   _req: NextRequest,
@@ -14,6 +16,9 @@ export async function GET(
   try {
     const run = getRunById(getDb(), id);
     if (!run) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    const lanes = getLanes(getDb(), id);
+    const ratings = getRatings(getDb(), id);
 
     const payload = {
       version: 1,
@@ -29,6 +34,8 @@ export async function GET(
         workflow: JSON.parse(run.workflow),
       },
       batch: getBatch(getDb(), id) ?? undefined,
+      compare: lanes ? { lanes } : undefined,
+      ratings: ratings.length > 0 ? ratings : undefined,
       outputs: run.outputs.map((o) => ({
         node_id: o.node_id,
         node_name: o.node_name,

@@ -4,6 +4,10 @@ import { isStoredBatch } from '@/lib/batch/validate';
 import { getDb } from '@/lib/db/index';
 import { insertRun, type RunRow, type RunOutputRow } from '@/lib/db/runs-repo';
 import { insertBatch, upsertBatchRow, type StoredBatch } from '@/lib/db/batch-repo';
+import { insertLanes } from '@/lib/db/compare-repo';
+import { importRatings } from '@/lib/db/ratings-repo';
+import { isCompareLanes, isRatings, laneAllowed } from '@/lib/compare/validate';
+import type { CompareLane, Rating } from '@/types/compare-run';
 
 interface ImportPayload {
   version: number;
@@ -23,6 +27,8 @@ interface ImportPayload {
     output: string | null;
   }>;
   batch?: StoredBatch;
+  compare?: { lanes: CompareLane[] };
+  ratings?: Rating[];
 }
 
 export async function POST(req: NextRequest) {
@@ -41,6 +47,16 @@ export async function POST(req: NextRequest) {
 
   if (payload.batch !== undefined && !isStoredBatch(payload.batch)) {
     return NextResponse.json({ error: 'Invalid batch in the export' }, { status: 400 });
+  }
+
+  if (payload.compare !== undefined && !isCompareLanes(payload.compare?.lanes)) {
+    return NextResponse.json({ error: 'Invalid compare lanes in the export' }, { status: 400 });
+  }
+
+  const lanes = payload.compare?.lanes ?? null;
+  const ratings: unknown = payload.ratings ?? [];
+  if (!isRatings(ratings) || !ratings.every((r) => r.runId === payload.run.id && laneAllowed(lanes, r.lane))) {
+    return NextResponse.json({ error: 'Invalid ratings in the export' }, { status: 400 });
   }
 
   const run: RunRow = {
@@ -69,10 +85,16 @@ export async function POST(req: NextRequest) {
         insertBatch(db, run.id, payload.batch.columns, payload.batch.resultColumns);
         for (const row of payload.batch.rows) upsertBatchRow(db, run.id, row);
       }
+      if (lanes) insertLanes(db, run.id, lanes);
+      importRatings(db, ratings, { overwrite: true });
     })();
     return NextResponse.json({ id: run.id }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    // A rating id that another rating has: the file is wrong, not the run
+    if (msg.includes('UNIQUE constraint failed: ratings.')) {
+      return NextResponse.json({ error: 'Invalid ratings in the export' }, { status: 400 });
+    }
     if (msg.includes('UNIQUE constraint')) {
       return NextResponse.json({ error: 'A run with this ID already exists' }, { status: 409 });
     }

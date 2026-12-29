@@ -3,6 +3,8 @@ import { demoBlocked } from '@/lib/demo-guard';
 import { getDb } from '@/lib/db/index';
 import { getRunById, deleteRun, updateRun } from '@/lib/db/runs-repo';
 import { getBatch } from '@/lib/db/batch-repo';
+import { getLanes } from '@/lib/db/compare-repo';
+import { getRatings } from '@/lib/db/ratings-repo';
 
 export async function GET(
   _req: NextRequest,
@@ -12,9 +14,16 @@ export async function GET(
   if (blocked) return blocked;
   const { id } = await params;
   try {
-    const run = getRunById(getDb(), id);
+    const db = getDb();
+    const run = getRunById(db, id);
     if (!run) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ ...run, batch: getBatch(getDb(), id) });
+    const lanes = getLanes(db, id);
+    return NextResponse.json({
+      ...run,
+      batch: getBatch(db, id),
+      compare: lanes ? { lanes } : null,
+      ratings: getRatings(db, id),
+    });
   } catch (err) {
     console.error('[GET /api/runs/[id]]', err);
     return NextResponse.json({ error: 'Failed to fetch run' }, { status: 500 });

@@ -69,6 +69,15 @@ describe('ratings repo', () => {
     expect(getRatings(db, 'r')).toEqual([next])
   })
 
+  it('import with overwrite does not take another rating\'s id', () => {
+    insertRun(db, run('other'), [])
+    const theirs = upsertRating(db, 'other', -1, { rating: 5 })
+    expect(() => importRatings(db, [imported({ id: 'first', lane: 0 }), imported({ id: theirs.id })], { overwrite: true }))
+      .toThrow(/UNIQUE constraint failed: ratings\.id/)
+    expect(getRatings(db, 'other')).toEqual([theirs])
+    expect(getRatings(db, 'r')).toEqual([])
+  })
+
   it("listRatings gives the lane's model", () => {
     insertLanes(db, 'r', [{
       index: 0, model: 'google/gemini-3.5-flash-lite', displayName: 'Flash', status: 'completed', live: false,

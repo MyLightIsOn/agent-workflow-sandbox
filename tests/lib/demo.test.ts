@@ -12,6 +12,10 @@ import * as runExport from '@/app/api/runs/[id]/export/route';
 import * as runImport from '@/app/api/runs/import/route';
 import * as runRows from '@/app/api/runs/[id]/rows/route';
 import * as runStats from '@/app/api/runs/stats/route';
+import * as runRatings from '@/app/api/runs/[id]/ratings/route';
+import * as runPreferred from '@/app/api/runs/[id]/preferred/route';
+import * as ratings from '@/app/api/ratings/route';
+import * as ratingsImport from '@/app/api/ratings/import/route';
 import * as templates from '@/app/api/templates/route';
 import * as template from '@/app/api/templates/[id]/route';
 import * as search from '@/app/api/search/route';
@@ -311,6 +315,10 @@ describe('the demo: no server storage', () => {
     ['GET /api/runs/[id]/export', () => runExport.GET(request(), context)],
     ['POST /api/runs/import', () => runImport.POST(request('POST'))],
     ['GET /api/runs/stats', () => runStats.GET()],
+    ['PUT /api/runs/[id]/ratings', () => runRatings.PUT(request('PUT'), context)],
+    ['PUT /api/runs/[id]/preferred', () => runPreferred.PUT(request('PUT'), context)],
+    ['GET /api/ratings', () => ratings.GET()],
+    ['POST /api/ratings/import', () => ratingsImport.POST(request('POST'))],
     ['GET /api/templates', () => templates.GET()],
     ['POST /api/templates', () => templates.POST(request('POST'))],
     ['DELETE /api/templates/[id]', () => template.DELETE(request('DELETE'), context)],

@@ -216,6 +216,12 @@ describe('getModelUsage', () => {
     });
   });
 
+  it('leaves out a lane model that ran no agent', () => {
+    insertRun(db, makeRun({ id: 'compare' }), []);
+    insertLanes(db, 'compare', [makeLane(0, 'anthropic/claude-haiku-5-5', 0)]);
+    expect(getModelUsage(db)).toEqual([]);
+  });
+
   it('returns empty array for empty table', () => {
     expect(getModelUsage(db)).toEqual([]);
   });
