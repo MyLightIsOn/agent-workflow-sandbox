@@ -38,6 +38,8 @@ interface RunDetail {
 interface RunDetailDrawerProps {
   runId: string | null;
   onClose: () => void;
+  /** The preferred lane of a compare run was saved */
+  onPreferredChange?: () => void;
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -46,7 +48,7 @@ const STATUS_COLOR: Record<string, string> = {
   cancelled: 'text-warning',
 };
 
-export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
+export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetailDrawerProps) {
   const [run, setRun] = useState<RunDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [workflowExpanded, setWorkflowExpanded] = useState(false);
@@ -204,7 +206,13 @@ export function RunDetailDrawer({ runId, onClose }: RunDetailDrawerProps) {
               )}
 
               {run.compare && (
-                <CompareLanes key={run.id} runId={run.id} lanes={run.compare.lanes} ratings={run.ratings} />
+                <CompareLanes
+                  key={run.id}
+                  runId={run.id}
+                  lanes={run.compare.lanes}
+                  ratings={run.ratings}
+                  onPreferredChange={onPreferredChange}
+                />
               )}
 
               {/* Node outputs. Each lane of a compare run shows its own */}

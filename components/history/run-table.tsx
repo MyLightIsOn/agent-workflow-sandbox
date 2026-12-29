@@ -16,6 +16,8 @@ export interface RunSummary {
 
 interface RunTableProps {
   onView: (run: RunSummary) => void;
+  /** A run was deleted, so the page's totals are out of date */
+  onDeleted?: () => void;
 }
 
 const PAGE_SIZE = 25;
@@ -38,7 +40,7 @@ function formatDuration(started: number, finished: number | null): string {
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
 }
 
-export function RunTable({ onView }: RunTableProps) {
+export function RunTable({ onView, onDeleted }: RunTableProps) {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -76,7 +78,7 @@ export function RunTable({ onView }: RunTableProps) {
   const handleDelete = (id: string) => {
     if (!confirm('Delete this run?')) return;
     fetch(`/api/runs/${id}`, { method: 'DELETE' })
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return fetchRuns(); })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); onDeleted?.(); return fetchRuns(); })
       .catch(console.error);
   };
 

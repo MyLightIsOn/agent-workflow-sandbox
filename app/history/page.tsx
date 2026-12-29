@@ -2,11 +2,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { StatsBar } from '@/components/history/stats-bar';
 import { TrendCharts } from '@/components/history/trend-charts';
+import { ModelWins } from '@/components/history/model-wins';
 import { RunTable } from '@/components/history/run-table';
 import { RunDetailDrawer } from '@/components/history/run-detail-drawer';
 import { ImportButton } from '@/components/history/import-button';
 import { isDemo, REPO_URL } from '@/lib/demo';
 import { copyLocalRatings } from '@/lib/annotation/copy-local';
+import { EMPTY_WINS, type WinsSummary } from '@/lib/compare/wins';
 
 interface StatsResponse {
   total: number;
@@ -17,6 +19,7 @@ interface StatsResponse {
   avg_duration_ms: number;
   trend: Array<{ started_at: number; total_cost: number | null; status: string }>;
   models: Array<{ model: string; count: number }>;
+  wins: WinsSummary;
 }
 
 const EMPTY_STATS: StatsResponse = {
@@ -28,6 +31,7 @@ const EMPTY_STATS: StatsResponse = {
   avg_duration_ms: 0,
   trend: [],
   models: [],
+  wins: EMPTY_WINS,
 };
 
 /** The demo saves no runs: the address still works, and says why it is empty */
@@ -56,14 +60,16 @@ function History() {
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [tableKey, setTableKey] = useState(0);
 
-  const fetchStats = useCallback(() => {
-    setStatsLoading(true);
+  // `quiet` leaves what is on screen in place while the new numbers load
+  const fetchStats = useCallback((quiet = false) => {
+    if (!quiet) setStatsLoading(true);
     fetch('/api/runs/stats')
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then(setStats)
       .catch(console.error)
       .finally(() => setStatsLoading(false));
   }, []);
+  const refreshStats = useCallback(() => fetchStats(true), [fetchStats]);
 
   useEffect(() => {
     fetchStats();
@@ -107,11 +113,14 @@ function History() {
         />
       )}
 
-      <RunTable key={tableKey} onView={(run) => setSelectedRunId(run.id)} />
+      {!statsLoading && <ModelWins wins={stats.wins ?? EMPTY_WINS} />}
+
+      <RunTable key={tableKey} onView={(run) => setSelectedRunId(run.id)} onDeleted={refreshStats} />
 
       <RunDetailDrawer
         runId={selectedRunId}
         onClose={() => setSelectedRunId(null)}
+        onPreferredChange={refreshStats}
       />
     </div>
   );

@@ -18,10 +18,12 @@ interface CompareLanesProps {
   runId: string;
   lanes: CompareLane[];
   ratings: Rating[];
+  /** The preferred lane was saved */
+  onPreferredChange?: () => void;
 }
 
 /** The lanes of a saved compare run, side by side */
-export function CompareLanes({ runId, lanes, ratings }: CompareLanesProps) {
+export function CompareLanes({ runId, lanes, ratings, onPreferredChange }: CompareLanesProps) {
   const results = resultNodes(lanes);
   const [resultId, setResultId] = useState(results[0]?.nodeId ?? '');
   const [diffMode, setDiffMode] = useState<DiffMode | 'off'>('off');
@@ -46,6 +48,7 @@ export function CompareLanes({ runId, lanes, ratings }: CompareLanesProps) {
         body: JSON.stringify({ lane: next }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onPreferredChange?.();
     } catch (error) {
       console.error('Preferred lane not saved', error);
       setPreferred(previous);
