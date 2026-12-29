@@ -10,6 +10,8 @@ export async function saveRating(runId: string, lane: number, patch: RatingPatch
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...patch, lane }),
+    // Notes still waiting are sent as the tab closes, and must outlive the page
+    keepalive: true,
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.json()

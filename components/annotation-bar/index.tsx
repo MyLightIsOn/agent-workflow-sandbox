@@ -34,9 +34,15 @@ function Bar({ runId, lane, initial, showDownload = false, onSaved }: Annotation
   const [notesOpen, setNotesOpen] = useState(false)
   const [failed, setFailed] = useState(false)
   const onSavedRef = useRef(onSaved)
+  const closing = useRef(false)
   const [saver] = useState(() =>
     createRatingSaver(
-      (patch) => saveRating(runId, lane, patch),
+      (patch) =>
+        saveRating(runId, lane, patch).catch((error) => {
+          // With the bar gone there is nowhere to show it
+          if (closing.current) console.error('Rating not saved', error)
+          throw error
+        }),
       (state) => {
         setFailed(state.failed)
         if (state.saved) onSavedRef.current?.(state.saved)
@@ -48,8 +54,17 @@ function Bar({ runId, lane, initial, showDownload = false, onSaved }: Annotation
     onSavedRef.current = onSaved
   }, [onSaved])
 
-  // Notes still waiting are saved when the bar goes away
-  useEffect(() => () => saver.flush(), [saver])
+  // Notes still waiting are saved when the bar goes away, or the page does
+  useEffect(() => {
+    closing.current = false
+    const flush = () => saver.flush()
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      closing.current = true
+      flush()
+    }
+  }, [saver])
 
   const update = (patch: RatingPatch) => {
     setAnnotation((current) => ({ ...current, ...patch }))
