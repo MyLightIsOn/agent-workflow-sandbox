@@ -46,9 +46,10 @@ const liveWorkflow = () => ({
     node('prompt', 'prompt', { text: 'hello' }),
     node('agent', 'agent', { model: 'openai/gpt-6-luna', prompt: 'Say hi', mode: 'live' }),
     node('router', 'router', { strategy: 'llm-judge', judgeMode: 'live', routes: [] }),
+    node('score', 'score', { mode: 'judge', rules: [], judge: { model: 'openai/gpt-6-luna', rubric: 'Is it polite?', scale: 'pass-fail', passMark: 3, mode: 'live' } }),
     node('result', 'result'),
   ],
-  edges: [edge('prompt', 'agent'), edge('agent', 'result')],
+  edges: [edge('prompt', 'agent'), edge('agent', 'score'), edge('score', 'result')],
 });
 
 const modes = () => getStore().nodes.map(modelCallMode).filter(Boolean);
@@ -110,7 +111,7 @@ describe('the demo: no live model calls', () => {
 
   it('opens a workflow with live agents and judges in mock', () => {
     getStore().replaceWorkflow(liveWorkflow());
-    expect(modes()).toEqual(['mock', 'mock']);
+    expect(modes()).toEqual(['mock', 'mock', 'mock']);
   });
 
   it('runs a workflow that is somehow live in mock, and saves nothing to the server', async () => {
@@ -120,7 +121,9 @@ describe('the demo: no live model calls', () => {
 
     await getStore().run();
 
-    expect(modes()).toEqual(['mock']);
+    // The agent and the Score node's judge
+    expect(modes()).toEqual(['mock', 'mock']);
+    expect((getStore().nodes.find(n => n.id === 'score')!.data as { lastScore?: { mock?: boolean } }).lastScore?.mock).toBe(true);
     expect(getStore().executionStatus).toBe('idle');
     expect(getStore().currentError).toBeNull();
     expect(getStore().logs.at(-1)).toContain('Done');
@@ -348,7 +351,7 @@ describe('outside the demo', () => {
 
   it('keeps the modes of a workflow that is opened', () => {
     getStore().replaceWorkflow(liveWorkflow());
-    expect(modes()).toEqual(['live', 'live']);
+    expect(modes()).toEqual(['live', 'live', 'live']);
   });
 
   it('reads a key saved in Settings', () => {

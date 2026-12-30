@@ -150,6 +150,20 @@ describe('summarizeLive', () => {
     });
   });
 
+  it('lists a Score node\'s judge, and not a Score node that checks rules', () => {
+    const judge = { model: 'anthropic/claude-haiku-5-5', rubric: 'Clear?', scale: '1-5', passMark: 3 };
+    const nodes = [
+      node('tone', 'score', { mode: 'judge', rules: [], judge }),
+      node('shape', 'score', { mode: 'rules', rules: [], judge }),
+      node('broken', 'score', { mode: 'judge', rules: [], judge: { ...judge, model: 'no-slash' } }),
+    ];
+
+    const summary = summarizeLive(nodes, (provider) => provider !== 'anthropic');
+    expect(summary.judgeModels.map(m => [m.model, m.usedBy])).toEqual([['anthropic/claude-haiku-5-5', ['tone']]]);
+    expect(summary.missingKeys).toEqual(['anthropic']);
+    expect(summarizeLive(nodes, allKeys, ['shape']).judgeModels).toEqual([]);
+  });
+
   it('shows a listed model\'s price per million tokens', () => {
     const [use] = summarizeLive([node('a', 'agent', { model: 'openai/gpt-6-luna' })], allKeys).agentModels;
     expect(priceLabel(use)).toBe('$0.10 in / $0.50 out per 1M tokens');

@@ -64,6 +64,21 @@ export function migrate(db: Database.Database): void {
       updated_at TEXT NOT NULL,
       UNIQUE (run_id, lane)
     );
+    CREATE TABLE IF NOT EXISTS scores (
+      run_id    TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+      lane      INTEGER NOT NULL DEFAULT -1,    -- -1 when the run is not a compare run
+      row_index INTEGER NOT NULL DEFAULT -1,    -- -1 when the run is not a batch
+      node_id   TEXT NOT NULL,
+      node_name TEXT NOT NULL,
+      mode      TEXT NOT NULL,                  -- 'judge' or 'rules'
+      scale     TEXT NOT NULL,                  -- 'pass-fail' or '1-5'
+      value     INTEGER NOT NULL,
+      passed    INTEGER NOT NULL,
+      reason    TEXT NOT NULL DEFAULT '',
+      model     TEXT,
+      mock      INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (run_id, lane, row_index, node_id)
+    );
     CREATE INDEX IF NOT EXISTS idx_runs_started_at ON runs(started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_run_outputs_run_id ON run_outputs(run_id);
     CREATE INDEX IF NOT EXISTS idx_templates_created_at ON templates(created_at DESC);

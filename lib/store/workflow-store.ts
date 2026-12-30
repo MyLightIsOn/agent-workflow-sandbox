@@ -2,7 +2,8 @@
 import { create } from 'zustand';
 import { isDemo } from '@/lib/demo';
 import type { Edge } from '@xyflow/react';
-import type { TypedNode, NodeData, RunStats, ModelCall } from '@/types';
+import type { TypedNode, NodeData, RunStats, ModelCall, Score } from '@/types';
+import { lastScores } from '@/lib/score/from-stats';
 import type { ExecutionStatus, RunOptions, ExecutionEngine } from '@/lib/execution/parallel-runner';
 import { runParallel } from '@/lib/execution/parallel-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
@@ -279,6 +280,14 @@ export function withModelCallMode(node: TypedNode, mode: 'mock' | 'live'): Typed
   if (node.type === 'loop' && condition?.type === 'llm-judge') {
     return { ...node, data: { ...data, breakCondition: { ...condition, mode } } as NodeData };
   }
+  if (node.type === 'score') {
+    const judge = data.judge as { mode?: 'mock' | 'live' } | undefined;
+    // A judge left live behind rule mode goes to mock too: switching back to it would
+    // otherwise be a live call that nobody confirmed
+    if (data.mode === 'judge' || (mode === 'mock' && judge?.mode === 'live')) {
+      return { ...node, data: { ...data, judge: { ...judge, mode } } as NodeData };
+    }
+  }
   return node;
 }
 
@@ -290,6 +299,8 @@ export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
   if (node.type === 'router' && data.strategy === 'llm-judge') return (data.judgeMode as 'mock' | 'live' | undefined) ?? 'live';
   const condition = data.breakCondition as { type?: string; mode?: 'mock' | 'live' } | undefined;
   if (node.type === 'loop' && condition?.type === 'llm-judge') return condition.mode ?? 'live';
+  // The Score node came with a mode: unset is a new node, which starts in mock
+  if (node.type === 'score' && data.mode === 'judge') return (data.judge as { mode?: 'mock' | 'live' } | undefined)?.mode ?? 'mock';
   return null;
 }
 
@@ -478,6 +489,10 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       if (node.type === 'result') {
         return { ...base, data: { ...base.data, empty: undefined } };
       }
+      // A node this run does not reach must not show the last run's score
+      if (node.type === 'score') {
+        return { ...base, data: { ...base.data, lastScore: undefined, scoreError: undefined } };
+      }
       return base;
     }));
     get().setEdges(get().edges.map(edge => ({
@@ -525,9 +540,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     let finalCostUsd: number | null = null;
     // Time spent paused or at the error prompt; not part of the run's duration
     let waitingMs = 0;
+    // What the run's Score nodes gave; none if the runner threw
+    let scores: Score[] = [];
 
     try {
       const { stats } = await runParallel(get().nodes, get().edges, engine, options);
+      scores = lastScores(stats);
       finalCostUsd = stats.totalCostUsd ?? null;
       waitingMs = stats.waitingMs ?? 0;
       if ((executionControl.current as ExecutionStatus) === 'cancelled') {
@@ -582,7 +600,11 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
           node_count: nodes.length,
           workflow: { nodes, edges },
           outputs,
+          scores,
         }),
+      }).then((response) => {
+        // A run the server refuses is not in History: say so, as for a request that fails
+        if (!response.ok) console.error(`[auto-save] Failed to save run to history: HTTP ${response.status}`);
       }).catch((err) => {
         console.error('[auto-save] Failed to save run to history:', err);
       });

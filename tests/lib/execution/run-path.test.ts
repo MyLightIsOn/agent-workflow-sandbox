@@ -13,6 +13,7 @@ import { buildMessages } from '@/lib/execution/executors/agent-executor';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
 import { runBatch } from '@/lib/batch/batch-runner';
 import { matchColumns } from '@/lib/batch/columns';
+import { lastScores } from '@/lib/score/from-stats';
 import type { ModelCall, TypedNode } from '@/types';
 
 // End-to-end checks of the path the Run button uses: runParallel with the real
@@ -1322,5 +1323,82 @@ describe('built-in templates as batches', () => {
       expect(row.error).toBeUndefined();
       expect(['done', ...(reviewed ? ['needs-review'] : [])]).toContain(row.status);
     }
+  });
+});
+
+// --- Score node ----------------------------------------------------------
+
+describe('a Score node in a run', () => {
+  const scored = (scoreData: Record<string, unknown>) => ({
+    nodes: [
+      node('p', 'prompt', { text: 'Write a reply' }),
+      node('a', 'agent', { mode: 'mock', mockResponses: ['A refund is due'] }),
+      node('s', 'score', scoreData),
+      node('out', 'result'),
+    ],
+    edges: [edge('p', 'a'), edge('a', 's'), edge('s', 'out')],
+  });
+  const liveJudge = { mode: 'judge', rules: [], judge: { model: 'fake/judge', rubric: 'Is it clear?', scale: '1-5', passMark: 3, mode: 'live' } };
+
+  it('hands the text on to the Result and puts the score in the run stats', async () => {
+    const engine = makeEngine();
+    const t = track(engine);
+    const { nodes, edges } = scored({ mode: 'rules', rules: [{ id: 'r', type: 'contains', text: 'apology' }] });
+
+    const { stats } = await runParallel(nodes, edges, engine);
+
+    expect(t.outputs.out).toContain('A refund is due');
+    expect(t.errored).toEqual([]);
+    const entry = stats.nodes.find(n => n.nodeId === 's')!;
+    expect(entry.status).toBe('completed');
+    expect(entry.score).toMatchObject({ nodeId: 's', mode: 'rules', passed: false, value: 0 });
+    expect(stats.nodes.filter(n => n.score)).toHaveLength(1);
+  });
+
+  it('counts a live judge\'s tokens and gives its score', async () => {
+    behaviour.judge = { reply: '{"score":5,"reason":"Very clear."}' };
+    const engine = makeEngine();
+    const { nodes, edges } = scored(liveJudge);
+
+    const { stats } = await runParallel(nodes, edges, engine);
+
+    const entry = stats.nodes.find(n => n.nodeId === 's')!;
+    expect(entry.score).toMatchObject({ value: 5, passed: true, reason: 'Very clear.', model: 'fake/judge' });
+    expect(entry.promptTokens).toBe(10);
+    expect(entry.completionTokens).toBe(5);
+  });
+
+  it('a judge that fails leaves the run whole: the Result gets the text and nothing is in error', async () => {
+    behaviour.judge = { fail: '503 overloaded' };
+    const engine = makeEngine();
+    const t = track(engine);
+    const { nodes, edges } = scored(liveJudge);
+
+    const { stats } = await runParallel(nodes, edges, engine);
+
+    expect(t.outputs.out).toContain('A refund is due');
+    expect(t.errored).toEqual([]);
+    expect(stats.nodes.some(n => n.status === 'error')).toBe(false);
+    expect(stats.nodes.find(n => n.nodeId === 's')!.score).toBeUndefined();
+    expect(t.logs.some(l => l.includes('Not scored. 503 overloaded'))).toBe(true);
+  });
+
+  it('is scored on every pass of a loop', async () => {
+    const engine = makeEngine();
+    const nodes = [
+      node('p', 'prompt', { text: 'draft' }),
+      node('loop', 'loop', { maxIterations: 5, breakCondition: { type: 'keyword', keywords: ['APPROVED'], caseSensitive: true } }),
+      node('body', 'agent', { mode: 'mock', mockResponses: ['needs work', 'better', 'done. APPROVED'] }),
+      node('s', 'score', { mode: 'rules', rules: [{ id: 'r', type: 'contains', text: 'APPROVED', caseSensitive: true }] }),
+      node('out', 'result'),
+    ];
+    const edges = [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 's'), edge('s', 'loop'), edge('loop', 'out', 'exit')];
+
+    const { stats } = await runParallel(nodes, edges, engine);
+
+    const passes = stats.nodes.filter(n => n.nodeId === 's');
+    expect(passes.map(n => n.score?.passed)).toEqual([false, false, true]);
+    expect(lastScores(stats)).toHaveLength(1);
+    expect(lastScores(stats)[0].passed).toBe(true);
   });
 });

@@ -8,3 +8,4 @@ import './loop';
 import './memory';
 import './human-review';
 import './result';
+import './score';

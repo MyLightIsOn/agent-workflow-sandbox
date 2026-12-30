@@ -6,6 +6,7 @@ import { getProvider } from '@/lib/providers/registry'
 import { costSummary, estimateBatch, projectCost } from '@/lib/batch/estimate'
 import { emptyRow } from '@/lib/batch/run-row'
 import { JUDGE_MAX_TOKENS } from '@/lib/execution/judge'
+import { SCORE_JUDGE_MAX_TOKENS } from '@/lib/score/judge'
 
 const MODEL = 'anthropic/claude-haiku-5-5'
 const price = (input: number, output: number) =>
@@ -66,6 +67,15 @@ describe('estimateBatch', () => {
     const router = node('router', 'router', { strategy: 'llm-judge', judgeModel: MODEL, judgeMode: 'live', routes: [route('x'), route('y')] })
     const r = estimate([q, router], [edge('Q', 'router')])
     expect(r.usd).toBeCloseTo(2 * 2 * price(100, JUDGE_MAX_TOKENS), 12)
+  })
+
+  it('counts a live Score judge once per row, and no other Score node', () => {
+    const score = (data: object) => node('score', 'score', { mode: 'judge', rules: [], judge: { model: MODEL, rubric: '', scale: '1-5', passMark: 3, mode: 'live' }, ...data })
+    const edges = [edge('Q', 'score')]
+    expect(estimate([q, score({})], edges).usd).toBeCloseTo(2 * price(100, SCORE_JUDGE_MAX_TOKENS), 12)
+    expect(estimate([q, score({ judge: { model: MODEL, rubric: '', scale: '1-5', passMark: 3, mode: 'mock' } })], edges).usd).toBe(0)
+    expect(estimate([q, score({ judge: { model: MODEL, rubric: '', scale: '1-5', passMark: 3 } })], edges).usd).toBe(0)
+    expect(estimate([q, score({ mode: 'rules' })], edges).usd).toBe(0)
   })
 
   it('says when tool output is not counted', () => {

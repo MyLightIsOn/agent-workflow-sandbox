@@ -18,7 +18,7 @@ function settings(call: ModelCall): string {
 /**
  * What the selected node's model calls were given in the current (or last)
  * run: the exact messages, with model, temperature and max tokens. Shown for
- * agents and for routers and loops with an LLM judge; hidden until a run has
+ * agents and for routers, loops and Score nodes with an LLM judge; hidden until a run has
  * made a call.
  */
 export function ModelCalls({ nodeId }: { nodeId: string }) {

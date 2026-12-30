@@ -8,6 +8,9 @@ import { insertLanes } from '@/lib/db/compare-repo';
 import { importRatings } from '@/lib/db/ratings-repo';
 import { isCompareLanes, isRatings, laneAllowed, runShapeError } from '@/lib/compare/validate';
 import type { CompareLane, Rating } from '@/types/compare-run';
+import { insertScores } from '@/lib/db/scores-repo';
+import { isStoredScores, scoresError } from '@/lib/score/validate';
+import type { StoredScore } from '@/types/score';
 
 interface ImportPayload {
   version: number;
@@ -29,6 +32,7 @@ interface ImportPayload {
   batch?: StoredBatch;
   compare?: { lanes: CompareLane[] };
   ratings?: Rating[];
+  scores?: StoredScore[];
 }
 
 export async function POST(req: NextRequest) {
@@ -68,6 +72,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid ratings in the export' }, { status: 400 });
   }
 
+  const scores: unknown = payload.scores ?? [];
+  if (
+    !isStoredScores(scores)
+    || scoresError(scores, { batch: payload.batch !== undefined, compare: payload.compare !== undefined })
+  ) {
+    return NextResponse.json({ error: 'Invalid scores in the export' }, { status: 400 });
+  }
+
   const run: RunRow = {
     id: payload.run.id,
     name: payload.run.name,
@@ -96,6 +108,7 @@ export async function POST(req: NextRequest) {
       }
       if (lanes) insertLanes(db, run.id, lanes);
       importRatings(db, ratings, { overwrite: true });
+      insertScores(db, run.id, scores);
     })();
     return NextResponse.json({ id: run.id }, { status: 201 });
   } catch (err: unknown) {

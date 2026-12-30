@@ -11,6 +11,8 @@ import { ResultsTable } from '@/components/batch/results-table';
 import { downloadBatchCsv } from '@/lib/batch/export-csv';
 import { WHOLE_RUN, type CompareLane, type Rating } from '@/types/compare-run';
 import type { ResultColumn, RowResult } from '@/lib/batch/types';
+import type { StoredScore } from '@/types/score';
+import { RunScores } from '@/components/history/run-scores';
 
 interface RunOutput {
   id: string;
@@ -33,6 +35,7 @@ interface RunDetail {
   batch: { columns: string[]; resultColumns: ResultColumn[]; rows: RowResult[] } | null;
   compare: { lanes: CompareLane[] } | null;
   ratings: Rating[];
+  scores?: StoredScore[];
 }
 
 interface RunDetailDrawerProps {
@@ -214,6 +217,9 @@ export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetail
                   onPreferredChange={onPreferredChange}
                 />
               )}
+
+              {/* Batch rows and compare lanes do not carry scores yet */}
+              {!run.batch && !run.compare && <RunScores scores={run.scores ?? []} />}
 
               {/* Node outputs. Each lane of a compare run shows its own */}
               {!run.compare && run.outputs.length > 0 && (

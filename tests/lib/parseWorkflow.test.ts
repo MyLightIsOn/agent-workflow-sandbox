@@ -81,6 +81,22 @@ describe('export / import round trip', () => {
     expect((nodes[0].data as { chunkSize: number }).chunkSize).toBe(500)
   })
 
+  it('removes the last score of a Score node and keeps its settings', () => {
+    const score = {
+      id: 's', type: 'score', position: { x: 0, y: 0 },
+      data: {
+        name: 'Tone', mode: 'rules', rules: [{ id: 'r', type: 'json' }],
+        judge: { model: 'openai/gpt-6-luna', rubric: 'Clear?', scale: '1-5', passMark: 3, mode: 'mock' },
+        lastScore: { nodeId: 's', nodeName: 'Tone', mode: 'rules', scale: 'pass-fail', value: 1, passed: true, reason: 'The rule passed' },
+        scoreError: 'old error',
+      },
+    } as unknown as TypedNode
+    const { nodes } = stripRunState({ nodes: [score], edges: [] })
+    expect(nodes[0].data).not.toHaveProperty('lastScore')
+    expect(nodes[0].data).not.toHaveProperty('scoreError')
+    expect(nodes[0].data).toMatchObject({ rules: [{ id: 'r', type: 'json' }], judge: { rubric: 'Clear?' } })
+  })
+
   it('removes the size React Flow measured for a node', () => {
     const measured = { id: 'n', type: 'prompt', position: { x: 0, y: 0 }, data: {}, measured: { width: 80, height: 40 } } as unknown as TypedNode
     expect(stripRunState({ nodes: [measured], edges: [] }).nodes[0]).not.toHaveProperty('measured')

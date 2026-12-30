@@ -1,6 +1,8 @@
 'use client';
 import { formatCost } from '@/lib/format-cost';
 import React, { useEffect, useState, useCallback } from 'react';
+import type { ScoreSummary } from '@/types/score';
+import { summaryText } from '@/lib/score/summary';
 
 export interface RunSummary {
   id: string;
@@ -12,6 +14,8 @@ export interface RunSummary {
   node_count: number | null;
   is_batch?: 0 | 1;
   is_compare?: 0 | 1;
+  /** What the run's Score nodes gave, null when it has none */
+  scores?: ScoreSummary | null;
 }
 
 interface RunTableProps {
@@ -128,6 +132,7 @@ export function RunTable({ onView, onDeleted }: RunTableProps) {
             <tr>
               <th className="text-left px-4 py-2.5 font-medium">Name</th>
               <th className="text-left px-4 py-2.5 font-medium">Status</th>
+              <th className="text-left px-4 py-2.5 font-medium">Score</th>
               <th className="text-left px-4 py-2.5 font-medium">Started</th>
               <th className="text-left px-4 py-2.5 font-medium">Duration</th>
               <th className="text-left px-4 py-2.5 font-medium">Cost</th>
@@ -153,6 +158,7 @@ export function RunTable({ onView, onDeleted }: RunTableProps) {
                     {run.status}
                   </span>
                 </td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground whitespace-nowrap">{summaryText(run.scores)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDate(run.started_at)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{formatDuration(run.started_at, run.finished_at)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">

@@ -2,7 +2,7 @@ import { getMockPacing, mockPause, pacedAsPlainNode, type MockPacing } from './m
 import { topoSort } from "@/lib/topoSort";
 import type { Edge } from "@xyflow/react";
 import type { TypedNode, Id } from "@/types";
-import type { NodeStats, RunStats } from '@/types'
+import type { NodeStats, RunStats, Score } from '@/types'
 import { groupNodesByLevel } from "./levels";
 import { MemoryManager } from "./memory-manager";
 import { AuditLog } from "./audit-log";
@@ -124,6 +124,8 @@ interface NodeExecutionContext {
   options?: RunOptions;
   nodeStatsBuffer: NodeStats[];
   nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }>;
+  /** What a Score node made of its input in the execution now finishing */
+  nodeScores: Record<string, Score>;
   emitter: ExecutionEventEmitter;
   signal: AbortSignal;
 }
@@ -191,6 +193,11 @@ async function executeNode(
       // below only reaches the UI; nodesById is a snapshot from run start.
       if (node.type === 'router' && typeof nodePatch.executedRoute === 'string') {
         routerDecisions[nodeId] = nodePatch.executedRoute;
+      }
+
+      // A Score node's score goes on this execution's stats entry as well as to the UI
+      if (node.type === 'score' && typeof nodePatch.lastScore === 'object' && nodePatch.lastScore !== null) {
+        context.nodeScores[nodeId] = nodePatch.lastScore as Score;
       }
 
       if (Object.keys(nodePatch).length > 0) {
@@ -406,6 +413,8 @@ export async function runParallel(
 
   // Side channel for token/cost data from agent execution
   const nodeTokenData: Record<string, { promptTokens: number; completionTokens: number; costUsd: number }> = {};
+  // The same for scores
+  const nodeScores: Record<string, Score> = {};
 
   // Read through a function so TypeScript does not narrow the ref across awaits
   const isCancelled = () => (executionControl.current as ExecutionStatus) === 'cancelled';
@@ -624,6 +633,7 @@ export async function runParallel(
       options,
       nodeStatsBuffer,
       nodeTokenData,
+      nodeScores,
       emitter,
       signal: abortController.signal,
     };
@@ -663,6 +673,9 @@ export async function runParallel(
       // not be charged for an earlier attempt's tokens
       const tokenData = context.nodeTokenData[nodeId];
       delete context.nodeTokenData[nodeId];
+      // Taken for the same reason: a pass that gave no score must not show the last one's
+      const score = context.nodeScores[nodeId];
+      delete context.nodeScores[nodeId];
       context.nodeStatsBuffer.push({
         nodeId,
         nodeName: (node?.data as { name?: string })?.name ?? nodeId,
@@ -675,6 +688,7 @@ export async function runParallel(
         errorMessage: result.status === 'rejected'
           ? (result.reason instanceof Error ? result.reason.message : String(result.reason))
           : undefined,
+        ...(score && result.status === 'fulfilled' ? { score } : {}),
       });
 
       if (node.type === 'router') {

@@ -5,6 +5,7 @@ import { getRunById, deleteRun, updateRun } from '@/lib/db/runs-repo';
 import { getBatch } from '@/lib/db/batch-repo';
 import { getLanes } from '@/lib/db/compare-repo';
 import { getRatings } from '@/lib/db/ratings-repo';
+import { getScores } from '@/lib/db/scores-repo';
 
 export async function GET(
   _req: NextRequest,
@@ -23,6 +24,7 @@ export async function GET(
       batch: getBatch(db, id),
       compare: lanes ? { lanes } : null,
       ratings: getRatings(db, id),
+      scores: getScores(db, id),
     });
   } catch (err) {
     console.error('[GET /api/runs/[id]]', err);

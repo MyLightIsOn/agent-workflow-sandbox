@@ -252,6 +252,8 @@ describe('a node that calls no model', () => {
     expect(pacedAsPlainNode('agent', {})).toBe(false);
     expect(pacedAsPlainNode('router', { strategy: 'llm-judge' })).toBe(false);
     expect(pacedAsPlainNode('loop', { breakCondition: { type: 'llm-judge' } })).toBe(false);
+    expect(pacedAsPlainNode('score', { mode: 'rules' })).toBe(true);
+    expect(pacedAsPlainNode('score', { mode: 'judge' })).toBe(false);
   });
 
   const graph = () => {
