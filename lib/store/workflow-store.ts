@@ -279,6 +279,9 @@ export function withModelCallMode(node: TypedNode, mode: 'mock' | 'live'): Typed
   if (node.type === 'loop' && condition?.type === 'llm-judge') {
     return { ...node, data: { ...data, breakCondition: { ...condition, mode } } as NodeData };
   }
+  if (node.type === 'score' && data.mode === 'judge') {
+    return { ...node, data: { ...data, judge: { ...(data.judge as object | undefined), mode } } as NodeData };
+  }
   return node;
 }
 
@@ -290,6 +293,8 @@ export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
   if (node.type === 'router' && data.strategy === 'llm-judge') return (data.judgeMode as 'mock' | 'live' | undefined) ?? 'live';
   const condition = data.breakCondition as { type?: string; mode?: 'mock' | 'live' } | undefined;
   if (node.type === 'loop' && condition?.type === 'llm-judge') return condition.mode ?? 'live';
+  // The Score node came with a mode: unset is a new node, which starts in mock
+  if (node.type === 'score' && data.mode === 'judge') return (data.judge as { mode?: 'mock' | 'live' } | undefined)?.mode ?? 'mock';
   return null;
 }
 

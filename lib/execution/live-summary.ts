@@ -29,7 +29,7 @@ export interface LiveModelUse {
 export interface LiveSummary {
   /** Models the agents being switched will call */
   agentModels: LiveModelUse[];
-  /** Models that the LLM judges being switched call (router, loop break condition) */
+  /** Models that the LLM judges being switched call (router, loop break condition, Score node) */
   judgeModels: LiveModelUse[];
   /** The largest iteration limit of any loop in the workflow, or 0 without loops */
   maxLoopIterations: number;
@@ -77,8 +77,8 @@ function group(uses: Array<{ model: string; name: string }>, hasKey: (provider: 
 }
 
 /**
- * @param nodeIds the nodes being switched (agents, or routers and loops with
- *   an LLM judge); the whole workflow when omitted
+ * @param nodeIds the nodes being switched (agents, or routers, loops and Score
+ *   nodes with an LLM judge); the whole workflow when omitted
  */
 export function summarizeLive(
   nodes: TypedNode[],
@@ -102,6 +102,11 @@ export function summarizeLive(
       const routes = (data.routes as Array<{ condition?: { model?: string } }> | undefined) ?? [];
       const models = new Set(routes.map((r) => r.condition?.model || (data.judgeModel as string | undefined)));
       for (const model of models) if (model && parseModel(model)) judges.push({ model, name });
+    }
+
+    if (node.type === 'score' && data.mode === 'judge' && switched) {
+      const model = (data.judge as { model?: string } | undefined)?.model;
+      if (model && parseModel(model)) judges.push({ model, name });
     }
 
     if (node.type === 'loop') {

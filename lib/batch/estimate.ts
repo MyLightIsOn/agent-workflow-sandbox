@@ -4,6 +4,7 @@ import type { Edge } from '@xyflow/react'
 import type { TypedNode } from '@/types'
 import '@/lib/providers'
 import { JUDGE_MAX_TOKENS } from '@/lib/execution/judge'
+import { SCORE_JUDGE_MAX_TOKENS } from '@/lib/score/judge'
 import { formatModel, parseModel } from '@/lib/providers/model-id'
 import { hasKnownPrice } from '@/lib/providers/model-lookup'
 import { getProvider } from '@/lib/providers/registry'
@@ -110,6 +111,14 @@ export function estimateBatch(nodes: TypedNode[], edges: Edge[], dataset: Datase
           if (condition?.type !== 'llm-judge') continue
           const model = condition.model || (data.judgeModel as string)
           call(String(model), tokens(condition.judgePrompt) + inputSize(node.id), JUDGE_MAX_TOKENS, count)
+        }
+      }
+
+      if (node.type === 'score' && data.mode === 'judge') {
+        const judge = data.judge as { mode?: string; model?: string; rubric?: string } | undefined
+        // Unset is mock, as the executor has it
+        if (judge?.mode === 'live' && judge.model) {
+          call(judge.model, tokens(judge.rubric) + inputSize(node.id), SCORE_JUDGE_MAX_TOKENS, count)
         }
       }
 

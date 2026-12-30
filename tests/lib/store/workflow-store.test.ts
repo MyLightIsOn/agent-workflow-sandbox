@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useWorkflowStore, initialWorkflowState } from '@/lib/store/workflow-store';
-import type { TypedNode } from '@/types';
+import { useWorkflowStore, initialWorkflowState, modelCallMode, withModelCallMode } from '@/lib/store/workflow-store';
+import type { ScoreData, TypedNode } from '@/types';
 import type { Edge } from '@xyflow/react';
 
 // Helper to get a fresh store state
@@ -135,5 +135,29 @@ describe('workflow id', () => {
   it('keeps the id it is given', () => {
     getStore().replaceWorkflow({ nodes: [], edges: [], id: 'wf-1' });
     expect(getStore().workflowId).toBe('wf-1');
+  });
+});
+
+describe('the mode of a Score node', () => {
+  const score = (data: Record<string, unknown>) =>
+    ({ id: 's', type: 'score', position: { x: 0, y: 0 }, data: { name: 'Tone', rules: [], ...data } } as unknown as TypedNode);
+  const judge = { model: 'openai/gpt-6-luna', rubric: 'Is it polite?', scale: 'pass-fail', passMark: 3 };
+
+  it('is its judge\'s, mock when unset, and none in rule mode', () => {
+    expect(modelCallMode(score({ mode: 'judge', judge }))).toBe('mock');
+    expect(modelCallMode(score({ mode: 'judge', judge: { ...judge, mode: 'live' } }))).toBe('live');
+    expect(modelCallMode(score({ mode: 'judge' }))).toBe('mock');
+    expect(modelCallMode(score({ mode: 'rules', judge: { ...judge, mode: 'live' } }))).toBeNull();
+  });
+
+  it('is switched with the agents, keeping the judge\'s other settings', () => {
+    const live = withModelCallMode(score({ mode: 'judge', judge }), 'live');
+    expect((live.data as unknown as ScoreData).judge).toEqual({ ...judge, mode: 'live' });
+    expect((withModelCallMode(live, 'mock').data as unknown as ScoreData).judge).toEqual({ ...judge, mode: 'mock' });
+  });
+
+  it('is left alone in rule mode', () => {
+    const rules = score({ mode: 'rules', judge });
+    expect(withModelCallMode(rules, 'live')).toBe(rules);
   });
 });
