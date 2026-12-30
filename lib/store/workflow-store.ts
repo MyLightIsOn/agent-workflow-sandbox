@@ -280,8 +280,13 @@ export function withModelCallMode(node: TypedNode, mode: 'mock' | 'live'): Typed
   if (node.type === 'loop' && condition?.type === 'llm-judge') {
     return { ...node, data: { ...data, breakCondition: { ...condition, mode } } as NodeData };
   }
-  if (node.type === 'score' && data.mode === 'judge') {
-    return { ...node, data: { ...data, judge: { ...(data.judge as object | undefined), mode } } as NodeData };
+  if (node.type === 'score') {
+    const judge = data.judge as { mode?: 'mock' | 'live' } | undefined;
+    // A judge left live behind rule mode goes to mock too: switching back to it would
+    // otherwise be a live call that nobody confirmed
+    if (data.mode === 'judge' || (mode === 'mock' && judge?.mode === 'live')) {
+      return { ...node, data: { ...data, judge: { ...judge, mode } } as NodeData };
+    }
   }
   return node;
 }
@@ -484,6 +489,10 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       if (node.type === 'result') {
         return { ...base, data: { ...base.data, empty: undefined } };
       }
+      // A node this run does not reach must not show the last run's score
+      if (node.type === 'score') {
+        return { ...base, data: { ...base.data, lastScore: undefined, scoreError: undefined } };
+      }
       return base;
     }));
     get().setEdges(get().edges.map(edge => ({
@@ -593,6 +602,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
           outputs,
           scores,
         }),
+      }).then((response) => {
+        // A run the server refuses is not in History: say so, as for a request that fails
+        if (!response.ok) console.error(`[auto-save] Failed to save run to history: HTTP ${response.status}`);
       }).catch((err) => {
         console.error('[auto-save] Failed to save run to history:', err);
       });

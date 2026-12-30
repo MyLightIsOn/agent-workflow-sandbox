@@ -145,6 +145,34 @@ describe('workflow store: run', () => {
       }
     });
 
+    it('clears the last run\'s score when a run starts, so a node the run does not reach shows none', async () => {
+      const stale = { nodeId: 's', nodeName: 's', mode: 'rules', scale: 'pass-fail', value: 1, passed: true, reason: 'The rule passed' };
+      const workflow = scored({ mode: 'rules', rules: [{ id: 'r', type: 'contains', text: 'refund' }], lastScore: stale });
+      const other = node('idle', 'score', { mode: 'rules', rules: [], scoreError: 'old error', lastScore: stale });
+      useWorkflowStore.setState({ ...workflow, nodes: [...workflow.nodes, other] });
+      const dataOf = (id: string) => getStore().nodes.find(n => n.id === id)!.data as { lastScore?: unknown; scoreError?: string };
+
+      const running = getStore().run();
+      expect(dataOf('s').lastScore).toBeUndefined();
+      expect(dataOf('idle').lastScore).toBeUndefined();
+      expect(dataOf('idle').scoreError).toBeUndefined();
+      getStore().cancel();
+      await running;
+    });
+
+    it('says so in the browser console when the server refuses the run', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{"error":"Invalid scores"}', { status: 400 }))));
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        useWorkflowStore.setState(simpleWorkflow());
+        await getStore().run();
+        await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+        expect(String(logged.mock.calls[0].join(' '))).toContain('400');
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
     it('sends an empty list for a run with no Score node', async () => {
       useWorkflowStore.setState(simpleWorkflow());
       await getStore().run();

@@ -105,7 +105,15 @@ describe('score-executor: rules', () => {
     expect(patch.lastScore?.passed).toBe(true);
   });
 
+  it('cuts a reason that is too long to save', async () => {
+    const { patch } = await run(rules([contains('y'.repeat(12000))]));
+    expect(patch.lastScore?.passed).toBe(false);
+    expect(patch.lastScore?.reason).toHaveLength(10000);
+  });
+
   it.each([
+    ['a rule of a type that does not exist', rules([{ id: 'r', type: 'sentiment' }]), ['x'], 'Rule 1: Unknown rule'],
+    ['a rule that is not an object', rules([null]), ['x'], 'Rule 1: Unknown rule'],
     ['no input', rules([contains('x')]), [], 'No input to score'],
     ['no rules', rules([]), ['x'], 'No rule is set.'],
     ['a rules list that is missing', { name: 'Tone', mode: 'rules' }, ['x'], 'No rule is set.'],
@@ -140,6 +148,16 @@ describe('score-executor: mock judge', () => {
     const { patch, logs } = await run(judge({ mode: 'mock', mockValue: 2 }));
     expect(patch.lastScore).toMatchObject({ value: 2, passed: false, mock: true });
     expect(logs[0]).toBe('📏 Tone: 2 / 5 (fail). Mock judge: no model was called [MOCK judge: no model call]');
+  });
+
+  it.each([
+    ['a mock score off the scale', { mockValue: 0 }, 3],
+    ['a mock score that is not a number', { mockValue: 'high' }, 3],
+    ['a pass mark off the scale', { passMark: 9 }, 3],
+    ['a mock score for the other scale', { scale: 'pass-fail', mockValue: 4 }, 1],
+  ])('falls back to the default with %s, as a hand-written file may have', async (_name, patch, value) => {
+    const { patch: result } = await run(judge({ mode: 'mock', ...patch }));
+    expect(result.lastScore).toMatchObject({ value, passed: true });
   });
 
   it('is what a judge with no mode set is', async () => {

@@ -136,7 +136,8 @@ export function ScoreProperties({
 }) {
   const selectedId = useWorkflowStore(s => s.selectedId);
   const mode = data.mode === 'judge' ? 'judge' : 'rules';
-  const rules = Array.isArray(data.rules) ? data.rules : [];
+  // A hand-written file may hold entries that are not rules at all
+  const rules = Array.isArray(data.rules) ? data.rules.filter((rule) => typeof rule === 'object' && rule !== null) : [];
   // A node from an older or hand-written file may have no judge settings yet
   const judge: ScoreJudgeSettings = { ...defaultScoreData('').judge, ...data.judge };
   const judgeMode = judge.mode === 'live' && !isDemo() ? 'live' : 'mock';

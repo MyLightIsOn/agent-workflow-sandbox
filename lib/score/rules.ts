@@ -4,6 +4,9 @@ import type { ScoreRule } from '@/types/score'
 
 /** What is wrong with a rule's settings, or null */
 export function ruleProblem(rule: ScoreRule): string | null {
+  // A workflow file written by hand may hold anything here
+  const type: unknown = (rule as { type?: unknown } | null)?.type;
+  if (type !== 'contains' && type !== 'regex' && type !== 'json' && type !== 'length') return 'Unknown rule'
   if (rule.type === 'contains') return rule.text ? null : 'No text to look for'
   if (rule.type === 'regex') {
     if (!rule.pattern) return 'No pattern'

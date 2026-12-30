@@ -9,10 +9,14 @@ import {
   SCORE_JUDGE_MAX_TOKENS, SCORE_JUDGE_TEMPERATURE, type ScoreJudgeUsage,
 } from '@/lib/score/judge';
 import { evaluateRules, ruleProblem } from '@/lib/score/rules';
-import { MAX_REASON, type Score, type ScoreData } from '@/types/score';
+import { MAX_REASON, type Score, type ScoreData, type ScoreScale } from '@/types/score';
 
 const MOCK_REASON = 'Mock judge: no model was called';
 const DEFAULT_PASS_MARK = 3;
+
+/** Whether a value is one this scale has: 0 or 1, or a whole number from 1 to 5 */
+const onScale = (value: unknown, scale: ScoreScale): value is number =>
+  Number.isInteger(value) && (scale === 'pass-fail' ? value === 0 || value === 1 : (value as number) >= 1 && (value as number) <= 5);
 
 /**
  * Grades the text that reaches it and hands that text on unchanged. The score is
@@ -30,7 +34,9 @@ export const scoreExecutor: NodeExecutor = {
     if (inputs.length === 0) throw new Error('No input to score');
     const input = inputs.join('\n\n');
     const output = (patch: Record<string, unknown>): NodeExecutionResult => ({ output: input, dataPatch: patch });
-    const scored = (score: Score, logSuffix = '', tokenData?: Record<string, ScoreJudgeUsage>) => {
+    const scored = (given: Score, logSuffix = '', tokenData?: Record<string, ScoreJudgeUsage>) => {
+      // A longer reason would be refused when the run is saved, and the run with it
+      const score = { ...given, reason: given.reason.slice(0, MAX_REASON) };
       const shown = score.scale === '1-5'
         ? `${formatScore(score)} (${score.passed ? 'pass' : 'fail'})`
         : formatScore(score);
@@ -53,13 +59,14 @@ export const scoreExecutor: NodeExecutor = {
     const judge = data.judge;
     if (!judge || !judge.rubric?.trim()) throw new Error('No rubric is set.');
     const scale = judge.scale === '1-5' ? '1-5' : 'pass-fail';
-    const passMark = judge.passMark ?? DEFAULT_PASS_MARK;
+    // A hand-written file may hold a pass mark or a mock score that is not on the scale
+    const passMark = onScale(judge.passMark, '1-5') ? judge.passMark : DEFAULT_PASS_MARK;
     // The store sets every judge to mock in the demo; this is the backstop
     const mock = isDemo() || judge.mode !== 'live';
     const judged = (value: number, reason: string): Score => ({
       nodeId, nodeName: name, mode: 'judge', scale, value,
       passed: passedAt(scale, value, passMark),
-      reason: reason.slice(0, MAX_REASON),
+      reason,
       model: judge.model,
       ...(mock ? { mock: true } : {}),
     });
@@ -78,7 +85,7 @@ export const scoreExecutor: NodeExecutor = {
     if (mock) {
       // No model to wait for, but a judge that answers in no time does not look like one
       await mockPause((context.pacing ?? getMockPacing()).judgeMs, context);
-      const value = judge.mockValue ?? (scale === 'pass-fail' ? 1 : passMark);
+      const value = onScale(judge.mockValue, scale) ? judge.mockValue : scale === 'pass-fail' ? 1 : passMark;
       return scored(judged(value, MOCK_REASON), ' [MOCK judge: no model call]');
     }
 

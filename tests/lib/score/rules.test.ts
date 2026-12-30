@@ -55,6 +55,12 @@ describe('ruleProblem', () => {
     expect(ruleProblem(r({ type: 'json' }))).toBeNull()
   })
 
+  it('does not know a rule of another type, or what is not a rule', () => {
+    expect(ruleProblem(r({ type: 'sentiment' }))).toBe('Unknown rule')
+    expect(ruleProblem(r({}))).toBe('Unknown rule')
+    expect(ruleProblem(null as unknown as ScoreRule)).toBe('Unknown rule')
+  })
+
   it('takes a rule that is set up', () => {
     expect(ruleProblem(r({ type: 'regex', pattern: '\\d+', flags: 'i' }))).toBeNull()
     expect(ruleProblem(r({ type: 'contains', text: 'x' }))).toBeNull()

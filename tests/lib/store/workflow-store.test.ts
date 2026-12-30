@@ -156,8 +156,15 @@ describe('the mode of a Score node', () => {
     expect((withModelCallMode(live, 'mock').data as unknown as ScoreData).judge).toEqual({ ...judge, mode: 'mock' });
   });
 
-  it('is left alone in rule mode', () => {
+  it('is left alone in rule mode, where nothing calls a model', () => {
     const rules = score({ mode: 'rules', judge });
     expect(withModelCallMode(rules, 'live')).toBe(rules);
+    expect(withModelCallMode(rules, 'mock')).toBe(rules);
+  });
+
+  it('has a live judge behind rule mode set to mock, so switching back to it is not a live call nobody confirmed', () => {
+    const hidden = score({ mode: 'rules', judge: { ...judge, mode: 'live' } });
+    expect((withModelCallMode(hidden, 'mock').data as unknown as ScoreData).judge).toEqual({ ...judge, mode: 'mock' });
+    expect(withModelCallMode(hidden, 'live')).toBe(hidden);
   });
 });
