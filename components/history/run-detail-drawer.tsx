@@ -9,7 +9,7 @@ import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { CompareLanes } from '@/components/history/compare-lanes';
 import { ResultsTable } from '@/components/batch/results-table';
 import { downloadBatchCsv } from '@/lib/batch/export-csv';
-import { scoreColumns } from '@/lib/batch/score-columns';
+import { savedScoreColumns } from '@/lib/batch/score-columns';
 import { WHOLE_RUN, type CompareLane, type Rating } from '@/types/compare-run';
 import type { ResultColumn, RowResult } from '@/lib/batch/types';
 import type { StoredScore } from '@/types/score';
@@ -118,7 +118,7 @@ export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetail
   };
 
   const isOpen = runId !== null;
-  const batchScoreColumns = run?.batch ? scoreColumns(savedNodes(run.workflow), run.batch.rows) : [];
+  const batchScoreColumns = run?.batch ? savedScoreColumns(savedNodes(run.workflow), run.batch.rows) : [];
 
   return (
     <>

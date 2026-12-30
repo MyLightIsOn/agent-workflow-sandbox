@@ -20,7 +20,7 @@ export const isOwnScores = (v: unknown) => v === undefined || (isScores(v) && ha
 
 export function isRowResult(v: unknown): v is RowResult {
   return isObject(v)
-    && Number.isInteger(v.index)
+    && Number.isInteger(v.index) && (v.index as number) >= 0
     && isListOf(v.inputs, isString)
     && STATUSES.includes(v.status as RowStatus)
     && isObject(v.results) && Object.values(v.results).every(isString)

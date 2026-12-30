@@ -2,9 +2,21 @@
 
 import type { ResultColumn, RowResult } from './types'
 
+/** Repeats get ` (2)`, ` (3)`, so every column can be told apart */
+export function distinct(names: string[]): string[] {
+  const used = new Set<string>()
+  return names.map((original) => {
+    let name = original
+    for (let n = 2; used.has(name); n++) name = `${original} (${n})`
+    used.add(name)
+    return name
+  })
+}
+
 /**
  * One column per Score node of the workflow, in its order, so a node no row reached still
- * has one. A node only the rows' scores name (a run file with another workflow) comes after
+ * has one. A node only the rows' scores name (a run file with another workflow) comes after.
+ * Two nodes of one name are numbered
  */
 export function scoreColumns(
   nodes: Array<{ id: string; type?: string; data?: unknown }>,
@@ -21,7 +33,20 @@ export function scoreColumns(
       if (!columns.has(score.nodeId)) columns.set(score.nodeId, { nodeId: score.nodeId, name: score.nodeName })
     }
   }
-  return [...columns.values()]
+  const names = distinct([...columns.values()].map((column) => column.name))
+  return [...columns.values()].map((column, i) => ({ ...column, name: names[i] }))
+}
+
+/**
+ * The score columns of a batch read back from History: none when no row has a score. A batch
+ * saved before scores were kept has Score nodes too, and empty columns would say its rows
+ * were not scored
+ */
+export function savedScoreColumns(
+  nodes: Array<{ id: string; type?: string; data?: unknown }>,
+  rows: RowResult[],
+): ResultColumn[] {
+  return rows.some((row) => (row.scores?.length ?? 0) > 0) ? scoreColumns(nodes, rows) : []
 }
 
 const scoreOf = (row: RowResult, nodeId: string) => row.scores?.find((score) => score.nodeId === nodeId)

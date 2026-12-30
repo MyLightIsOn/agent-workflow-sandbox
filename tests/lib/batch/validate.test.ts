@@ -21,4 +21,9 @@ describe('isRowResult', () => {
     expect(isRowResult(row('Pass'))).toBe(false)
     expect(isRowResult(row([rules, rules]))).toBe(false)
   })
+
+  it('refuses a row numbered below 0', () => {
+    expect(isRowResult({ ...row(), index: -1 })).toBe(false)
+    expect(isRowResult({ ...row([rules]), index: -1 })).toBe(false)
+  })
 })

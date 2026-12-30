@@ -73,6 +73,8 @@ A workflow with [Score nodes](nodes.md#score) gets one more column for each of t
 
 A cell is empty when the row never reached the Score node (an error earlier on, or a stop at Human Review) and when the judge gave [no score](nodes.md#score). Empty cells are not counted in the header.
 
+Two Score nodes with the same name are numbered, for example `Tone` and `Tone (2)`.
+
 The CSV has two columns for each Score node: `<name> score` and `<name> reason`. The score column's name ends in `(mock)` when a mock judge gave the scores.
 
 A live judge is called once for every row, and the [cost estimate](#cost-estimate) counts it.
@@ -83,4 +85,4 @@ Rows do not share memory, including [global memory](nodes.md#memory). Each one s
 
 ## History
 
-Each batch is one entry in [Run history](history.md), marked **batch**. Rows are saved as they finish, so a batch cut short by closing the tab keeps the finished ones and their cost, and shows as cancelled. Rows that were still running are not saved, although their model calls may have been billed. A batch with any failed row shows as `error`. Scores are saved with their rows, and the **Score** column of the History table counts them over the whole batch.
+Each batch is one entry in [Run history](history.md), marked **batch**. Rows are saved as they finish, so a batch cut short by closing the tab keeps the finished ones and their cost, and shows as cancelled. Rows that were still running are not saved, although their model calls may have been billed. A batch with any failed row shows as `error`. Scores are saved with their rows, and the **Score** column of the History table counts them over the whole batch. In History, a batch in which no row was scored has no score columns.

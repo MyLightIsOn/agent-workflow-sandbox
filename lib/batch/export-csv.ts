@@ -1,17 +1,6 @@
 import { toCsv } from './csv'
-import { scoreCell, scoreReason } from './score-columns'
+import { distinct, scoreCell, scoreReason } from './score-columns'
 import type { ResultColumn, RowResult } from './types'
-
-/** Repeats get ` (2)`, ` (3)`, so every column can be told apart */
-function distinct(headers: string[]): string[] {
-  const used = new Set<string>()
-  return headers.map((header) => {
-    let name = header
-    for (let n = 2; used.has(name); n++) name = `${header} (${n})`
-    used.add(name)
-    return name
-  })
-}
 
 /** `scoreColumns` adds a score and a reason per Score node, after the results */
 export function batchToCsv(columns: string[], resultColumns: ResultColumn[], rows: RowResult[], scoreColumns: ResultColumn[] = []): string {

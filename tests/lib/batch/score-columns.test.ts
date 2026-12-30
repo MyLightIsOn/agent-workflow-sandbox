@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyRow } from '@/lib/batch/run-row'
-import { scoreCell, scoreColumns, scoreHeader } from '@/lib/batch/score-columns'
+import { savedScoreColumns, scoreCell, scoreColumns, scoreHeader } from '@/lib/batch/score-columns'
 import type { RowResult } from '@/lib/batch/types'
 import type { Score } from '@/types/score'
 
@@ -35,6 +35,30 @@ describe('scoreColumns', () => {
   it('is empty for a workflow without one', () => {
     expect(scoreColumns([nodes[0], nodes[3]], [row(0)])).toEqual([])
     expect(scoreColumns([], [])).toEqual([])
+  })
+})
+
+describe('scoreColumns with two nodes of one name', () => {
+  it('numbers the repeats, so the columns can be told apart', () => {
+    const twins = [
+      { id: 'a', type: 'score', data: { name: 'Check' } },
+      { id: 'b', type: 'score', data: { name: 'Check' } },
+      { id: 'c', type: 'score', data: { name: 'Check' } },
+    ]
+    expect(scoreColumns(twins, []).map((c) => c.name)).toEqual(['Check', 'Check (2)', 'Check (3)'])
+  })
+})
+
+describe('savedScoreColumns', () => {
+  it('has the columns of a saved batch with at least one score, the unreached node included', () => {
+    expect(savedScoreColumns(nodes, [row(0, [pass]), row(1)])).toEqual([
+      { nodeId: 'tone', name: 'Tone' },
+      { nodeId: 'depth', name: 'Score' },
+    ])
+  })
+
+  it('has none for a batch with no score at all: one saved before scores were kept looks the same', () => {
+    expect(savedScoreColumns(nodes, [row(0), row(1, [])])).toEqual([])
   })
 })
 

@@ -132,6 +132,21 @@ describe('a batch row with scores', () => {
     expect(scoreRows()).toBe(0)
   })
 
+  it('refuses a row numbered below 0, which would put its scores on no row', async () => {
+    expect((await postRow(row(-1, [pass]))).status).toBe(400)
+    expect(scoreRows()).toBe(0)
+  })
+
+  it('does not find a run that is not a batch, and saves nothing on it', async () => {
+    await createRun(request(run('s')))
+    await createCompare([lane(0), lane(1)])
+    for (const id of ['s', 'c', 'nowhere']) {
+      expect((await saveRow(request(row(0, [pass])), params(id))).status).toBe(404)
+    }
+    expect(scoreRows()).toBe(0)
+    expect((await get('s')).batch).toBeNull()
+  })
+
   it('removes them with the run', async () => {
     await postRow(row(0, [pass]))
     await deleteRun(request(), params('b'))
