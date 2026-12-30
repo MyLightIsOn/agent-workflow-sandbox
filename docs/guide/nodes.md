@@ -56,8 +56,8 @@ Good to know:
 
 - A saved version cannot be changed or deleted. Undo right after saving removes it.
 - Versions belong to the agent and travel with the workflow: they are kept when the page is reloaded and in exported files, templates and workflows restored from History.
-- Each run in [History](history.md#prompt-versions) records the version every agent used.
-- A version cannot be restored while a run is going.
+- A single run or a batch in [History](history.md#prompt-versions) lists the version each agent used.
+- A version cannot be restored while a single run is going.
 
 ### Choosing a model
 

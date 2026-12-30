@@ -9,8 +9,11 @@ export type VersionState = { kind: 'none' } | { kind: 'clean' | 'edited'; number
 
 function isVersion(value: unknown): value is PromptVersion {
   if (typeof value !== 'object' || value === null) return false
-  const { id, number, prompt } = value as Record<string, unknown>
+  const { id, number, prompt, systemPrompt, note, savedAt } = value as Record<string, unknown>
+  const textOrAbsent = (field: unknown) => field === undefined || typeof field === 'string'
   return typeof id === 'string' && Number.isInteger(number) && (number as number) > 0 && typeof prompt === 'string'
+    // The dialog diffs and shows these as they are
+    && textOrAbsent(systemPrompt) && textOrAbsent(note) && typeof savedAt === 'number'
 }
 
 /** The well-formed entries of `data.promptVersions`, in order. A file may hold anything */

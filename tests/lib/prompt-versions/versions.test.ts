@@ -39,6 +39,13 @@ describe('readVersions', () => {
   })
 })
 
+describe('readVersions with wrongly typed optional fields', () => {
+  it('ignores a version whose system prompt or note is not text', () => {
+    const versions = [v(1, 'a'), { ...v(2, 'b'), systemPrompt: 5 }, { ...v(3, 'c'), note: {} }, { ...v(4, 'd'), savedAt: 'x' }]
+    expect(readVersions({ promptVersions: versions as never }).map((version) => version.number)).toEqual([1])
+  })
+})
+
 describe('versionLabel', () => {
   it('names the state', () => {
     expect(versionLabel({ kind: 'none' })).toBeNull()
