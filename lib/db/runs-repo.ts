@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { getScoreSummaries, type ScoreSummary } from './scores-repo';
 
 export interface RunRow {
   id: string;
@@ -66,7 +67,7 @@ export function insertRun(
 export function listRuns(
   db: Database.Database,
   options: ListRunsOptions = {}
-): (RunRow & { is_batch: 0 | 1; is_compare: 0 | 1 })[] {
+): (RunRow & { is_batch: 0 | 1; is_compare: 0 | 1; scores: ScoreSummary | null })[] {
   const { status, search, limit = 25, offset = 0 } = options;
   const conditions: string[] = [];
   const params: Record<string, unknown> = { limit, offset };
@@ -81,7 +82,7 @@ export function listRuns(
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  return db.prepare<typeof params, RunRow & { is_batch: 0 | 1; is_compare: 0 | 1 }>(`
+  const runs = db.prepare<typeof params, RunRow & { is_batch: 0 | 1; is_compare: 0 | 1 }>(`
     SELECT *,
       EXISTS (SELECT 1 FROM batches WHERE batches.run_id = runs.id) AS is_batch,
       EXISTS (SELECT 1 FROM compare_lanes WHERE compare_lanes.run_id = runs.id) AS is_compare
@@ -89,6 +90,8 @@ export function listRuns(
     ORDER BY started_at DESC
     LIMIT @limit OFFSET @offset
   `).all(params);
+  const summaries = getScoreSummaries(db, runs.map((run) => run.id));
+  return runs.map((run) => ({ ...run, scores: summaries.get(run.id) ?? null }));
 }
 
 export function countRuns(
