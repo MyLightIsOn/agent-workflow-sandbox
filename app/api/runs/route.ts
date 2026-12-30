@@ -7,6 +7,7 @@ import { insertLanes } from '@/lib/db/compare-repo';
 import { isCompareLanes, runShapeError } from '@/lib/compare/validate';
 import { insertScores } from '@/lib/db/scores-repo';
 import { isScores, scoresError } from '@/lib/score/validate';
+import { placedScores } from '@/lib/score/place';
 import type { StoredScore } from '@/types/score';
 import type { CreateRunBody } from '@/types/run';
 
@@ -56,9 +57,16 @@ export async function POST(req: NextRequest) {
   if (body.scores !== undefined && !isScores(body.scores)) {
     return NextResponse.json({ error: 'Invalid scores' }, { status: 400 });
   }
-  // A single run's scores belong to no lane and no batch row
-  const scores: StoredScore[] = (body.scores ?? []).map((score) => ({ ...score, lane: -1, row: -1 }));
-  const scoreError = scoresError(scores, { lanes: body.compare ? [] : null, rows: body.batch ? [] : null });
+  // Scores at the top belong to no lane and no batch row: a single run's. A compare run's come on its lanes
+  const scores: StoredScore[] = [
+    ...(body.scores ?? []).map((score) => ({ ...score, lane: -1, row: -1 })),
+    ...placedScores({ lanes: body.compare?.lanes }),
+  ];
+  // A batch has no rows yet: theirs come with each row
+  const scoreError = scoresError(scores, {
+    lanes: body.compare ? body.compare.lanes.map((lane) => lane.index) : null,
+    rows: body.batch ? [] : null,
+  });
   if (scoreError) {
     return NextResponse.json({ error: scoreError }, { status: 400 });
   }

@@ -47,6 +47,6 @@ export interface CreateRunBody {
   batch?: { columns: string[]; resultColumns: ResultColumn[] }
   /** Present for a compare run */
   compare?: { lanes: CompareLane[] }
-  /** What the run's Score nodes gave, one per node. Single runs only so far */
+  /** What a single run's Score nodes gave, one per node. A compare run's come on its lanes, a batch's with its rows */
   scores?: Score[]
 }

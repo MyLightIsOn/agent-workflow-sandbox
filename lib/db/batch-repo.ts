@@ -13,8 +13,11 @@ export function insertBatch(db: Database.Database, runId: string, columns: strin
     .run(runId, JSON.stringify(columns), JSON.stringify(resultColumns));
 }
 
-/** Saves a row and keeps the run's cost at what its rows have cost, in case it never ends */
-export function upsertBatchRow(db: Database.Database, runId: string, row: RowResult): void {
+/**
+ * Saves a row and keeps the run's cost at what its rows have cost, in case it never ends.
+ * The row's scores are not written here: they live in the `scores` table
+ */
+export function upsertBatchRow(db: Database.Database, runId: string, { scores: _scores, ...row }: RowResult): void {
   db.prepare('INSERT OR REPLACE INTO batch_rows (run_id, row_index, data) VALUES (?, ?, ?)')
     .run(runId, row.index, JSON.stringify(row));
   db.prepare(`

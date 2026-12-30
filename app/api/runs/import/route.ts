@@ -10,6 +10,7 @@ import { isCompareLanes, isRatings, laneAllowed, runShapeError } from '@/lib/com
 import type { CompareLane, Rating } from '@/types/compare-run';
 import { insertScores } from '@/lib/db/scores-repo';
 import { isStoredScores, scoresError } from '@/lib/score/validate';
+import { placedScores } from '@/lib/score/place';
 import type { StoredScore } from '@/types/score';
 
 interface ImportPayload {
@@ -72,11 +73,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid ratings in the export' }, { status: 400 });
   }
 
-  const scores: unknown = payload.scores ?? [];
-  if (
-    !isStoredScores(scores)
-    || scoresError(scores, { lanes: payload.compare ? [] : null, rows: payload.batch ? [] : null })
-  ) {
+  // An export has them all at the top, each with its lane and row. One on a lane or a row is taken too
+  const listed: unknown = payload.scores ?? [];
+  if (!isStoredScores(listed)) {
+    return NextResponse.json({ error: 'Invalid scores in the export' }, { status: 400 });
+  }
+  const scores: StoredScore[] = [...listed, ...placedScores({ lanes, rows: payload.batch?.rows })];
+  if (scoresError(scores, {
+    lanes: lanes ? lanes.map((lane) => lane.index) : null,
+    rows: payload.batch ? payload.batch.rows.map((row) => row.index) : null,
+  })) {
     return NextResponse.json({ error: 'Invalid scores in the export' }, { status: 400 });
   }
 
