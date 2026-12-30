@@ -13,7 +13,9 @@ import { savedScoreColumns } from '@/lib/batch/score-columns';
 import { WHOLE_RUN, type CompareLane, type Rating } from '@/types/compare-run';
 import type { ResultColumn, RowResult } from '@/lib/batch/types';
 import type { StoredScore } from '@/types/score';
+import { RunPromptVersions } from '@/components/history/run-prompt-versions';
 import { RunScores } from '@/components/history/run-scores';
+import { runVersions } from '@/lib/prompt-versions/run-versions';
 
 interface RunOutput {
   id: string;
@@ -229,6 +231,9 @@ export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetail
                   onPreferredChange={onPreferredChange}
                 />
               )}
+
+              {/* Not for a compare run: its lanes are one workflow run per model */}
+              {!run.compare && <RunPromptVersions versions={runVersions(run.workflow)} />}
 
               {/* A batch shows its scores in its rows and a compare run in its lanes */}
               {!run.batch && !run.compare && <RunScores scores={run.scores ?? []} />}
