@@ -14,6 +14,18 @@ import { MAX_REASON, type Score, type ScoreData, type ScoreScale } from '@/types
 const MOCK_REASON = 'Mock judge: no model was called';
 const DEFAULT_PASS_MARK = 3;
 
+/** A reason short enough to save, never cut through the middle of a character such as an emoji */
+function cutReason(reason: string): string {
+  if (reason.length <= MAX_REASON) return reason;
+  const lastUnit = reason.charCodeAt(MAX_REASON - 1);
+  const splitsPair = lastUnit >= 0xd800 && lastUnit <= 0xdbff;
+  return reason.slice(0, splitsPair ? MAX_REASON - 1 : MAX_REASON);
+}
+
+/** What a live judge's call cost, as a second console line */
+const costLine = (usage: ScoreJudgeUsage | undefined): string =>
+  usage ? `\n💰 Judge Cost: $${usage.costUsd.toFixed(6)} | Tokens: ${usage.promptTokens + usage.completionTokens}` : '';
+
 /** Whether a value is one this scale has: 0 or 1, or a whole number from 1 to 5 */
 const onScale = (value: unknown, scale: ScoreScale): value is number =>
   Number.isInteger(value) && (scale === 'pass-fail' ? value === 0 || value === 1 : (value as number) >= 1 && (value as number) <= 5);
@@ -36,7 +48,7 @@ export const scoreExecutor: NodeExecutor = {
     const output = (patch: Record<string, unknown>): NodeExecutionResult => ({ output: input, dataPatch: patch });
     const scored = (given: Score, logSuffix = '', tokenData?: Record<string, ScoreJudgeUsage>) => {
       // A longer reason would be refused when the run is saved, and the run with it
-      const score = { ...given, reason: given.reason.slice(0, MAX_REASON) };
+      const score = { ...given, reason: cutReason(given.reason) };
       const shown = score.scale === '1-5'
         ? `${formatScore(score)} (${score.passed ? 'pass' : 'fail'})`
         : formatScore(score);
@@ -99,10 +111,7 @@ export const scoreExecutor: NodeExecutor = {
         signal: context.signal,
         onUsage: (reported) => { usage = reported; },
       });
-      const cost = usage
-        ? `\n💰 Judge Cost: $${usage.costUsd.toFixed(6)} | Tokens: ${usage.promptTokens + usage.completionTokens}`
-        : '';
-      return scored(judged(value, reason), cost, tokenData());
+      return scored(judged(value, reason), costLine(usage), tokenData());
     } catch (error) {
       // A judge that cannot be called as set up fails the node, and a cancelled run is not the judge's failure
       const cancelled = context.signal?.aborted || context.executionControl.current === 'cancelled'
@@ -110,7 +119,7 @@ export const scoreExecutor: NodeExecutor = {
       if (error instanceof ScoreSetupError || cancelled) throw error;
 
       const message = error instanceof Error ? error.message : String(error);
-      context.emitter.emit({ type: 'log:append', message: `⚠️ ${name}: Not scored. ${message}` });
+      context.emitter.emit({ type: 'log:append', message: `⚠️ ${name}: Not scored. ${message}${costLine(usage)}` });
       const tokens = tokenData();
       return output({ lastScore: undefined, scoreError: message, ...(tokens ? { tokenData: tokens } : {}) });
     }

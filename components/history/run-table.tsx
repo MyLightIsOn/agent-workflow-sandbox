@@ -1,7 +1,7 @@
 'use client';
 import { formatCost } from '@/lib/format-cost';
 import React, { useEffect, useState, useCallback } from 'react';
-import type { ScoreSummary } from '@/lib/db/scores-repo';
+import type { ScoreSummary } from '@/types/score';
 import { summaryText } from '@/lib/score/summary';
 
 export interface RunSummary {

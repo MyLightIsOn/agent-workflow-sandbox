@@ -94,7 +94,7 @@ Each node type has its own data structure in `types/`:
 - `types/memory.ts` - MemoryData (name, scope, mode, keys)
 - `types/human-review.ts` - HumanReviewData (name, instructions, mode, multiReview settings)
 - `types/output.ts` - OutputData (name, preview)
-- `types/score.ts` - ScoreData (name, mode, rules, judge, and the run state `lastScore` / `scoreError`), Score (what one Score node gave), StoredScore (a Score with the lane and batch row it belongs to, `-1` for neither)
+- `types/score.ts` - ScoreData (name, mode, rules, judge, and the run state `lastScore` / `scoreError`), Score (what one Score node gave), StoredScore (a Score with the lane and batch row it belongs to, `-1` for neither), ScoreSummary (a run's scores for the History table)
 - `types/run.ts` - StoredRun, StoredRunOutput (run history persistence)
 - `types/annotation.ts` - Annotation: a rating as it was kept in `localStorage`, read only to copy it to the database
 - `types/compare-run.ts` - CompareLane, LaneOutput, Rating, RatingPatch, `WHOLE_RUN` (saved compare runs and ratings)
@@ -135,7 +135,7 @@ The app also uses React Flow's built-in state management for viewport interactio
 A Score node (`lib/execution/executors/score-executor.ts`) is a measurement: its output is its input, and a fail completes the node like a pass. `lib/score/` holds the logic: `rules.ts` (rule mode), `judge.ts` (the judge's prompt, the call and `readScoreReply`), `format.ts`, `defaults.ts`, `from-stats.ts`, `validate.ts` and `summary.ts`.
 
 - The judge has a mode, `judge.mode`; unset means mock (the node type came with the field, unlike the router's and loop's judges). A mock judge gives `judge.mockValue`, or a pass. `modelCallMode` / `withModelCallMode`, `summarizeLive` and the batch estimate count it like the other judges, and the executor treats it as mock in the demo.
-- A live judge whose call fails, or whose reply has no readable score, leaves the node completed with no score: `scoreError` is set, the console says "Not scored", and the run is not an error. It is never turned into a fail. A judge that cannot be called as set up (`ScoreSetupError`: malformed model, unknown provider, missing key) fails the node, and so do a rule that is not valid, no rules and no rubric. A cancelled run is neither.
+- A live judge whose call fails, or whose reply has no readable score (none, one off the scale, or two that disagree), leaves the node completed with no score: `scoreError` is set, the console says "Not scored", and the run is not an error. It is never turned into a fail. A judge that cannot be called as set up (`ScoreSetupError`: malformed model, unknown provider, missing key) fails the node, and so do a rule that is not valid, no rules and no rubric. A cancelled run is neither.
 - The executor returns `lastScore` in its data patch. The runner copies it onto that execution's `NodeStats.score`; `lastScores(stats)` gives one score per node (the last pass of a node in a loop).
 - Scores are stored in the `scores` table (`lib/db/scores-repo.ts`), keyed by run, lane, batch row and node. Only single runs save them so far: the store sends `scores` with `POST /api/runs`, and `scoresError` refuses scores on a batch or compare run. Run detail, run export and import carry them, and `listRuns` adds a `ScoreSummary` per run for the History table's Score column (`summaryText`). `components/history/run-scores.tsx` lists them in the drawer.
 

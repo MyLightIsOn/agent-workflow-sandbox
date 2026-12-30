@@ -1,6 +1,6 @@
 /** The Score column of the run table */
 
-import type { ScoreSummary } from '@/lib/db/scores-repo'
+import type { ScoreSummary } from '@/types/score'
 import { formatScore } from './format'
 
 /** A run's scores in a few words: the score itself when there is one, the count of passes when there are more */

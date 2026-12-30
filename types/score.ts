@@ -58,5 +58,15 @@ export interface ScoreData {
   executionError?: string
 }
 
+/** What the run table shows of a run's scores, over all its lanes and rows */
+export interface ScoreSummary {
+  count: number
+  passed: number
+  /** A mock judge gave at least one of them */
+  mock: boolean
+  /** The score itself, when the run has just one */
+  only?: { scale: ScoreScale; value: number; passed: boolean }
+}
+
 /** A longer reason is cut by the executor, so a run with one still saves */
 export const MAX_REASON = 10000

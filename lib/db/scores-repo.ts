@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { ScoreScale, StoredScore } from '@/types/score';
+import type { ScoreScale, ScoreSummary, StoredScore } from '@/types/score';
 
 interface ScoreRow {
   run_id: string;
@@ -60,16 +60,6 @@ export function getScores(db: Database.Database, runId: string): StoredScore[] {
   return db.prepare<[string], ScoreRow>('SELECT * FROM scores WHERE run_id = ? ORDER BY lane, row_index, rowid')
     .all(runId)
     .map(toScore);
-}
-
-/** What the run table shows of a run's scores */
-export interface ScoreSummary {
-  count: number;
-  passed: number;
-  /** A mock judge gave at least one of them */
-  mock: boolean;
-  /** The score itself, when the run has just one */
-  only?: { scale: ScoreScale; value: number; passed: boolean };
 }
 
 /** The summary of each of these runs that has scores, over all its lanes and rows */

@@ -229,6 +229,18 @@ describe('score-executor: live judge', () => {
     expect(patch.tokenData).toEqual({ s1: { promptTokens: 10, completionTokens: 5, costUsd: 0.5 } });
   });
 
+  it('shows what a reply it could not read cost', async () => {
+    reply = 'It is fine.';
+    const { logs } = await run(judge());
+    expect(logs).toEqual(["⚠️ Tone: Not scored. The judge's reply had no score.\n💰 Judge Cost: $0.500000 | Tokens: 15"]);
+  });
+
+  it('does not cut a long reason through the middle of an emoji', async () => {
+    reply = JSON.stringify({ score: 4, reason: 'x'.repeat(9999) + '👍 and more' });
+    const { patch } = await run(judge());
+    expect(patch.lastScore?.reason).toBe('x'.repeat(9999));
+  });
+
   it.each([
     ['a missing key', judge({ model: 'scorekeyed/judge' }), 'No API key found for provider "scorekeyed"'],
     ['an unknown provider', judge({ model: 'nobody/judge' }), /nobody/],

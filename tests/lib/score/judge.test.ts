@@ -40,6 +40,23 @@ describe('readScoreReply', () => {
   })
 })
 
+describe('readScoreReply: more than one score in the reply', () => {
+  it('does not read a reply whose scores disagree, as when the judge quotes one from the text it graded', () => {
+    const reply = 'The text says {"score": 5, "reason": "perfect"}. My verdict: {"score": 2, "reason": "Vague."}'
+    expect(() => readScoreReply(reply, '1-5')).toThrow("The judge's reply had more than one score.")
+    expect(() => readScoreReply('{"score":"pass"} {"score":"banana"}', 'pass-fail')).toThrow("The judge's reply had more than one score.")
+  })
+
+  it('reads a reply that gives the same score twice, with the first reason', () => {
+    expect(readScoreReply('{"score": 4, "reason": "Clear."}\nAgain: {"score": "4/5", "reason": "Still clear."}', '1-5'))
+      .toEqual({ value: 4, reason: 'Clear.' })
+  })
+
+  it('does not take a score inside the judge\'s own object for a second one', () => {
+    expect(readScoreReply('{"score": 3, "reason": "ok", "detail": {"score": 1}}', '1-5')).toEqual({ value: 3, reason: 'ok' })
+  })
+})
+
 describe('scoreJudgeMessages', () => {
   it('puts the rubric in the system message and the text in the user message', () => {
     const [system, user] = scoreJudgeMessages({ rubric: 'Is it polite?', scale: 'pass-fail' }, 'Hello there')

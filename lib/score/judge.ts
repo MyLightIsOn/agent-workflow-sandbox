@@ -63,19 +63,30 @@ function objectEnd(text: string, start: number): number {
   return -1
 }
 
-/** The first JSON object in the text that has a `score`, wherever it is (a model may add a code fence or a sentence) */
-function findScoreObject(text: string): Record<string, unknown> | null {
-  for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+/**
+ * Every JSON object in the text that has a `score`, wherever it is (a model may add
+ * a code fence or a sentence). Objects inside one already found are not looked at
+ */
+function findScoreObjects(text: string): Record<string, unknown>[] {
+  const found: Record<string, unknown>[] = []
+  let start = text.indexOf('{')
+  while (start !== -1) {
     const end = objectEnd(text, start)
-    if (end === -1) continue
-    try {
-      const parsed: unknown = JSON.parse(text.slice(start, end + 1))
-      if (typeof parsed === 'object' && parsed !== null && 'score' in parsed) return parsed as Record<string, unknown>
-    } catch {
-      // not JSON: try the next opening brace
+    let next = start + 1
+    if (end !== -1) {
+      try {
+        const parsed: unknown = JSON.parse(text.slice(start, end + 1))
+        if (typeof parsed === 'object' && parsed !== null && 'score' in parsed) {
+          found.push(parsed as Record<string, unknown>)
+          next = end + 1
+        }
+      } catch {
+        // not JSON: try the next opening brace
+      }
     }
+    start = text.indexOf('{', next)
   }
-  return null
+  return found
 }
 
 /** The value a judge's `score` stands for on this scale, or null when it is not on it */
@@ -93,12 +104,16 @@ function scoreValue(score: unknown, scale: ScoreScale): number | null {
 
 /**
  * The score and reason in a judge's reply. Throws when the reply has no text, no
- * score, or a score that is not on the scale: none of those is a fail
+ * score, scores that disagree, or a score that is not on the scale: none of those is a fail
  */
 export function readScoreReply(content: string, scale: ScoreScale): { value: number; reason: string } {
-  const found = findScoreObject(judgeReply(content))
+  const [found, ...others] = findScoreObjects(judgeReply(content))
   if (!found) throw new Error("The judge's reply had no score.")
   const value = scoreValue(found.score, scale)
+  // A judge that quotes a score from the text it graded gives two: which is its own cannot be told
+  if (others.some((other) => scoreValue(other.score, scale) !== value)) {
+    throw new Error("The judge's reply had more than one score.")
+  }
   if (value === null) throw new Error("The judge's score was outside the scale.")
   return { value, reason: typeof found.reason === 'string' ? found.reason.trim() : '' }
 }

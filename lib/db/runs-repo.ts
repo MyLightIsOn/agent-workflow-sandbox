@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
-import { getScoreSummaries, type ScoreSummary } from './scores-repo';
+import type { ScoreSummary } from '@/types/score';
+import { getScoreSummaries } from './scores-repo';
 
 export interface RunRow {
   id: string;
