@@ -146,9 +146,10 @@ The node fails, like any other, when the judge cannot be called at all: the mode
 - Under the node on the canvas: `Pass`, `Fail` or `4 / 5`, with `mock` when a mock judge gave it
 - In the console, with the reason
 - Under **Last score** in the properties panel
-- In [History](history.md#scores), for a single run
+- In [History](history.md#scores): for a single run, for each row of a [batch](batch-runs.md#scores) and for each lane of a [compare run](compare.md#saved-compare-runs)
+- In the Batch tab, as a column for each Score node
 
-A Score node in a loop is scored on every pass, and the last pass is the one saved. Batch rows and compare lanes do not show scores yet.
+A Score node in a loop is scored on every pass, and the last pass is the one saved.
 
 ## Router
 

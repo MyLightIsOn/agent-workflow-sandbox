@@ -65,7 +65,17 @@ The batch uses the workflow as it was when you pressed Start. You can keep editi
 
 ![The Batch tab after a run, with one table row per input showing its status, results, time, tokens and cost](images/batch-results.png)
 
-Click a row to see its inputs and what every node produced. **Export CSV** saves the table. A value that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is exported with a `'` in front, so `-5` becomes `'-5`.
+Click a row to see its inputs, its scores with their reasons, and what every node produced. **Export CSV** saves the table. A value that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is exported with a `'` in front, so `-5` becomes `'-5`.
+
+### Scores
+
+A workflow with [Score nodes](nodes.md#score) gets one more column for each of them, after the results. A cell reads `Pass`, `Fail` or a number from 1 to 5. The column's header counts the rows that passed, for example `Tone · 7 of 9 passed`, and ends in `mock` when a mock judge gave any of the scores.
+
+A cell is empty when the row never reached the Score node (an error earlier on, or a stop at Human Review) and when the judge gave [no score](nodes.md#score). Empty cells are not counted in the header.
+
+The CSV has two columns for each Score node: `<name> score` and `<name> reason`.
+
+A live judge is called once for every row, and the [cost estimate](#cost-estimate) counts it.
 
 A row stops before the whole step that holds a Human Review node, so a branch running alongside the review has no result for that row.
 
@@ -73,4 +83,4 @@ Rows do not share memory, including [global memory](nodes.md#memory). Each one s
 
 ## History
 
-Each batch is one entry in [Run history](history.md), marked **batch**. Rows are saved as they finish, so a batch cut short by closing the tab keeps the finished ones and their cost, and shows as cancelled. Rows that were still running are not saved, although their model calls may have been billed. A batch with any failed row shows as `error`.
+Each batch is one entry in [Run history](history.md), marked **batch**. Rows are saved as they finish, so a batch cut short by closing the tab keeps the finished ones and their cost, and shows as cancelled. Rows that were still running are not saved, although their model calls may have been billed. A batch with any failed row shows as `error`. Scores are saved with their rows, and the **Score** column of the History table counts them over the whole batch.
