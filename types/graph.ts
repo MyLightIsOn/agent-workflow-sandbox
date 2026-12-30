@@ -9,8 +9,9 @@ import { RouterData } from "@/types/router";
 import { LoopData } from "@/types/loop";
 import { MemoryData } from "@/types/memory";
 import { HumanReviewData } from "@/types/human-review";
+import { ScoreData } from "@/types/score";
 
-export type NodeData = AgentData | ToolData | OutputData | PromptData | DocumentData | ChunkerData | RouterData | LoopData | MemoryData | HumanReviewData;
+export type NodeData = AgentData | ToolData | OutputData | PromptData | DocumentData | ChunkerData | RouterData | LoopData | MemoryData | HumanReviewData | ScoreData;
 
 export type TypedNode = {
   id: string;
