@@ -415,6 +415,37 @@ describe('undo history and runs', () => {
     }
   });
 
+  it('running a Score node adds nothing to the undo history, and each run replaces its last score', async () => {
+    const rule = (text: string) => [{ id: 'r', type: 'contains', text }];
+    getStore().replaceWorkflow({
+      nodes: [
+        node('p', 'prompt', { text: 'hello' }),
+        node('a', 'agent', { mode: 'mock', mockResponses: ['A refund is due'] }),
+        node('s', 'score', { mode: 'rules', rules: rule('refund'), judge: { model: 'openai/gpt-6-luna', rubric: '', scale: 'pass-fail', passMark: 3, mode: 'mock' } }),
+        node('r', 'result'),
+      ],
+      edges: [edge('p', 'a'), edge('a', 's'), edge('s', 'r')],
+    });
+    const history = startWorkflowHistory();
+    const lastScore = () => (getStore().nodes.find(n => n.id === 's')!.data as { lastScore?: { passed: boolean } }).lastScore;
+
+    try {
+      await getStore().run();
+
+      expect(stateOf('r')).toBe('completed');
+      expect(lastScore()?.passed).toBe(true);
+      expect(getStore().canUndo).toBe(false);
+
+      getStore().setNodes(nodes => nodes.map(n => (n.id === 's' ? { ...n, data: { ...n.data, rules: rule('apology') } } as TypedNode : n)));
+      await getStore().run();
+
+      expect(lastScore()?.passed).toBe(false);
+      expect(stateOf('s')).toBe('completed');
+    } finally {
+      history.stop();
+    }
+  });
+
   it.each(BUILT_IN_TEMPLATES.map(t => [t.name, t] as const))('running %s adds nothing to the undo history', async (_name, template) => {
     const { nodes, edges } = template.buildWorkflow();
     getStore().replaceWorkflow({ nodes: mockable(nodes), edges });

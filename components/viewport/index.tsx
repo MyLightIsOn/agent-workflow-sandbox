@@ -32,6 +32,7 @@ import { getNodeTypesMap } from '@/lib/node-types/registry';
 import type { TypedNode } from "@/types";
 import { LoopBackEdge } from "./loop-back-edge";
 import { getDefaultModel } from "@/lib/providers/default-model";
+import { defaultScoreData } from "@/lib/score/defaults";
 import { detectMemoryConnections } from "@/lib/execution/memory-connections";
 import { MemoryOverlay } from "./memory-overlay";
 import { RunningStripesDefs } from "@/components/nodes/node-shape";
@@ -156,7 +157,8 @@ function ViewPort() {
       const data = event.dataTransfer.getData("application/reactflow");
       if (!data) return;
       const { type, meta } = JSON.parse(data) as {
-        type: "agent" | "tool" | "result";
+        // Any registered node type; only these few are treated specially below
+        type: string;
         meta?: string | object | null | undefined;
       };
       // screenToFlowPosition takes client coordinates and accounts for the
@@ -175,7 +177,10 @@ function ViewPort() {
         position,
         data: type === "agent" && typeof meta === "object"
           ? { model: getDefaultModel(), ...meta }
-          : meta || { name: label },
+          // A Score node's judge starts on the same model as a new agent
+          : type === "score"
+            ? defaultScoreData(getDefaultModel())
+            : meta || { name: label },
       } as Node;
       setNodes((nds) => nds.concat(newNode));
     },
