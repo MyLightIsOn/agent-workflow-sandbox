@@ -13,13 +13,13 @@ Runs are saved automatically. A [batch run](batch-runs.md) is one entry that ope
 - [Wins per model](#wins-per-model), once two different models have been compared
 - A table of runs with search by name and a status filter. A batch run has a `batch` badge next to its name and a compare run a `compare` badge. The **Score** column shows what the run's [Score nodes](nodes.md#score) gave
 
-![The History page with totals, three charts, the wins per model chart and table, and the table of runs, where three runs have a compare badge and one a batch badge](images/history.png)
+![The History page with totals, three charts, the wins per model chart and table, and the table of runs, where the Score column reads 3 of 4 passed, 4 / 5 and Fail, and a compare run has a compare badge](images/history.png)
 
 A run is `completed`, `error` (a node failed, even if it was skipped) or `cancelled`. A compare run is `error` if any of its lanes is, and a cancelled one is not saved.
 
 **View** opens a run's details: its node outputs, the workflow JSON, a rating bar (thumbs, 1–5 stars, a note, CSV download), **Export JSON**, and **Restore Workflow**, which puts the run's workflow back on the canvas. **Import Run** loads a run exported from another machine. A compare run's details are [laid out by lane](#compare-runs).
 
-![The details of one run: summary, rating bar, Export JSON, Restore Workflow and node outputs](images/history-detail.png)
+![The details of one run: summary, rating bar, Export JSON, Restore Workflow, four scores with their reasons, and node outputs](images/history-detail.png)
 
 ## Scores
 
