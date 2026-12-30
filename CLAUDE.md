@@ -147,15 +147,27 @@ Ratings are in the `ratings` table (`lib/db/ratings-repo.ts`), keyed by run and 
 
 Wins per model (`components/history/model-wins.tsx`) comes with the History stats: `GET /api/runs/stats` returns `wins`, built by `summarizeWins` (`lib/compare/wins.ts`) from `getContests` (`lib/db/compare-repo.ts`). A win is the preferred lane of a compare run. A run counts for nobody when its lanes all have one model, when it has no preferred lane, or when it is all mock (part mock counts); a model in two lanes entered the run once. The server sends one point per counted run and the page groups them by day in the reader's time zone (`cumulativeWinsByDay`). A model's line colour is its place in the order of first wins, so it never changes as runs are added. The page refetches the stats, without the loading state, when a preferred lane is saved or a run is deleted.
 
+### About page
+
+`/about` (`app/about/page.tsx`) is the page to link to from outside: what the app is, shown with its own parts. It is static, calls no API and is the same in the demo build apart from one line under the buttons. The editor stays at `/`.
+
+- The workflow that runs itself in the hero is `components/about/hero-flow.tsx`. It draws with the canvas's `NodeShapeSvg`, `RunningStripesDefs` and `getNodeVisual`, so a change to a node's look shows up there. What it shows at a given moment (node states, edges, console lines) comes from `lib/about/hero-timeline.ts`, a pure function of the time since the cycle began; `tests/lib/about/hero-timeline.test.ts` covers it. It stops while off screen and shows a finished run when motion is reduced.
+- `components/about/node-gallery.tsx` lists every type in `NODE_VISUALS`, so a new node type appears there by itself. Its stripes come from the hero's `RunningStripesDefs`.
+- The screenshots are guide images (`ABOUT_SCREENS` in `lib/about/screens.ts`, served by `/docs/images`). They share one frame, so `tests/lib/about/screens.test.ts` checks that each exists and is no wider in shape than the frame; retake them with the guide's.
+- Styles are in `app/about/about.css`, all under `about-` class names, with every animation turned off under `prefers-reduced-motion`. Sections fade in through `Reveal`, and a `<noscript>` style shows them when no script runs.
+- `app/about/opengraph-image.tsx` draws the picture a shared link shows. It needs literal hex colours. Next makes its URL absolute from Vercel's production URL, so there is no `metadataBase` to set.
+- The copy states numbers loosely on purpose ("More than 1,300 tests"); correct it if one stops being true.
+
 ### Component Organization
 
 ```
 app/
-  layout.tsx            # Root layout with nav bar (Editor | History | Templates | Docs)
+  layout.tsx            # Root layout with nav bar (Editor | History | Templates | Docs | About)
   page.tsx              # Main editor — wires store to execution and UI
   history/page.tsx      # Run history page (StatsBar, TrendCharts, ModelWins, RunTable, RunDetailDrawer)
   templates/page.tsx    # Template gallery (built-in + user-saved templates)
   docs/[slug]/page.tsx  # User guide, rendered from the markdown files in docs/guide/
+  about/                # About page (see "About page"): page.tsx, about.css, opengraph-image.tsx
   api/runs/             # Run CRUD + stats + export/import API routes, ratings and preferred lane of a run
   api/ratings/          # All ratings (GET) and the import of old ones
   api/templates/        # Template CRUD API routes
@@ -181,7 +193,8 @@ components/
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
   annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer (one per lane for a compare run)
   history/              # StatsBar, TrendCharts, ModelWins, RunTable, RunDetailDrawer, CompareLanes
-  nav/                  # Top nav bar (Editor | History | Templates | Docs)
+  nav/                  # Top nav bar (Editor | History | Templates | Docs | About); below 640 px the links are a menu behind a button
+  about/                # About page parts: HeroFlow, mini diagrams, NodeGallery, Screens, Reveal
   docs/                 # Markdown renderer for the user guide
   templates/            # TemplateCard, SaveTemplateModal
   ui/                   # shadcn/ui components
@@ -230,6 +243,7 @@ lib/
     built-in.ts         # BUILT_IN_TEMPLATES static array (11 entries)
   storage/              # API keys and endpoints (localStorage), saved workflows (IndexedDB), stash for a closing tab
   docs/                 # GUIDES list, guide file loader, link and heading-id helpers
+  about/                # About page data: hero-timeline.ts (the self-running workflow), screens.ts (its screenshots)
   annotation/           # Ratings: API calls, save timing, CSV/JSON export, one-time copy from localStorage
   compare/              # Saved compare runs: what is stored, validation, what the drawer shows, wins per model
   node-types/           # Node type registry (palette entry, canvas component, properties panel, executor)

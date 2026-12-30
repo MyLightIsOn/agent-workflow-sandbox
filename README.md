@@ -2,7 +2,7 @@
 
 A visual editor for building multi-agent AI workflows, running them, and testing how they behave across models and inputs.
 
-**[Try the demo](https://agent-workflow-sandbox.vercel.app)** in your browser: load a template and press Run. The demo runs in mock mode only, so no model is called, and it has no Settings, Compare Mode, batch runs or run history. To use those, run it on your own machine as described below.
+**[Try the demo](https://agent-workflow-sandbox.vercel.app)** in your browser: load a template and press Run. The [About page](https://agent-workflow-sandbox.vercel.app/about) shows what it does first. The demo runs in mock mode only, so no model is called, and it has no Settings, Compare Mode, batch runs or run history. To use those, run it on your own machine as described below.
 
 ![The editor with a workflow that has just run](docs/screenshot.png)
 
