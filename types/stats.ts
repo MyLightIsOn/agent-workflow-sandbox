@@ -1,5 +1,7 @@
 // types/stats.ts
 
+import type { Score } from './score'
+
 export interface NodeStats {
   nodeId: string
   nodeName: string
@@ -10,6 +12,8 @@ export interface NodeStats {
   completionTokens: number
   costUsd: number
   errorMessage?: string
+  /** Set on an execution of a Score node that gave a score */
+  score?: Score
 }
 
 export interface RunStats {

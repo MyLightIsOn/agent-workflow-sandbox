@@ -20,6 +20,8 @@ const RUN_STATE_FIELDS = [
   'lastResult', // tool
   'lastDecision', // human review
   'chunks', // chunker: the pieces of the last run's input
+  'lastScore', // score
+  'scoreError', // score: why the judge gave no score
 ] as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

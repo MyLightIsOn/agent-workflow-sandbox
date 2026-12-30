@@ -12,7 +12,7 @@ export interface MockPacing {
   streamMs: number;
   /** Between two steps of a reply being typed out */
   tickMs: number;
-  /** A mock LLM judge on a router or loop */
+  /** A mock LLM judge on a router, loop or Score node */
   judgeMs: number;
   /**
    * Any node that calls no model (prompt, result, keyword router, tool, ...),
@@ -24,11 +24,12 @@ export interface MockPacing {
 
 export const DEFAULT_MOCK_PACING: MockPacing = { thinkMs: 600, streamMs: 1800, tickMs: 40, judgeMs: 500, nodeMs: 600 };
 
-/** Whether a node is paced by `nodeMs`: every node except an agent and a router or loop with an LLM judge, which have their own timings */
+/** Whether a node is paced by `nodeMs`: every node except an agent and a router, loop or Score node with an LLM judge, which have their own timings */
 export function pacedAsPlainNode(type: string | undefined, data: Record<string, unknown>): boolean {
   if (type === 'agent') return false;
   if (type === 'router' && data.strategy === 'llm-judge') return false;
   if (type === 'loop' && (data.breakCondition as { type?: string } | undefined)?.type === 'llm-judge') return false;
+  if (type === 'score' && data.mode === 'judge') return false;
   return true;
 }
 

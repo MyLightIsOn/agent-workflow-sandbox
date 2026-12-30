@@ -8,3 +8,4 @@ import './loop-executor';
 import './memory-executor';
 import './human-review-executor';
 import './result-executor';
+import './score-executor';

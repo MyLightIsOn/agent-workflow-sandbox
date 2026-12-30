@@ -8,8 +8,8 @@ export interface ModelCall {
   id: string;
   nodeId: string;
   nodeName: string;
-  /** What made the call: an agent, a router's LLM judge or a loop's LLM judge */
-  kind: 'agent' | 'router-judge' | 'loop-judge';
+  /** What made the call: an agent, or the LLM judge of a router, a loop or a Score node */
+  kind: 'agent' | 'router-judge' | 'loop-judge' | 'score-judge';
   /** "provider/model-id" */
   model: string;
   /** A mock call was assembled but not sent */
