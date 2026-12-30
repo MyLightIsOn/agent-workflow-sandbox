@@ -9,6 +9,7 @@ import { useWorkflowStore } from '@/lib/store/workflow-store';
 import { CompareLanes } from '@/components/history/compare-lanes';
 import { ResultsTable } from '@/components/batch/results-table';
 import { downloadBatchCsv } from '@/lib/batch/export-csv';
+import { savedScoreColumns } from '@/lib/batch/score-columns';
 import { WHOLE_RUN, type CompareLane, type Rating } from '@/types/compare-run';
 import type { ResultColumn, RowResult } from '@/lib/batch/types';
 import type { StoredScore } from '@/types/score';
@@ -50,6 +51,16 @@ const STATUS_COLOR: Record<string, string> = {
   error: 'text-destructive',
   cancelled: 'text-warning',
 };
+
+/** The nodes of a saved workflow, or none when it cannot be read */
+function savedNodes(workflow: string): Array<{ id: string; type?: string; data?: unknown }> {
+  try {
+    const nodes = JSON.parse(workflow)?.nodes;
+    return Array.isArray(nodes) ? nodes.filter((node) => typeof node?.id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetailDrawerProps) {
   const [run, setRun] = useState<RunDetail | null>(null);
@@ -107,6 +118,7 @@ export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetail
   };
 
   const isOpen = runId !== null;
+  const batchScoreColumns = run?.batch ? savedScoreColumns(savedNodes(run.workflow), run.batch.rows) : [];
 
   return (
     <>
@@ -196,14 +208,14 @@ export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetail
                   <div className="mb-2 flex items-center justify-between">
                     <div className="eyebrow">Rows ({run.batch.rows.length})</div>
                     <button
-                      onClick={() => downloadBatchCsv(run.name, run.batch!.columns, run.batch!.resultColumns, run.batch!.rows)}
+                      onClick={() => downloadBatchCsv(run.name, run.batch!.columns, run.batch!.resultColumns, run.batch!.rows, batchScoreColumns)}
                       className="inline-flex h-7 items-center rounded-md border border-input px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent"
                     >
                       Export CSV
                     </button>
                   </div>
                   <div className="max-h-[50vh] overflow-auto rounded-lg border">
-                    <ResultsTable {...run.batch} />
+                    <ResultsTable {...run.batch} scoreColumns={batchScoreColumns} />
                   </div>
                 </div>
               )}
@@ -218,7 +230,7 @@ export function RunDetailDrawer({ runId, onClose, onPreferredChange }: RunDetail
                 />
               )}
 
-              {/* Batch rows and compare lanes do not carry scores yet */}
+              {/* A batch shows its scores in its rows and a compare run in its lanes */}
               {!run.batch && !run.compare && <RunScores scores={run.scores ?? []} />}
 
               {/* Node outputs. Each lane of a compare run shows its own */}

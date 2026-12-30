@@ -11,7 +11,7 @@ import { formatCost } from '@/lib/format-cost'
 
 /** The "Batch" tab of the bottom panel */
 export function BatchPanel() {
-  const { rows, columns, resultColumns, status, saveError, stop } = useBatchStore()
+  const { rows, columns, resultColumns, scoreColumns, status, saveError, stop } = useBatchStore()
   const runBusy = useWorkflowStore((s) => s.executionStatus !== 'idle')
   const [setupOpen, setSetupOpen] = useState(false)
   const running = status === 'running'
@@ -36,7 +36,7 @@ export function BatchPanel() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => downloadBatchCsv(useWorkflowStore.getState().workflowName, columns, resultColumns, rows)}
+            onClick={() => downloadBatchCsv(useWorkflowStore.getState().workflowName, columns, resultColumns, rows, scoreColumns)}
           >
             Export CSV
           </Button>
@@ -45,7 +45,7 @@ export function BatchPanel() {
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {rows.length > 0 ? (
-          <ResultsTable columns={columns} resultColumns={resultColumns} rows={rows} />
+          <ResultsTable columns={columns} resultColumns={resultColumns} scoreColumns={scoreColumns} rows={rows} />
         ) : (
           <p className="px-3 py-2 text-xs text-muted-foreground">
             Run the workflow once for each row of a CSV file and compare the results.

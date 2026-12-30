@@ -23,13 +23,13 @@ A run is `completed`, `error` (a node failed, even if it was skipped) or `cancel
 
 ## Scores
 
-A single run with [Score nodes](nodes.md#score) is saved with their scores.
+A run with [Score nodes](nodes.md#score) is saved with their scores.
 
-In the table, the **Score** column shows `Pass`, `Fail` or a number such as `4 / 5` when the run has one score, and a count such as `3 of 4 passed` when it has several. `mock` after it means a mock judge gave at least one of them, so no model graded that text. The column is empty for a run with no Score node, and a node that was [not scored](nodes.md#score) is not counted.
+In the table, the **Score** column shows `Pass`, `Fail` or a number such as `4 / 5` when the run has one score, and a count such as `3 of 4 passed` when it has several. A batch is counted over all its rows and a compare run over all its lanes. `mock` after it means a mock judge gave at least one of them, so no model graded that text. The column is empty for a run with no Score node, and a node that was [not scored](nodes.md#score) is not counted.
 
-A run's details list each score under **Scores**, with pass or fail, the reason, and the judge's model (or `rules`). Scores are part of **Export JSON** and come back with **Import Run**.
+The details of a single run list each score under **Scores**, with pass or fail, the reason, and the judge's model (or `rules`). A [batch](batch-runs.md#scores) has a column for each Score node in its table of rows, and the reason is in the row's details. A compare run lists each lane's scores in that lane, above its output.
 
-Scores are saved for single runs only so far. A batch or compare run still runs its Score nodes, but their scores are not kept.
+Scores are part of **Export JSON** and come back with **Import Run**.
 
 ## Compare runs
 

@@ -1,5 +1,6 @@
 'use client'
 import React from 'react'
+import { RunScores } from '@/components/history/run-scores'
 import type { RowResult } from '@/lib/batch/types'
 
 function Block({ label, text }: { label: string; text: string }) {
@@ -19,6 +20,7 @@ export function RowDetail({ columns, row }: { columns: string[]; row: RowResult 
     <div className="space-y-3">
       {row.error && <p className="rounded-md bg-destructive/15 px-3 py-2 text-xs text-destructive">{row.error}</p>}
       {columns.map((column, i) => <Block key={`in-${i}`} label={column} text={row.inputs[i] ?? ''} />)}
+      <RunScores scores={row.scores ?? []} />
       {row.outputs.map((o) => <Block key={o.nodeId} label={`${o.nodeName} output`} text={o.output} />)}
     </div>
   )

@@ -16,6 +16,17 @@ const rating: Rating = {
 }
 
 describe('isCompareLanes', () => {
+  const score = { nodeId: 'a', nodeName: 'Shape', mode: 'rules', scale: 'pass-fail', value: 1, passed: true, reason: 'ok' }
+
+  it('takes lanes with scores', () => {
+    expect(isCompareLanes([lane(0, { scores: [score] } as never), lane(1, { scores: [] } as never)])).toBe(true)
+  })
+
+  it('refuses a lane with a score that is not one, or a node scored twice', () => {
+    expect(isCompareLanes([lane(0, { scores: [{ ...score, value: 3 }] } as never)])).toBe(false)
+    expect(isCompareLanes([lane(0, { scores: [score, score] } as never)])).toBe(false)
+  })
+
   it('takes a two-lane list', () => {
     expect(isCompareLanes(two)).toBe(true)
   })

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { ScoreScale, ScoreSummary, StoredScore } from '@/types/score';
+import type { Score, ScoreScale, ScoreSummary, StoredScore } from '@/types/score';
 
 interface ScoreRow {
   run_id: string;
@@ -53,6 +53,12 @@ export function insertScores(db: Database.Database, runId: string, scores: Store
       mock: Number(score.mock ?? false),
     });
   }
+}
+
+/** The scores of one batch row, in place of any it had: a row can be saved more than once */
+export function replaceRowScores(db: Database.Database, runId: string, rowIndex: number, scores: Score[]): void {
+  db.prepare('DELETE FROM scores WHERE run_id = ? AND lane = -1 AND row_index = ?').run(runId, rowIndex);
+  insertScores(db, runId, scores.map((score) => ({ ...score, lane: -1, row: rowIndex })));
 }
 
 /** A run's scores by lane, then row, then the order they were saved in */

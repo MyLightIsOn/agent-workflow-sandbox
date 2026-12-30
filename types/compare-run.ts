@@ -1,6 +1,8 @@
 // types/compare-run.ts
 // A compare run saved to History: one run with a lane per model, and the ratings given to it.
 
+import type { Score } from './score'
+
 export interface LaneOutput {
   nodeId: string
   nodeName: string
@@ -28,6 +30,8 @@ export interface CompareLane {
   agentCount: number       // agent nodes in the workflow, for the model usage chart
   preferred: boolean
   outputs: LaneOutput[]
+  /** What the lane's Score nodes gave, one per node. Stored in the `scores` table, not with the lane */
+  scores?: Score[]
 }
 
 export interface Rating {

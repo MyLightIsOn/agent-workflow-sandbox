@@ -1,6 +1,6 @@
 /** Checks compare lanes and ratings that come from a request or a file before they are stored */
 
-import { hasStrings, isListOf, isObject, isString } from '@/lib/batch/validate'
+import { hasStrings, isListOf, isObject, isOwnScores, isString } from '@/lib/batch/validate'
 import type { CompareLane, LaneMode, Rating, RatingPatch } from '@/types/compare-run'
 import { WHOLE_RUN } from '@/types/compare-run'
 
@@ -30,6 +30,7 @@ function isCompareLane(v: unknown): v is CompareLane {
     && [v.latencyMs, v.promptTokens, v.completionTokens, v.costUsd].every((n) => Number.isFinite(n))
     && Number.isInteger(v.agentCount) && (v.agentCount as number) >= 0
     && isListOf(v.outputs, (o) => hasStrings(o, ['nodeId', 'nodeName', 'nodeType', 'output']))
+    && isOwnScores(v.scores)
 }
 
 /** Lanes are numbered 0 to n-1, in any order, and at most one is preferred */

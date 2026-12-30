@@ -48,10 +48,31 @@ beforeEach(async () => {
     return new Response('{}')
   }))
   useWorkflowStore.setState({ ...initialWorkflowState, ...workflow(), workflowName: 'W' })
-  useBatchStore.setState({ dataset: null, rows: [], resultColumns: [], saveError: null, concurrency: 3 })
+  useBatchStore.setState({ dataset: null, rows: [], resultColumns: [], scoreColumns: [], saveError: null, concurrency: 3 })
 })
 
 describe('batch store', () => {
+  it('has a column per Score node, and sends each row its scores', async () => {
+    useWorkflowStore.setState({
+      nodes: [
+        node('Q', 'prompt'),
+        node('check', 'score', { name: 'Check', mode: 'rules', rules: [{ id: '1', type: 'contains', text: 'refund' }] }),
+        node('answer', 'result'),
+      ],
+      edges: [edge('Q', 'check'), edge('check', 'answer')],
+    })
+    load('a refund', 'hello')
+    await batch().start()
+
+    expect(batch().scoreColumns).toEqual([{ nodeId: 'check', name: 'Check' }])
+    expect(batch().rows.map((r) => r.scores?.[0].passed)).toEqual([true, false])
+    const rows = requests.filter((r) => r.url.endsWith('/rows')).map((r) => r.body)
+    expect(rows.map((r) => r.scores.map((s: { nodeId: string; passed: boolean }) => [s.nodeId, s.passed]))).toEqual([
+      [['check', true]],
+      [['check', false]],
+    ])
+  })
+
   it('saves the batch, each row, then how it ended', async () => {
     load('ok', 'fail')
     await batch().start()
