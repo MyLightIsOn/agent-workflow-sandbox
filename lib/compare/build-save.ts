@@ -3,6 +3,7 @@
 import type { Edge } from '@xyflow/react'
 import type { CompareProvider, LaneRun } from '@/lib/execution/compare-runner'
 import { stripRunState } from '@/lib/parseWorkflow'
+import { lastScores } from '@/lib/score/from-stats'
 import { hasFailedNodes, modelCallMode } from '@/lib/store/workflow-store'
 import type { RunStats, TypedNode } from '@/types'
 import type { CompareLane, LaneMode } from '@/types/compare-run'
@@ -30,7 +31,9 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
   const calls = nodes.map(modelCallMode).filter((mode) => mode !== null)
   const mode: LaneMode = !calls.includes('live') ? 'mock' : calls.includes('mock') ? 'part-mock' : 'live'
 
-  const lanes = runs.map(({ stats, outputs, error }, index): CompareLane => ({
+  const lanes = runs.map(({ stats, outputs, error }, index): CompareLane => {
+    const scores = lastScores(stats)
+    return {
     index,
     model: providers[index].model,
     displayName: providers[index].displayName,
@@ -44,7 +47,9 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
     agentCount: agents.length,
     preferred: false,
     outputs,
-  }))
+    // What the lane's Score nodes gave. A judge keeps its own model in every lane
+    ...(scores.length > 0 ? { scores } : {}),
+  }})
 
   return {
     id,

@@ -3,10 +3,11 @@ import type { CompareLane } from '@/types/compare-run';
 import { laneMode } from '@/lib/compare/validate';
 import type { Contest } from '@/lib/compare/wins';
 
+/** A lane's scores are not written here: they live in the `scores` table */
 export function insertLanes(db: Database.Database, runId: string, lanes: CompareLane[]): void {
   const stmt = db.prepare('INSERT INTO compare_lanes (run_id, lane_index, model, preferred, data) VALUES (?, ?, ?, ?, ?)');
   db.transaction(() => {
-    for (const { preferred, ...lane } of lanes) {
+    for (const { preferred, scores: _scores, ...lane } of lanes) {
       stmt.run(runId, lane.index, lane.model, preferred ? 1 : 0, JSON.stringify(lane));
     }
   })();

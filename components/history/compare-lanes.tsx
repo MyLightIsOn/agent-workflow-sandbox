@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { AnnotationBar } from '@/components/annotation-bar';
 import { DownloadRatingsButton } from '@/components/annotation-bar/download-ratings-button';
 import { DiffOverlay, type DiffMode } from '@/components/compare-console/diff-overlay';
+import { RunScores } from '@/components/history/run-scores';
 import { laneText, otherOutputs, resultNodes } from '@/lib/compare/lane-output';
 import { formatCost } from '@/lib/format-cost';
 import type { CompareLane, Rating } from '@/types/compare-run';
@@ -193,6 +194,9 @@ function LaneColumn({ lane, label, shownNodeId, text, preferred, preferredDisabl
       {lane.error && (
         <div className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-xs text-destructive">{lane.error}</div>
       )}
+
+      {/* What the lane's Score nodes gave, above what they graded */}
+      <RunScores scores={lane.scores ?? []} />
 
       {text !== null && (text ? (
         <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 text-xs text-foreground/80">

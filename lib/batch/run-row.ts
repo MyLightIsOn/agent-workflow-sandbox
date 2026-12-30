@@ -4,6 +4,8 @@ import { runParallel } from '@/lib/execution/parallel-runner'
 import type { ExecutionStatus } from '@/lib/execution/node-executor'
 import { ExecutionEventEmitter } from '@/lib/execution/events'
 import { MemoryManager } from '@/lib/execution/memory-manager'
+import { lastScores } from '@/lib/score/from-stats'
+import type { Score } from '@/types/score'
 import { applyRow } from './columns'
 import type { ColumnMapping, NodeOutput, RowResult } from './types'
 
@@ -44,6 +46,7 @@ export async function runRow({ nodes, edges, mapping, cells, index, control }: {
   emitter.on('execution:error', ({ message }) => { error ??= message })
 
   let heldAt: string | undefined
+  let scores: Score[] = []
   try {
     const run = await runParallel(applyRow(nodes, mapping, cells), edges, {
       emitter,
@@ -55,6 +58,7 @@ export async function runRow({ nodes, edges, mapping, cells, index, control }: {
       unpaced: true,
     })
     heldAt = run.heldAt
+    scores = lastScores(run.stats)
     row.latencyMs = run.stats.totalLatencyMs
     row.promptTokens = run.stats.promptTokens
     row.completionTokens = run.stats.completionTokens
@@ -64,6 +68,8 @@ export async function runRow({ nodes, edges, mapping, cells, index, control }: {
   }
 
   row.outputs = [...outputs.values()]
+  // A cancelled row is no result, so it keeps no score
+  if ((control.current as ExecutionStatus) !== 'cancelled' && scores.length > 0) row.scores = scores
   if ((control.current as ExecutionStatus) === 'cancelled') row.status = 'cancelled'
   else if (error !== undefined) Object.assign(row, { status: 'error', error })
   else if (heldAt) row.status = 'needs-review'

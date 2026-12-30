@@ -1,6 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { scoreCell, scoreHeader } from '@/lib/batch/score-columns'
 import type { ResultColumn, RowResult, RowStatus } from '@/lib/batch/types'
 import { RowDetail } from './row-detail'
 import { formatCost } from '@/lib/format-cost'
@@ -20,14 +21,16 @@ const Cell = ({ text }: { text: string }) => (
   <td className="max-w-[240px] truncate px-3 py-1.5" title={text.slice(0, 300)}>{text}</td>
 )
 
-export function ResultsTable({ columns, resultColumns, rows }: {
+export function ResultsTable({ columns, resultColumns, scoreColumns = [], rows }: {
   columns: string[]
   resultColumns: ResultColumn[]
+  /** One per Score node, shown after the results */
+  scoreColumns?: ResultColumn[]
   rows: RowResult[]
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const open = rows.find((r) => r.index === openIndex)
-  const headers = ['#', ...columns, 'Status', ...resultColumns.map((c) => c.name), 'Time', 'Tokens', 'Cost']
+  const headers = ['#', ...columns, 'Status', ...resultColumns.map((c) => c.name), ...scoreColumns.map((c) => scoreHeader(c, rows)), 'Time', 'Tokens', 'Cost']
 
   return (
     <>
@@ -48,6 +51,9 @@ export function ResultsTable({ columns, resultColumns, rows }: {
                 </span>
               </td>
               {resultColumns.map((c) => <Cell key={c.nodeId} text={row.results[c.nodeId] ?? ''} />)}
+              {scoreColumns.map((c) => (
+                <td key={`score-${c.nodeId}`} className="whitespace-nowrap px-3 py-1.5 font-mono">{scoreCell(row, c.nodeId)}</td>
+              ))}
               <td className="px-3 py-1.5 font-mono text-muted-foreground">
                 {finished(row.status) ? `${(row.latencyMs / 1000).toFixed(1)}s` : ''}
               </td>

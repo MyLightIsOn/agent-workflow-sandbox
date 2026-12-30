@@ -36,14 +36,22 @@ export function isStoredScores(v: unknown): v is StoredScore[] {
   return Array.isArray(v) && v.every((s) => isScore(s) && isPlace((s as Partial<StoredScore>).lane) && isPlace((s as Partial<StoredScore>).row))
 }
 
+/** One score per node: a list from one run, one lane or one row never scores a node twice */
+export function hasDistinctNodes(scores: Score[]): boolean {
+  return new Set(scores.map((s) => s.nodeId)).size === scores.length
+}
+
 /**
- * Why these scores cannot be saved with this run, or null. Only single runs carry
- * scores so far: one per scoring node, with no lane and no row
+ * Why these scores cannot be saved with this run, or null. `lanes` are the lane numbers of a
+ * compare run and `rows` the row numbers of a batch; both null is a single run. A score sits on
+ * a lane the run has, on a row it has, or on neither, and a node is scored once in each place
  */
-export function scoresError(scores: StoredScore[], run: { batch: boolean; compare: boolean }): string | null {
-  if (scores.length === 0) return null
-  if (run.batch || run.compare) return 'Scores are not saved for batch or compare runs yet'
-  const placed = scores.some((s) => s.lane !== -1 || s.row !== -1)
-  const repeated = new Set(scores.map((s) => s.nodeId)).size !== scores.length
-  return placed || repeated ? 'Invalid scores' : null
+export function scoresError(scores: StoredScore[], run: { lanes: number[] | null; rows: number[] | null }): string | null {
+  const inPlace = (s: StoredScore) => {
+    if (run.lanes) return run.lanes.includes(s.lane) && s.row === -1
+    if (run.rows) return s.lane === -1 && run.rows.includes(s.row)
+    return s.lane === -1 && s.row === -1
+  }
+  const repeated = new Set(scores.map((s) => JSON.stringify([s.lane, s.row, s.nodeId]))).size !== scores.length
+  return repeated || !scores.every(inPlace) ? 'Invalid scores' : null
 }

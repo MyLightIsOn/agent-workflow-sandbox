@@ -4,6 +4,7 @@ import type { TypedNode } from '@/types'
 import { runBatch } from '@/lib/batch/batch-runner'
 import { matchColumns } from '@/lib/batch/columns'
 import type { Dataset, RowResult } from '@/lib/batch/types'
+import { defaultScoreData } from '@/lib/score/defaults'
 import { registerProvider } from '@/lib/providers/registry'
 import type { ModelProvider } from '@/lib/providers/base'
 
@@ -127,5 +128,41 @@ describe('runBatch', () => {
     const { nodes, edges } = chain('mock')
     const rows = await batch(nodes, edges, ['a'])
     expect(rows[0]).toMatchObject({ status: 'error', error: 'runner exploded' })
+  })
+
+  describe('with a Score node', () => {
+    const scored = (score: object) => ({
+      nodes: [node('Q', 'prompt', { text: 'canvas' }), node('check', 'score', { ...defaultScoreData('batchfake/m'), name: 'Check', ...score }), node('answer', 'result')],
+      edges: [edge('Q', 'check'), edge('check', 'answer')],
+    })
+    const mentionsRefund = { mode: 'rules', rules: [{ id: '1', type: 'contains', text: 'refund' }] }
+
+    it('gives each row the score of its own text', async () => {
+      const { nodes, edges } = scored(mentionsRefund)
+      const rows = await batch(nodes, edges, ['a refund please', 'hello'])
+
+      expect(rows.map((r) => r.status)).toEqual(['done', 'done'])
+      expect(rows.map((r) => r.scores?.map((s) => [s.nodeId, s.nodeName, s.passed]))).toEqual([
+        [['check', 'Check', true]],
+        [['check', 'Check', false]],
+      ])
+      // A measurement: the text goes on unchanged
+      expect(rows.map((r) => r.results.answer)).toEqual(['a refund please', 'hello'])
+    })
+
+    it('leaves a row whose judge gave no score done, with its output and no score', async () => {
+      const judge = { ...defaultScoreData('batchfake/m').judge, rubric: 'Is it polite?', mode: 'live' }
+      const { nodes, edges } = scored({ mode: 'judge', judge })
+      const rows = await batch(nodes, edges, ['limit-me'])
+
+      expect(rows[0].status).toBe('done')
+      expect(rows[0].results.answer).toBe('limit-me')
+      expect(rows[0]).not.toHaveProperty('scores')
+    })
+
+    it('gives a row of a workflow without one no scores', async () => {
+      const { nodes, edges } = chain('mock')
+      expect((await batch(nodes, edges, ['one']))[0]).not.toHaveProperty('scores')
+    })
   })
 })

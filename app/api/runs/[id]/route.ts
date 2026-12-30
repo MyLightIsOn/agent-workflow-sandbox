@@ -6,6 +6,13 @@ import { getBatch } from '@/lib/db/batch-repo';
 import { getLanes } from '@/lib/db/compare-repo';
 import { getRatings } from '@/lib/db/ratings-repo';
 import { getScores } from '@/lib/db/scores-repo';
+import { scoresAt } from '@/lib/score/place';
+import type { Score, StoredScore } from '@/types/score';
+
+/** Puts on a lane or a row the scores the table has for it; one with none is left as it is */
+function withScores<T extends { index: number }>(item: T, scores: Score[]): T & { scores?: Score[] } {
+  return scores.length > 0 ? { ...item, scores } : item;
+}
 
 export async function GET(
   _req: NextRequest,
@@ -19,12 +26,14 @@ export async function GET(
     const run = getRunById(db, id);
     if (!run) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const lanes = getLanes(db, id);
+    const batch = getBatch(db, id);
+    const scores: StoredScore[] = getScores(db, id);
     return NextResponse.json({
       ...run,
-      batch: getBatch(db, id),
-      compare: lanes ? { lanes } : null,
+      batch: batch && { ...batch, rows: batch.rows.map((row) => withScores(row, scoresAt(scores, -1, row.index))) },
+      compare: lanes ? { lanes: lanes.map((lane) => withScores(lane, scoresAt(scores, lane.index, -1))) } : null,
       ratings: getRatings(db, id),
-      scores: getScores(db, id),
+      scores,
     });
   } catch (err) {
     console.error('[GET /api/runs/[id]]', err);

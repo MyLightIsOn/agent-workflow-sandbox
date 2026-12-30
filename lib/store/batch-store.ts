@@ -4,6 +4,7 @@ import { isDemo } from '@/lib/demo'
 import { runBatch } from '@/lib/batch/batch-runner'
 import { planBatch } from '@/lib/batch/plan'
 import { emptyRow } from '@/lib/batch/run-row'
+import { scoreColumns } from '@/lib/batch/score-columns'
 import type { Dataset, ResultColumn, RowResult } from '@/lib/batch/types'
 import { stripRunState } from '@/lib/parseWorkflow'
 import { onWorkflowReplaced, useWorkflowStore } from './workflow-store'
@@ -20,6 +21,8 @@ interface BatchState {
   /** Headers of the table the rows belong to */
   columns: string[]
   resultColumns: ResultColumn[]
+  /** One per Score node of the workflow the batch ran */
+  scoreColumns: ResultColumn[]
   status: 'idle' | 'running'
   saveError: string | null
   setDataset: (dataset: Dataset) => void
@@ -44,6 +47,7 @@ export const useBatchStore = create<BatchState>((set, get) => ({
   rows: [],
   columns: [],
   resultColumns: [],
+  scoreColumns: [],
   status: 'idle',
   saveError: null,
 
@@ -73,6 +77,7 @@ export const useBatchStore = create<BatchState>((set, get) => ({
       saveError: null,
       columns: dataset.columns,
       resultColumns: plan.resultColumns,
+      scoreColumns: scoreColumns(snapshot.nodes, []),
       rows: dataset.rows.map((cells, i) => emptyRow(i, cells, 'not-run')),
     })
     if (typeof window !== 'undefined') window.addEventListener?.('beforeunload', warnBeforeLeaving)
@@ -177,6 +182,6 @@ onWorkflowReplaced(() => {
   active = null
   latest = null
   running?.abort()
-  useBatchStore.setState({ status: 'idle', rows: [], columns: [], resultColumns: [], saveError: null })
+  useBatchStore.setState({ status: 'idle', rows: [], columns: [], resultColumns: [], scoreColumns: [], saveError: null })
   useWorkflowStore.setState({ batchActive: false })
 })

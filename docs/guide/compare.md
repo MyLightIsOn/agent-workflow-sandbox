@@ -68,4 +68,6 @@ A finished compare run is saved to History as one run with a lane for each model
 
 Open it there to read the lanes side by side, rate each one and mark the one you prefer. See [compare runs in History](history.md#compare-runs).
 
+A workflow with [Score nodes](nodes.md#score) is scored once in each lane. While the run is going, the score is a line in that lane's column. In History each lane lists its own scores. The judge of a Score node keeps its own model in every lane, so every lane is graded by the same judge. A score does not pick the preferred lane or count as a win: that stays your call.
+
 A run is saved in mock mode too. Each lane then has a `mock` badge, or `part mock` if only some of the workflow's agents and LLM judges were live. See [mock, part mock and live lanes](history.md#mock-part-mock-and-live-lanes).
