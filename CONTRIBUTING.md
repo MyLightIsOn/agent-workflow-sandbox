@@ -48,7 +48,7 @@ tests/        unit tests (Vitest)
 docs/guide/   the user guide, also shown in the app under Docs
 ```
 
-[`CLAUDE.md`](CLAUDE.md) explains the architecture, including how to add a node type or a provider. Built-in templates are in `lib/templates/built-in.ts`.
+[`CLAUDE.md`](CLAUDE.md) explains the architecture, including how to add a node type. Adding a provider is in [`lib/providers/CLAUDE.md`](lib/providers/CLAUDE.md), and the other areas have a `CLAUDE.md` of their own, listed in the root one. Built-in templates are in `lib/templates/built-in.ts`.
 
 ## Licence
 
