@@ -1,6 +1,8 @@
 'use client'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Menu, X } from 'lucide-react'
 import { isDemo } from '@/lib/demo'
 
 const LINKS = [
@@ -8,6 +10,7 @@ const LINKS = [
   { href: '/history', label: 'History' },
   { href: '/templates', label: 'Templates' },
   { href: '/docs', label: 'Docs' },
+  { href: '/about', label: 'About' },
 ]
 
 /** Three connected nodes: the app in one glyph */
@@ -25,12 +28,25 @@ function LogoMark() {
 
 export function Nav() {
   const pathname = usePathname()
+  // The menu that replaces the row of links on a narrow screen
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
   // The demo keeps no run history
   const links = isDemo() ? LINKS.filter(link => link.href !== '/history') : LINKS
 
+  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname?.startsWith(href))
+
   return (
-    <nav className="flex h-12 shrink-0 items-center gap-8 border-b border-border bg-card px-4">
-      <Link href="/" className="flex items-center gap-2.5">
+    <nav className="relative z-40 flex h-12 shrink-0 items-center gap-8 border-b border-border bg-card px-4">
+      <Link href="/" onClick={() => setMenuOpen(false)} className="flex shrink-0 items-center gap-2.5">
         <LogoMark />
         <span className="text-[14px] font-semibold tracking-tight text-foreground">
           agent-workflow<span className="text-muted-foreground font-normal">-sandbox</span>
@@ -44,9 +60,9 @@ export function Nav() {
           Demo
         </span>
       )}
-      <div className="flex h-full items-center gap-1">
+      <div className="hidden h-full items-center gap-1 sm:flex">
         {links.map(({ href, label }) => {
-          const active = href === '/' ? pathname === '/' : pathname?.startsWith(href)
+          const active = isActive(href)
           return (
             <Link
               key={href}
@@ -63,6 +79,39 @@ export function Nav() {
           )
         })}
       </div>
+      <button
+        type="button"
+        className="-mr-1.5 ml-auto flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:hidden"
+        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+        aria-expanded={menuOpen}
+        aria-controls="nav-menu"
+        onClick={() => setMenuOpen(open => !open)}
+      >
+        {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+      </button>
+      {menuOpen && (
+        <div
+          id="nav-menu"
+          className="absolute inset-x-0 top-full border-b border-border bg-card px-2 py-2 shadow-[0_16px_32px_oklch(0_0_0/45%)] sm:hidden"
+        >
+          {links.map(({ href, label }) => {
+            const active = isActive(href)
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+                className={`flex h-11 items-center rounded-md px-3 text-[14px] transition-colors ${
+                  active ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                }`}
+              >
+                {label}
+              </Link>
+            )
+          })}
+        </div>
+      )}
     </nav>
   )
 }
