@@ -70,7 +70,7 @@ pnpm build       # production build
 
 Built with Next.js 16, React 19, TypeScript, React Flow (`@xyflow/react`), Tailwind CSS 4, Zustand and SQLite through `better-sqlite3`.
 
-[`CLAUDE.md`](CLAUDE.md) describes the architecture. [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) has manual test scenarios.
+[`CLAUDE.md`](CLAUDE.md) describes the architecture, and lists the `CLAUDE.md` files that go into detail for one area each (the runner, providers, the store and so on). [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) has manual test scenarios.
 
 ## Limits
 
