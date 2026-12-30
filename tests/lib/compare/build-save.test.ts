@@ -114,4 +114,16 @@ describe('buildCompareSave', () => {
     })
     expect(body).toMatchObject({ id: 'run-1', name: 'W', node_count: 2, outputs: [] })
   })
+
+  it('puts on each lane the scores its own run gave', () => {
+    const score = { nodeId: 's', nodeName: 'Check', mode: 'rules' as const, scale: 'pass-fail' as const, value: 1, passed: true, reason: 'All 1 rules passed' }
+    const failed = { ...score, value: 0, passed: false, reason: 'Does not contain "refund"' }
+    const scored = (given: typeof score) => lane({ nodes: [{ ...nodeStats('s', 'success'), score: given }] })
+    const { compare } = build({ lanes: [scored(score), scored(failed)] })
+    expect(compare.lanes.map((l) => l.scores)).toEqual([[score], [failed]])
+  })
+
+  it('gives a lane with no score no scores', () => {
+    expect(build().compare.lanes[0]).not.toHaveProperty('scores')
+  })
 })
