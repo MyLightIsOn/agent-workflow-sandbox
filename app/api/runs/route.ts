@@ -5,6 +5,9 @@ import { listRuns, countRuns, insertRun, type RunRow, type RunOutputRow } from '
 import { insertBatch } from '@/lib/db/batch-repo';
 import { insertLanes } from '@/lib/db/compare-repo';
 import { isCompareLanes, runShapeError } from '@/lib/compare/validate';
+import { insertScores } from '@/lib/db/scores-repo';
+import { isScores, scoresError } from '@/lib/score/validate';
+import type { StoredScore } from '@/types/score';
 import type { CreateRunBody } from '@/types/run';
 
 export async function GET(req: NextRequest) {
@@ -50,6 +53,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: shapeError }, { status: 400 });
   }
 
+  if (body.scores !== undefined && !isScores(body.scores)) {
+    return NextResponse.json({ error: 'Invalid scores' }, { status: 400 });
+  }
+  // A single run's scores belong to no lane and no batch row
+  const scores: StoredScore[] = (body.scores ?? []).map((score) => ({ ...score, lane: -1, row: -1 }));
+  const scoreError = scoresError(scores, { batch: body.batch !== undefined, compare: body.compare !== undefined });
+  if (scoreError) {
+    return NextResponse.json({ error: scoreError }, { status: 400 });
+  }
+
   const run: RunRow = {
     id: body.id,
     name: body.name,
@@ -74,6 +87,7 @@ export async function POST(req: NextRequest) {
       insertRun(db, run, outputs);
       if (body.batch) insertBatch(db, run.id, body.batch.columns, body.batch.resultColumns);
       if (body.compare) insertLanes(db, run.id, body.compare.lanes);
+      insertScores(db, run.id, scores);
     })();
     return NextResponse.json({ id: run.id }, { status: 201 });
   } catch (err: unknown) {

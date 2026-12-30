@@ -2,7 +2,8 @@
 import { create } from 'zustand';
 import { isDemo } from '@/lib/demo';
 import type { Edge } from '@xyflow/react';
-import type { TypedNode, NodeData, RunStats, ModelCall } from '@/types';
+import type { TypedNode, NodeData, RunStats, ModelCall, Score } from '@/types';
+import { lastScores } from '@/lib/score/from-stats';
 import type { ExecutionStatus, RunOptions, ExecutionEngine } from '@/lib/execution/parallel-runner';
 import { runParallel } from '@/lib/execution/parallel-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
@@ -530,9 +531,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     let finalCostUsd: number | null = null;
     // Time spent paused or at the error prompt; not part of the run's duration
     let waitingMs = 0;
+    // What the run's Score nodes gave; none if the runner threw
+    let scores: Score[] = [];
 
     try {
       const { stats } = await runParallel(get().nodes, get().edges, engine, options);
+      scores = lastScores(stats);
       finalCostUsd = stats.totalCostUsd ?? null;
       waitingMs = stats.waitingMs ?? 0;
       if ((executionControl.current as ExecutionStatus) === 'cancelled') {
@@ -587,6 +591,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
           node_count: nodes.length,
           workflow: { nodes, edges },
           outputs,
+          scores,
         }),
       }).catch((err) => {
         console.error('[auto-save] Failed to save run to history:', err);

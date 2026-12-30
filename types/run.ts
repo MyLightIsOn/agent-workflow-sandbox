@@ -1,5 +1,6 @@
 import type { ResultColumn } from '@/lib/batch/types'
 import type { CompareLane } from './compare-run'
+import type { Score } from './score'
 
 /** A single run output stored for annotation in Phase 2. */
 export interface StoredRunOutput {
@@ -46,4 +47,6 @@ export interface CreateRunBody {
   batch?: { columns: string[]; resultColumns: ResultColumn[] }
   /** Present for a compare run */
   compare?: { lanes: CompareLane[] }
+  /** What the run's Score nodes gave, one per node. Single runs only so far */
+  scores?: Score[]
 }

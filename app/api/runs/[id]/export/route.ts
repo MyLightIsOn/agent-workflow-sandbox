@@ -5,6 +5,7 @@ import { getRunById } from '@/lib/db/runs-repo';
 import { getBatch } from '@/lib/db/batch-repo';
 import { getLanes } from '@/lib/db/compare-repo';
 import { getRatings } from '@/lib/db/ratings-repo';
+import { getScores } from '@/lib/db/scores-repo';
 
 export async function GET(
   _req: NextRequest,
@@ -19,6 +20,7 @@ export async function GET(
 
     const lanes = getLanes(getDb(), id);
     const ratings = getRatings(getDb(), id);
+    const scores = getScores(getDb(), id);
 
     const payload = {
       version: 1,
@@ -36,6 +38,7 @@ export async function GET(
       batch: getBatch(getDb(), id) ?? undefined,
       compare: lanes ? { lanes } : undefined,
       ratings: ratings.length > 0 ? ratings : undefined,
+      scores: scores.length > 0 ? scores : undefined,
       outputs: run.outputs.map((o) => ({
         node_id: o.node_id,
         node_name: o.node_name,

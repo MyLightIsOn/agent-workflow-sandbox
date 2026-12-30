@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useWorkflowStore, initialWorkflowState, modelCallMode, setLiveWarningDismissed } from '@/lib/store/workflow-store';
 import { registerNodeExecutor } from '@/lib/execution/node-executor';
 import type { TypedNode } from '@/types';
+import { registerProvider, unregisterProvider } from '@/lib/providers/registry';
+import type { ModelProvider } from '@/lib/providers/base';
 import type { Edge } from '@xyflow/react';
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in';
 import { startWorkflowHistory } from '@/lib/store/workflow-history';
@@ -76,6 +78,78 @@ describe('workflow store: run', () => {
     const body = JSON.parse((init as RequestInit).body as string);
     expect(body.status).toBe('completed');
     expect(body.outputs).toHaveLength(2);
+  });
+
+  describe('scores', () => {
+    const scored = (scoreData: Record<string, unknown>) => ({
+      nodes: [
+        node('p', 'prompt', { text: 'hello' }),
+        node('a', 'agent', { mode: 'mock', mockResponses: ['A refund is due'] }),
+        node('s', 'score', scoreData),
+        node('r', 'result'),
+      ],
+      edges: [edge('p', 'a'), edge('a', 's'), edge('s', 'r')],
+    });
+    const savedBody = () => JSON.parse((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string);
+
+    it('saves the score of a Score node with the run', async () => {
+      useWorkflowStore.setState(scored({ mode: 'rules', rules: [{ id: 'r', type: 'contains', text: 'apology' }] }));
+      await getStore().run();
+
+      expect(savedBody().status).toBe('completed');
+      expect(savedBody().scores).toEqual([{
+        nodeId: 's', nodeName: 's', mode: 'rules', scale: 'pass-fail', value: 0, passed: false,
+        reason: 'Does not contain "apology"',
+      }]);
+    });
+
+    it('saves one score for a node in a loop: that of the last pass', async () => {
+      useWorkflowStore.setState({
+        nodes: [
+          node('p', 'prompt', { text: 'draft' }),
+          node('loop', 'loop', { maxIterations: 5, breakCondition: { type: 'keyword', keywords: ['APPROVED'], caseSensitive: true } }),
+          node('body', 'agent', { mode: 'mock', mockResponses: ['needs work', 'better', 'done. APPROVED'] }),
+          node('s', 'score', { mode: 'rules', rules: [{ id: 'r', type: 'contains', text: 'APPROVED', caseSensitive: true }] }),
+          node('r', 'result'),
+        ],
+        edges: [edge('p', 'loop'), edge('loop', 'body', 'continue'), edge('body', 's'), edge('s', 'loop'), edge('loop', 'r', 'exit')],
+      });
+      await getStore().run();
+
+      expect(savedBody().scores).toHaveLength(1);
+      expect(savedBody().scores[0]).toMatchObject({ nodeId: 's', passed: true });
+    });
+
+    it('saves a run whose judge could not be called as completed, with no score', async () => {
+      // No provider answers to this name once the key check is past, so the call itself fails
+      vi.stubGlobal('window', {});
+      vi.stubGlobal('localStorage', { getItem: () => 'test-key', setItem: () => {}, removeItem: () => {} });
+      const failing = { name: 'scorestorefail', models: [], supportsStreaming: false,
+        complete: async () => { throw new Error('503 overloaded'); },
+        stream() { throw new Error('not used'); }, validateApiKey: async () => true, calculateCost: () => 0 };
+      registerProvider(failing as unknown as ModelProvider);
+      try {
+        useWorkflowStore.setState(scored({
+          mode: 'judge', rules: [],
+          judge: { model: 'scorestorefail/judge', rubric: 'Is it clear?', scale: '1-5', passMark: 3, mode: 'live' },
+        }));
+        await getStore().run();
+
+        expect(savedBody().status).toBe('completed');
+        expect(savedBody().scores).toEqual([]);
+        expect(stateOf('r')).toBe('completed');
+      } finally {
+        unregisterProvider('scorestorefail');
+        vi.unstubAllGlobals();
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}'))));
+      }
+    });
+
+    it('sends an empty list for a run with no Score node', async () => {
+      useWorkflowStore.setState(simpleWorkflow());
+      await getStore().run();
+      expect(savedBody().scores).toEqual([]);
+    });
   });
 
   it('can run again after a run finishes', async () => {
