@@ -31,7 +31,9 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
   const calls = nodes.map(modelCallMode).filter((mode) => mode !== null)
   const mode: LaneMode = !calls.includes('live') ? 'mock' : calls.includes('mock') ? 'part-mock' : 'live'
 
-  const lanes = runs.map(({ stats, outputs, error }, index): CompareLane => ({
+  const lanes = runs.map(({ stats, outputs, error }, index): CompareLane => {
+    const scores = lastScores(stats)
+    return {
     index,
     model: providers[index].model,
     displayName: providers[index].displayName,
@@ -46,8 +48,8 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
     preferred: false,
     outputs,
     // What the lane's Score nodes gave. A judge keeps its own model in every lane
-    ...(lastScores(stats).length > 0 ? { scores: lastScores(stats) } : {}),
-  }))
+    ...(scores.length > 0 ? { scores } : {}),
+  }})
 
   return {
     id,

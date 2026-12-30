@@ -35,6 +35,12 @@ describe('batchToCsv', () => {
       )
     })
 
+    it('marks the score column of a mock judge, so its made-up score is not read as a real one', () => {
+      const mock = { ...four, mock: true, reason: 'Mock judge: no model was called' }
+      const csv = batchToCsv(['Q'], [], [{ ...emptyRow(0, ['hi'], 'done'), scores: [pass, mock] }], columns)
+      expect(csv.split('\r\n')[0]).toBe('Q,status,Check score,Check reason,Check score (mock),Check reason (2),latency_ms,prompt_tokens,completion_tokens,cost_usd,error')
+    })
+
     it('writes the same file as before when there are none', () => {
       expect(batchToCsv(['Q'], results, [], [])).toBe(batchToCsv(['Q'], results, []))
     })

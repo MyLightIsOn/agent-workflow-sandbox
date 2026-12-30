@@ -73,7 +73,7 @@ A workflow with [Score nodes](nodes.md#score) gets one more column for each of t
 
 A cell is empty when the row never reached the Score node (an error earlier on, or a stop at Human Review) and when the judge gave [no score](nodes.md#score). Empty cells are not counted in the header.
 
-The CSV has two columns for each Score node: `<name> score` and `<name> reason`.
+The CSV has two columns for each Score node: `<name> score` and `<name> reason`. The score column's name ends in `(mock)` when a mock judge gave the scores.
 
 A live judge is called once for every row, and the [cost estimate](#cost-estimate) counts it.
 

@@ -15,9 +15,11 @@ function distinct(headers: string[]): string[] {
 
 /** `scoreColumns` adds a score and a reason per Score node, after the results */
 export function batchToCsv(columns: string[], resultColumns: ResultColumn[], rows: RowResult[], scoreColumns: ResultColumn[] = []): string {
+  const isMock = (nodeId: string) => rows.some((row) => row.scores?.some((score) => score.nodeId === nodeId && score.mock))
   const headers = distinct([
     ...columns, 'status', ...resultColumns.map((c) => c.name),
-    ...scoreColumns.flatMap((c) => [`${c.name} score`, `${c.name} reason`]),
+    // A mock judge calls no model: its column says so, as the table's header does
+    ...scoreColumns.flatMap((c) => [`${c.name} score${isMock(c.nodeId) ? ' (mock)' : ''}`, `${c.name} reason`]),
     'latency_ms', 'prompt_tokens', 'completion_tokens', 'cost_usd', 'error',
   ])
   return toCsv([
