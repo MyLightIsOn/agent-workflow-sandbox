@@ -37,7 +37,7 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 
 ### Choosing a model
 
-Every model field is a text field with suggestions: agents, a router's or loop's LLM judge, and the pills in [Compare Mode](compare.md). A model is written as `provider/model-id`. The provider is `openai`, `anthropic`, `google`, `ollama` or the name of an [endpoint you added](api-keys.md#openai-compatible-endpoints). You can type any model ID, listed or not. The ID may contain slashes, as in `openrouter/meta-llama/llama-3.1-70b`.
+Every model field is a text field with suggestions: agents, the LLM judge of a router, loop or Score node, and the pills in [Compare Mode](compare.md). A model is written as `provider/model-id`. The provider is `openai`, `anthropic`, `google`, `ollama` or the name of an [endpoint you added](api-keys.md#openai-compatible-endpoints). You can type any model ID, listed or not. The ID may contain slashes, as in `openrouter/meta-llama/llama-3.1-70b`.
 
 A note under the field may say one of these:
 
@@ -94,6 +94,61 @@ The Chunker node splits large text into smaller, overlapping chunks. This is use
 Output chunks are joined with a `---CHUNK---` delimiter. The canvas node badge shows the number of chunks produced after execution.
 
 ![Chunker properties: Semantic strategy, chunk size 500, overlap 50, and a result of 3 chunks](images/chunker.png)
+
+## Score
+
+The Score node grades the text that reaches it and records a score with a reason. It is a measurement: the text is passed on unchanged, and a fail does not stop the run or mark it as an error. Put it between the node you want to grade and the Result.
+
+**Properties:**
+
+| Property | Description |
+|---|---|
+| Name | Label shown on canvas, and the name the score is saved under |
+| Score by | **Rules**: checks that need no model. **LLM judge**: a model grades the text against a rubric. |
+
+Both sets of settings are kept when you switch between the two.
+
+**Rules**
+
+Add one or more rules. The text passes when every rule passes, and the reason names each rule it failed.
+
+| Rule | Passes when |
+|---|---|
+| Contains | The text contains the given text. Ignores case unless **Match case** is ticked |
+| Matches regex | The pattern matches somewhere in the text. Flags such as `i` go in the second field |
+| Is valid JSON | The whole text parses as JSON. Text around the JSON, or a code fence, fails it |
+| Length | The text has at least the minimum and at most the maximum number of characters. Either can be left empty |
+
+A rule that is not filled in, or a pattern that is not a valid regex, is flagged in the panel and fails the node when the workflow runs. So does a Score node with no rules.
+
+**LLM judge**
+
+| Property | Description |
+|---|---|
+| Judge mode | **Mock** makes no model call and gives the score set under **Score in mock runs**. **Live** calls the judge model. A new Score node starts in mock |
+| Judge model | Written as `provider/model-id`; any model ID can be typed (see [Choosing a model](#choosing-a-model)) |
+| Rubric | What a good answer looks like. The judge is given this and the text, and nothing else |
+| Scale | **Pass / fail**, or **1 to 5** |
+| Passes at | For 1 to 5: the lowest score that counts as a pass. Default: 3 |
+
+The judge replies with a score and a reason of a sentence or two. The call is listed under **Model input** in the properties panel, and its tokens and cost are counted in the run. The Mock / Live switch next to Run sets the judge along with the agents.
+
+![A Score node between an agent and a Result after a mock run, showing 3 / 5 and mock under the node, with the judge settings in the properties panel](images/score-node.png)
+
+**When the judge gives no score**
+
+If the call to a live judge fails (a rate limit, a network error), or its reply has no score that can be read, the node shows **Not scored**. The text is still passed on, the run carries on, and nothing is recorded as a pass or a fail. The console has the judge's error.
+
+The node fails, like any other, when the judge cannot be called at all: the model's provider does not exist, or it needs an API key and has none.
+
+**Where the score shows up**
+
+- Under the node on the canvas: `Pass`, `Fail` or `4 / 5`, with `mock` when a mock judge gave it
+- In the console, with the reason
+- Under **Last score** in the properties panel
+- In [History](history.md#scores), for a single run
+
+A Score node in a loop is scored on every pass, and the last pass is the one saved. Batch rows and compare lanes do not show scores yet.
 
 ## Router
 

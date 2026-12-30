@@ -69,13 +69,14 @@ The application uses a **DAG (Directed Acyclic Graph) execution model**:
 
 ### Node Types
 
-The system has 10 node types (see `components/nodes/index.tsx`):
+The system has 11 node types (see `lib/node-types/built-in/`):
 
 - **Prompt**: Input node providing initial text/instructions
 - **Document**: File upload node (PDF, TXT, MD, code files) with automatic text extraction
 - **Chunker**: Splits document content into chunks (fixed size or semantic)
 - **Agent**: Executes LLM prompts with any `provider/model-id` (OpenAI, Anthropic, Google AI, Ollama, or an OpenAI-compatible endpoint)
 - **Tool**: Executes real integrations — Web Search (Brave API), HTTP requests, JavaScript code (WebContainers), mock Database queries
+- **Score**: Grades the text that reaches it by rules (contains, regex, valid JSON, length) or by an LLM judge with a rubric, and passes the text on unchanged
 - **Router**: Conditional branching — keyword, sentiment, LLM-as-Judge, or JSON-field strategies
 - **Loop**: Iterates a workflow section up to N times; supports keyword or LLM-judge break conditions
 - **Memory**: Reads/writes named keys in workflow-scoped or global memory (`MemoryManager`)
@@ -93,10 +94,11 @@ Each node type has its own data structure in `types/`:
 - `types/memory.ts` - MemoryData (name, scope, mode, keys)
 - `types/human-review.ts` - HumanReviewData (name, instructions, mode, multiReview settings)
 - `types/output.ts` - OutputData (name, preview)
+- `types/score.ts` - ScoreData (name, mode, rules, judge, and the run state `lastScore` / `scoreError`), Score (what one Score node gave), StoredScore (a Score with the lane and batch row it belongs to, `-1` for neither)
 - `types/run.ts` - StoredRun, StoredRunOutput (run history persistence)
 - `types/annotation.ts` - Annotation: a rating as it was kept in `localStorage`, read only to copy it to the database
 - `types/compare-run.ts` - CompareLane, LaneOutput, Rating, RatingPatch, `WHOLE_RUN` (saved compare runs and ratings)
-- `types/stats.ts` - NodeStats, RunStats (observability). `RunStats.nodes` has one entry per execution, so a node in a loop appears once per pass; `groupNodeStats` (`lib/stats/group-node-stats.ts`) folds them into one row per node for display. `totalLatencyMs` is the elapsed time of the run, and `waitingMs` is the part of it spent paused or at the error panel (History durations leave it out)
+- `types/stats.ts` - NodeStats, RunStats (observability). `RunStats.nodes` has one entry per execution, so a node in a loop appears once per pass; an execution of a Score node that gave a score carries it as `score`; `groupNodeStats` (`lib/stats/group-node-stats.ts`) folds them into one row per node for display. `totalLatencyMs` is the elapsed time of the run, and `waitingMs` is the part of it spent paused or at the error panel (History durations leave it out)
 
 All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling.
 
@@ -109,7 +111,7 @@ Global state is managed by a **Zustand store** at `lib/store/workflow-store.ts` 
 - `compareMode` / `compareProviders` / `compareLogs`: Compare mode state
 - `runStats` / `statsOpen`: Observability panel
 - `runMemory` / `runAuditLog`: Memory and audit log of the current (or last) single run, shown in the Memory and Audit trail tabs
-- `runCalls`: What each model call of the current (or last) run was given (`ModelCall` in `types/model-call.ts`). Executors report a call with `recordModelCall` (`lib/execution/events.ts`), in mock mode too; the properties panel shows them under "Model input" (`components/properties/model-calls.tsx`)
+- `runCalls`: What each model call of the current (or last) run was given (`ModelCall` in `types/model-call.ts`). Executors report a call with `recordModelCall` (`lib/execution/events.ts`), in mock mode too (a Score node's judge is kind `score-judge`); the properties panel shows them under "Model input" (`components/properties/model-calls.tsx`)
 - `workflowName`: Editable name displayed in the header
 - `canUndo` / `canRedo`: Whether the undo history has a step to go back or forward to. Kept by `lib/store/workflow-history.ts`; nothing else sets them
 - `workflowId` / `saveError`: Id of the workflow on the canvas, and why the last autosave failed (null when saving works; the header shows "Not saved" otherwise)
@@ -120,13 +122,22 @@ Components read from the store with selectors; `app/page.tsx` calls store action
 
 The canvas is saved in the browser. `lib/store/workflow-persistence.ts` subscribes to the store, restores the workflow that was open last, and writes a copy without run state (`stripRunState`) to IndexedDB (`lib/storage/workflow-db.ts`) half a second after a change; it writes nothing for changes that are only run state, and waits for a run to finish. The database keeps a small summary row per workflow next to the full record, so the menu's list never loads document text. Changes that differ only in React Flow's view state (`selected`, `dragging`, `measured`) are not treated as changes at all. A write that fails leaves the workflow marked unsaved: on the canvas it is retried on the next change or flush, and the menu's `open` / `createNew` hold back (`'unsaved'`) unless told otherwise; once swapped away it is kept in memory and retried when a write works. On `pagehide` / hidden, `hide()` first puts unsaved changes in localStorage (`lib/storage/workflow-stash.ts`), because an IndexedDB write may not finish before the tab is gone; the next start writes them to the database if they are newer than the record. A change of `workflowId` is how it knows the canvas was swapped, and it writes what was pending under the previous id first. `components/workflow-persistence.tsx` starts it from the root layout, and `components/workflow-menu/` is the list of saved workflows in the header. Template load, import and restore from History therefore open as a new saved workflow. `tests/lib/store/workflow-persistence.test.ts` covers the save lifecycle with `fake-indexeddb`.
 
-Undo and redo live in `lib/store/workflow-history.ts`, which subscribes to the store as autosave does; nothing that edits the graph knows about it. `sameGraph` (`lib/store/graph-compare.ts`) decides what is an edit: two graphs that differ only in view state or in what `stripRunState` removes are the same, so a run adds no step. A field a run writes to node data must therefore be in `RUN_STATE_FIELDS` (`lib/parseWorkflow.ts`), or every run becomes an undo step and the field is saved with the workflow. Two settings double as run output and are handled by `stripRunState` itself: a write-mode Memory node's `keys` and `multiReview.decisions` on a Human Review node. A step is recorded with the graph as it was before the edit: a drag when it ends, store updates in the same tick as one step (React Flow deletes a node and its edges in two updates), and edits to one setting of one node (or moves of the same nodes, as a held arrow key makes) less than 500 ms apart as one step. Steps are kept without run state. Undo and redo put a snapshot back through `withRunStateFrom`, which keeps the run state, selection and measurements of items still on the canvas; they do nothing during a run, a compare run or a drag. A change of `workflowId` empties the history, so Clear (same id) can be undone and opening another workflow cannot. `components/workflow-history.tsx` starts it from the editor page and handles the shortcuts (`undoShortcut` in `lib/store/undo-shortcut.ts` leaves text fields alone, but not dropdowns or checkboxes, and does nothing while a dialog is open: it looks for `aria-modal="true"`, which `Dialog` in `components/ui/dialog.tsx` sets). `tests/lib/store/workflow-history.test.ts` covers it, and `tests/lib/store/workflow-store-run.test.ts` checks that running each built-in template adds no step.
+Undo and redo live in `lib/store/workflow-history.ts`, which subscribes to the store as autosave does; nothing that edits the graph knows about it. `sameGraph` (`lib/store/graph-compare.ts`) decides what is an edit: two graphs that differ only in view state or in what `stripRunState` removes are the same, so a run adds no step. A field a run writes to node data must therefore be in `RUN_STATE_FIELDS` (`lib/parseWorkflow.ts`), or every run becomes an undo step and the field is saved with the workflow (a Score node's `lastScore` and `scoreError` are there). Two settings double as run output and are handled by `stripRunState` itself: a write-mode Memory node's `keys` and `multiReview.decisions` on a Human Review node. A step is recorded with the graph as it was before the edit: a drag when it ends, store updates in the same tick as one step (React Flow deletes a node and its edges in two updates), and edits to one setting of one node (or moves of the same nodes, as a held arrow key makes) less than 500 ms apart as one step. Steps are kept without run state. Undo and redo put a snapshot back through `withRunStateFrom`, which keeps the run state, selection and measurements of items still on the canvas; they do nothing during a run, a compare run or a drag. A change of `workflowId` empties the history, so Clear (same id) can be undone and opening another workflow cannot. `components/workflow-history.tsx` starts it from the editor page and handles the shortcuts (`undoShortcut` in `lib/store/undo-shortcut.ts` leaves text fields alone, but not dropdowns or checkboxes, and does nothing while a dialog is open: it looks for `aria-modal="true"`, which `Dialog` in `components/ui/dialog.tsx` sets). `tests/lib/store/workflow-history.test.ts` covers it, and `tests/lib/store/workflow-store-run.test.ts` checks that running each built-in template adds no step.
 
 The app also uses React Flow's built-in state management for viewport interactions (pan, zoom, drag).
 
 ### Batch runs
 
 `lib/batch/` runs a workflow once per CSV row: `csv.ts`, `columns.ts` (a column fills the Prompt node of the same name), `run-row.ts` / `batch-runner.ts`, `estimate.ts`, `plan.ts` (what the setup dialog and `start()` both check) and `export-csv.ts`. Each row is one `runParallel` call with `errorPolicy: 'skip'`, `reviewPolicy: 'hold'` (the run ends before a Human Review node; it never auto-approves), its own `globalMemory` and `unpaced: true`. `lib/store/batch-store.ts` owns the lifecycle: it works from a snapshot of the graph, sets `batchActive` in the workflow store (which blocks Run and Compare), stops on `onWorkflowReplaced`, and saves to History as it goes (`POST /api/runs` with `batch`, one `POST /api/runs/[id]/rows` per row, then `PATCH`). Batches live in the `batches` and `batch_rows` tables. The demo runs no batches.
+
+### Scores
+
+A Score node (`lib/execution/executors/score-executor.ts`) is a measurement: its output is its input, and a fail completes the node like a pass. `lib/score/` holds the logic: `rules.ts` (rule mode), `judge.ts` (the judge's prompt, the call and `readScoreReply`), `format.ts`, `defaults.ts`, `from-stats.ts`, `validate.ts` and `summary.ts`.
+
+- The judge has a mode, `judge.mode`; unset means mock (the node type came with the field, unlike the router's and loop's judges). A mock judge gives `judge.mockValue`, or a pass. `modelCallMode` / `withModelCallMode`, `summarizeLive` and the batch estimate count it like the other judges, and the executor treats it as mock in the demo.
+- A live judge whose call fails, or whose reply has no readable score, leaves the node completed with no score: `scoreError` is set, the console says "Not scored", and the run is not an error. It is never turned into a fail. A judge that cannot be called as set up (`ScoreSetupError`: malformed model, unknown provider, missing key) fails the node, and so do a rule that is not valid, no rules and no rubric. A cancelled run is neither.
+- The executor returns `lastScore` in its data patch. The runner copies it onto that execution's `NodeStats.score`; `lastScores(stats)` gives one score per node (the last pass of a node in a loop).
+- Scores are stored in the `scores` table (`lib/db/scores-repo.ts`), keyed by run, lane, batch row and node. Only single runs save them so far: the store sends `scores` with `POST /api/runs`, and `scoresError` refuses scores on a batch or compare run. Run detail, run export and import carry them, and `listRuns` adds a `ScoreSummary` per run for the History table's Score column (`summaryText`). `components/history/run-scores.tsx` lists them in the drawer.
 
 ### Compare runs in History
 
@@ -151,7 +162,7 @@ app/
 
 components/
   viewport/             # React Flow canvas (drag-and-drop, connections)
-  nodes/                # All 10 node renderers, NodeChrome wrapper
+  nodes/                # All 11 node renderers, NodeChrome wrapper
   palette/              # Left sidebar with draggable node templates
   properties/           # Right sidebar for editing selected node (per-type panels)
   console/              # Execution log panel with auto-scroll
@@ -190,6 +201,7 @@ lib/
     loop-evaluator.ts   # Loop break condition evaluation
     judge.ts            # Shared by both LLM judges: JUDGE_MAX_TOKENS, empty-reply check
     live-summary.ts     # What going live will call and cost
+  score/                # Score node logic: rules, judge prompt and reply reader, formatting, validation (see "Scores")
   providers/            # LLM provider abstractions (OpenAI, Anthropic, Google, Ollama, OpenAI-compatible)
     model-id.ts         # parseModel / formatModel
     model-lookup.ts     # What the registry knows about a model string (key needed, price known, fixed temperature)
@@ -200,7 +212,7 @@ lib/
     default-model.ts    # Which model templates and new agents start with
   settings/             # Endpoint card logic (endpoint-form.ts) and saving (save-endpoints.ts)
   tools/                # Tool dispatch (web-search, http, code-exec, database)
-  db/                   # SQLite via better-sqlite3 (runs-repo, batch-repo, compare-repo, ratings-repo, templates-repo, getDb/migrate)
+  db/                   # SQLite via better-sqlite3 (runs-repo, batch-repo, compare-repo, ratings-repo, scores-repo, templates-repo, getDb/migrate)
   store/
     workflow-store.ts   # Zustand store (primary app state)
     compare-run.ts      # Compare run lifecycle and saving (see "Compare runs in History")
@@ -450,7 +462,7 @@ The application supports multiple LLM providers through a unified abstraction la
 - **Lookup** (`lib/providers/model-lookup.ts`): `needsApiKey`, `findModelConfig`, `hasKnownPrice` and the unknown-provider message, all from the registry. Whether a model is priced is `hasKnownPrice`, not whether it is listed
 - **Registry** (`lib/providers/registry.ts`): Centralized provider lookup by name. Endpoints are added and removed at run time (`registerProvider` / `unregisterProvider`)
 - **Pricing** (`lib/providers/pricing.ts`): The built-in models and their prices
-- **LLM judges** (`lib/execution/judge.ts`): both judges ask for up to `JUDGE_MAX_TOKENS`, since a thinking model spends from the same limit; a live reply with no text fails the node with `The judge model returned no text.` A judge whose provider does not exist, or needs a key and has none, fails the node too. A loop judge's call that fails for another reason is logged and the loop goes on
+- **LLM judges** (`lib/execution/judge.ts`): the router's and the loop's judges ask for up to `JUDGE_MAX_TOKENS`, since a thinking model spends from the same limit; a live reply with no text fails the node with `The judge model returned no text.` A judge whose provider does not exist, or needs a key and has none, fails the node too. A loop judge's call that fails for another reason is logged and the loop goes on. A Score node's judge is described under "Scores"
 
 ### Supported Providers
 1. **OpenAI** (4 models): gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna (default)
@@ -477,7 +489,7 @@ One model per hosted provider is marked `isDefault` in `lib/providers/pricing.ts
 - **Live Mode**: Calls actual LLM APIs, supports streaming, tracks costs
 - Templates always load in mock mode. The Mock / Live switch next to Run sets every agent and LLM judge at once (`setAgentsMode` in the store; `withModelCallMode` / `modelCallMode` say what on a node calls a model)
 - Going live goes through `requestLive` in the store, which opens `LiveConfirmDialog` (models, prices, missing keys; content from `summarizeLive` in `lib/execution/live-summary.ts`) unless the user dismissed it for good.
-- An LLM judge has a mode too: `judgeMode` on a router, `breakCondition.mode` on a loop. In mock it makes no model call (the router takes `mockRoute`, default the first route; the loop never breaks). Unset means live, so a workflow saved before the field existed behaves as it did
+- An LLM judge has a mode too: `judgeMode` on a router, `breakCondition.mode` on a loop, `judge.mode` on a Score node (where unset means mock). In mock it makes no model call (the router takes `mockRoute`, default the first route; the loop never breaks). Unset means live, so a workflow saved before the field existed behaves as it did
 
 ### Adding a New Provider
 1. Create provider class implementing the `ModelProvider` interface in `lib/providers/your-provider.ts`

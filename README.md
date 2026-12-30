@@ -12,7 +12,8 @@ This is a personal project. Apart from the mock-mode demo, it runs on your own m
 
 ## What it does
 
-- **Ten node types.** Prompt, Document, Chunker, Agent, Tool, Router, Loop, Memory, Human Review and Result.
+- **Eleven node types.** Prompt, Document, Chunker, Agent, Tool, Score, Router, Loop, Memory, Human Review and Result.
+- **Scoring.** A Score node grades an output by rules (contains, regex, valid JSON, length) or by an LLM judge with a rubric, and the score is saved with the run.
 - **Any model.** Type any model ID, or add OpenAI-compatible endpoints such as OpenRouter, LM Studio or vLLM.
 - **Parallel runs.** Nodes that do not depend on each other run at the same time. Routers pick a branch and loops repeat a section.
 - **Compare Mode.** Run one workflow against up to four models and read the outputs side by side, with a word or sentence diff when there are two. A finished compare run is saved to History, where you can rate each model's output and mark the one you prefer. History counts those wins per model over time.

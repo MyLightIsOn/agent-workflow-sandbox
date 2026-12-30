@@ -34,7 +34,7 @@ export const scoreExecutor: NodeExecutor = {
       const shown = score.scale === '1-5'
         ? `${formatScore(score)} (${score.passed ? 'pass' : 'fail'})`
         : formatScore(score);
-      context.emitter.emit({ type: 'log:append', message: `📏 ${name}: ${shown} — ${score.reason}${logSuffix}` });
+      context.emitter.emit({ type: 'log:append', message: `📏 ${name}: ${shown}${score.reason ? `. ${score.reason}` : ''}${logSuffix}` });
       // Both fields every time: this run's result replaces the last one's
       return output({ lastScore: score, scoreError: undefined, ...(tokenData ? { tokenData } : {}) });
     };

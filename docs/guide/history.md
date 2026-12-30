@@ -11,7 +11,7 @@ Runs are saved automatically. A [batch run](batch-runs.md) is one entry that ope
 - Totals: number of runs, success rate, total cost, average duration
 - Charts of cost over time, status breakdown and most-used models
 - [Wins per model](#wins-per-model), once two different models have been compared
-- A table of runs with search by name and a status filter. A batch run has a `batch` badge next to its name and a compare run a `compare` badge
+- A table of runs with search by name and a status filter. A batch run has a `batch` badge next to its name and a compare run a `compare` badge. The **Score** column shows what the run's [Score nodes](nodes.md#score) gave
 
 ![The History page with totals, three charts, the wins per model chart and table, and the table of runs, where three runs have a compare badge and one a batch badge](images/history.png)
 
@@ -20,6 +20,16 @@ A run is `completed`, `error` (a node failed, even if it was skipped) or `cancel
 **View** opens a run's details: its node outputs, the workflow JSON, a rating bar (thumbs, 1–5 stars, a note, CSV download), **Export JSON**, and **Restore Workflow**, which puts the run's workflow back on the canvas. **Import Run** loads a run exported from another machine. A compare run's details are [laid out by lane](#compare-runs).
 
 ![The details of one run: summary, rating bar, Export JSON, Restore Workflow and node outputs](images/history-detail.png)
+
+## Scores
+
+A single run with [Score nodes](nodes.md#score) is saved with their scores.
+
+In the table, the **Score** column shows `Pass`, `Fail` or a number such as `4 / 5` when the run has one score, and a count such as `3 of 4 passed` when it has several. `mock` after it means a mock judge gave at least one of them, so no model graded that text. The column is empty for a run with no Score node, and a node that was [not scored](nodes.md#score) is not counted.
+
+A run's details list each score under **Scores**, with pass or fail, the reason, and the judge's model (or `rules`). Scores are part of **Export JSON** and come back with **Import Run**.
+
+Scores are saved for single runs only so far. A batch or compare run still runs its Score nodes, but their scores are not kept.
 
 ## Compare runs
 

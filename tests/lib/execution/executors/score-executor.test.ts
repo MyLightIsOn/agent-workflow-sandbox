@@ -86,7 +86,7 @@ describe('score-executor: rules', () => {
     });
     expect(patch.scoreError).toBeUndefined();
     expect('scoreError' in patch).toBe(true);
-    expect(logs).toEqual(['📏 Tone: Pass — The rule passed']);
+    expect(logs).toEqual(['📏 Tone: Pass. The rule passed']);
   });
 
   it('scores a fail without failing the node', async () => {
@@ -94,7 +94,7 @@ describe('score-executor: rules', () => {
 
     expect(result.output).toBe('A refund is due');
     expect(patch.lastScore).toMatchObject({ value: 0, passed: false, reason: 'Does not contain "apology"' });
-    expect(logs).toEqual(['📏 Tone: Fail — Does not contain "apology"']);
+    expect(logs).toEqual(['📏 Tone: Fail. Does not contain "apology"']);
     expect(modelCalls).toEqual([]);
   });
 
@@ -126,7 +126,7 @@ describe('score-executor: mock judge', () => {
       reason: 'Mock judge: no model was called', model: 'scorefake/judge', mock: true,
     });
     expect(patch.tokenData).toBeUndefined();
-    expect(logs).toEqual(['📏 Tone: Pass — Mock judge: no model was called [MOCK judge: no model call]']);
+    expect(logs).toEqual(['📏 Tone: Pass. Mock judge: no model was called [MOCK judge: no model call]']);
     expect(modelCalls).toHaveLength(1);
     expect(modelCalls[0]).toMatchObject({ nodeId: 's1', kind: 'score-judge', mode: 'mock', model: 'scorefake/judge' });
   });
@@ -139,7 +139,7 @@ describe('score-executor: mock judge', () => {
   it('gives the score chosen for mock runs', async () => {
     const { patch, logs } = await run(judge({ mode: 'mock', mockValue: 2 }));
     expect(patch.lastScore).toMatchObject({ value: 2, passed: false, mock: true });
-    expect(logs[0]).toBe('📏 Tone: 2 / 5 (fail) — Mock judge: no model was called [MOCK judge: no model call]');
+    expect(logs[0]).toBe('📏 Tone: 2 / 5 (fail). Mock judge: no model was called [MOCK judge: no model call]');
   });
 
   it('is what a judge with no mode set is', async () => {
@@ -166,12 +166,18 @@ describe('score-executor: live judge', () => {
       reason: 'Clear.', model: 'scorefake/judge',
     });
     expect(patch.tokenData).toEqual({ s1: { promptTokens: 10, completionTokens: 5, costUsd: 0.5 } });
-    expect(logs).toEqual(['📏 Tone: 4 / 5 (pass) — Clear.\n💰 Judge Cost: $0.500000 | Tokens: 15']);
+    expect(logs).toEqual(['📏 Tone: 4 / 5 (pass). Clear.\n💰 Judge Cost: $0.500000 | Tokens: 15']);
     expect(modelCalls).toHaveLength(1);
     expect(modelCalls[0]).toMatchObject({
       kind: 'score-judge', mode: 'live', temperature: 0, maxTokens: SCORE_JUDGE_MAX_TOKENS,
     });
     expect(modelCalls[0].messages).toEqual(calls[0].messages);
+  });
+
+  it('logs a score that came with no reason without a dangling full stop', async () => {
+    reply = '{"score":4}';
+    const { logs } = await run(judge());
+    expect(logs[0].split('\n')[0]).toBe('📏 Tone: 4 / 5 (pass)');
   });
 
   it('fails a score below the pass mark', async () => {
