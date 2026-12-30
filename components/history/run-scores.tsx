@@ -1,9 +1,9 @@
 import React from 'react';
 import { formatScore } from '@/lib/score/format';
-import type { StoredScore } from '@/types/score';
+import type { Score } from '@/types/score';
 
-/** What the Score nodes of a single run gave: the score, pass or fail, and the reason */
-export function RunScores({ scores }: { scores: StoredScore[] }) {
+/** What the Score nodes of a run, a lane or a batch row gave: the score, pass or fail, and the reason */
+export function RunScores({ scores }: { scores: Score[] }) {
   if (scores.length === 0) return null;
   return (
     <div>
