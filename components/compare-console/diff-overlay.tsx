@@ -3,7 +3,7 @@
 import React from 'react'
 import { wordDiff } from '@/lib/diff/word-diff'
 import { sentenceDiff } from '@/lib/diff/sentence-diff'
-import type { DiffToken } from '@/lib/diff/word-diff'
+import { renderTokens } from '@/components/diff-tokens'
 
 export type DiffMode = 'word' | 'sentence'
 
@@ -15,16 +15,6 @@ interface DiffOverlayProps {
   rightOutput: string
   /** When true, swap which side is treated as baseline */
   flipped: boolean
-}
-
-function renderTokens(tokens: DiffToken[], highlight: 'purple' | 'blue'): React.ReactNode {
-  return tokens.map((t, i) => {
-    if (t.type === 'equal') return <span key={i}>{t.text}</span>
-    const cls = highlight === 'purple'
-      ? 'bg-primary/20 text-primary rounded px-0.5'
-      : 'bg-info/15 text-info rounded px-0.5'
-    return <span key={i} className={cls}>{t.text}</span>
-  })
 }
 
 export function DiffOverlay({ mode, leftOutput, rightOutput, flipped }: DiffOverlayProps) {
