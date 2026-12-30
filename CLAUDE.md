@@ -108,6 +108,7 @@ The rules for one area are in a `CLAUDE.md` in its directory. Claude Code loads 
 - A model string is `provider/model-id`. Split it with `parseModel` (`lib/providers/model-id.ts`), never `split('/')`: an ID may contain slashes. Whether a provider needs a key is `needsApiKey` and whether a model has a price is `hasKnownPrice` (`lib/providers/model-lookup.ts`); never check a provider's name
 - An executor passes `context.signal` to a provider call, reports the call with `recordModelCall` (in mock mode too), and writes a streamed line with `log:append` and then `log:update` by id, never "the last line": nodes in a wave run concurrently
 - Agents and LLM judges each have a mock or live mode. Templates load in mock, and going live goes through `requestLive` in the store
+- An agent's saved prompt versions are settings in its node data (`promptVersions`, `promptVersion`), never run state. Read them with `readVersions` and `versionState` (`lib/prompt-versions/versions.ts`): a file may hold anything, and the label on the panel and in History must come from the same function
 - Update nodes with a functional update (`setNodes(nodes => nodes.map(...))`), so a run's concurrent updates are not lost
 - A new API route, or a new way to call a model or reach the server, has to respect the demo build (see "Demo build")
 
@@ -142,6 +143,8 @@ components/
   workflow-history.tsx  # Starts the undo history from the editor and listens for the shortcuts; renders nothing
   settings/             # Settings modal: API keys, OpenAI-compatible endpoints, default model
   model-picker.tsx      # Model field with suggestions; any ID can be typed (agent, judges, Compare, endpoint cards)
+  prompt-versions/      # The version line under an agent's Prompt field and the version dialog (list, diff, restore)
+  diff-tokens.tsx       # Renders one side of a word diff (compare console, version dialog)
   error-dialog.tsx      # Error recovery dialog (Retry, Skip, Abort)
   observability-panel/  # Collapsible stats panel (per-node latency, tokens, cost)
   annotation-bar/       # Rating bar (👍/👎, stars, notes) + CSV export, shown in the History drawer (one per lane for a compare run)
@@ -160,6 +163,7 @@ lib/
   tools/                # Tool dispatch (web-search, http, code-exec, database)
   db/                   # SQLite via better-sqlite3 (runs-repo, batch-repo, compare-repo, ratings-repo, scores-repo, templates-repo, getDb/migrate)
   store/                # Zustand store, compare run lifecycle, autosave, undo and redo (lib/store/CLAUDE.md)
+  prompt-versions/      # Saved versions of an agent's prompt: state and label, save and restore, dialog entries, what a run used
   diff/
     word-diff.ts        # LCS-based word-level diff
     sentence-diff.ts    # LCS-based sentence-level diff

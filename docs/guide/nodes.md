@@ -25,7 +25,7 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 | Mock responses | Mock mode only, optional. What the agent replies instead of the stock reply (which only says that no model was called). The built-in templates come with replies for every agent. Put a line with only `---` between replies to give a different one on each call in a run (each pass of a loop); the last one repeats. |
 | Streaming | When enabled, tokens appear in the console one by one as they arrive |
 | System prompt | Optional. The agent's role and standing instructions, sent as the system message. Leave empty to send none. |
-| Prompt | Instructions for the model. Combined with any upstream context. |
+| Prompt | Instructions for the model. Combined with any upstream context. The line under the field saves the wording as a version: see [Prompt versions](#prompt-versions). |
 | Temperature | 0–2. 0 = deterministic, 2 = highly creative. Default: 0.7 |
 | Max Tokens | Maximum response length, under **Advanced Settings**. Range 1–100,000. Empty by default, which sends no limit: Anthropic models then stop at 4096 tokens, and other providers use their own limit. |
 | Read Keys | Comma-separated memory keys to read before execution (see [Memory](#memory)) |
@@ -34,6 +34,30 @@ The Agent node runs an LLM call. It receives text from all connected upstream no
 **Model input.** After a run, select an agent to see a **Model input** section at the bottom of its properties: the exact messages the model was given (system prompt, memory, context and prompt, in the order sent) with the model, temperature and max tokens. There is one entry per call, so an agent in a loop has one per pass. It works in mock mode too, where it shows what would have been sent. A router or loop with a live LLM judge shows its judge calls the same way. The section covers the latest run on the canvas and is not saved.
 
 ![Agent properties after a run, showing Read Keys, Write Key and the Model input section with the message that would be sent](images/agent-properties.png)
+
+### Prompt versions
+
+Editing a prompt overwrites it. To keep a wording, press **Save version** under the Prompt field, type a note if you want one, and press Enter. The versions are numbered v1, v2, v3 and each holds the prompt and the system prompt together.
+
+The line under the field says which version the fields hold:
+
+| Label | Meaning |
+|---|---|
+| No saved versions | Nothing has been saved for this agent yet |
+| `v3` | The prompt and system prompt are exactly version 3 |
+| `v3, edited` | They started as version 3 and have been changed since. Typing the text back makes it `v3` again |
+| Not saved as a version | The agent has versions, but the fields are not based on one (a workflow file edited by hand, for example) |
+
+**History** opens the list of versions, newest first, with the time and note of each. Select one to read it. **Compare with** sets it against any other version, or against the unsaved text in the fields, and marks the words that differ; it starts on the version before the one selected. **Restore** puts the selected version back into the fields. Nothing is lost by restoring: Undo brings back what was there.
+
+![The prompt version dialog with three versions, a note on two of them, and the words that changed between v2 and v3 marked](images/prompt-versions.png)
+
+Good to know:
+
+- A saved version cannot be changed or deleted. Undo right after saving removes it.
+- Versions belong to the agent and travel with the workflow: they are kept when the page is reloaded and in exported files, templates and workflows restored from History.
+- Each run in [History](history.md#prompt-versions) records the version every agent used.
+- A version cannot be restored while a run is going.
 
 ### Choosing a model
 

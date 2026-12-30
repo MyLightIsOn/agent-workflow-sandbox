@@ -27,6 +27,12 @@ A run with [Score nodes](nodes.md#score) is saved with their scores.
 
 In the table, the **Score** column shows `Pass`, `Fail` or a number such as `4 / 5` when the run has one score, and a count such as `3 of 4 passed` when it has several. A batch is counted over all its rows and a compare run over all its lanes. `mock` after it means a mock judge gave at least one of them, so no model graded that text. The column is empty for a run with no Score node, and a node that was [not scored](nodes.md#score) is not counted.
 
+### Prompt versions
+
+The details of a single run or a batch list, under **Prompt versions**, the [version](nodes.md#prompt-versions) each agent's prompt was at: `Summarizer · v3`. `v3, edited` means the run used changes to version 3 that were not saved as a version; the exact text is in the run's workflow JSON. An agent with no saved versions is not listed, and neither are runs from before versions existed. A prompt changed while a run is going does not change what the run records, unless an agent failed and was retried with the new text.
+
+**Restore Workflow** brings the agents back with all their versions.
+
 The details of a single run list each score under **Scores**, with pass or fail, the reason, and the judge's model (or `rules`). A [batch](batch-runs.md#scores) has a column for each Score node in its table of rows, and the reason is in the row's details. A compare run lists each lane's scores in that lane, above its output.
 
 Scores are part of **Export JSON** and come back with **Import Run**.

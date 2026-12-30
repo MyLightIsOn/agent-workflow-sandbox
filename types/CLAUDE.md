@@ -4,7 +4,7 @@ Each node type has its own data structure here, and the other files hold what is
 - `types/prompt.ts` - PromptData (name, text)
 - `types/document.ts` - DocumentData (name, content, fileName, fileType, fileSize)
 - `types/chunker.ts` - ChunkerData (name, strategy, chunkSize, overlap)
-- `types/agent.ts` - AgentData (name, model, prompt, systemPrompt, mode, mockResponses, streaming, temperature, maxTokens)
+- `types/agent.ts` - AgentData (name, model, prompt, systemPrompt, mode, mockResponses, streaming, temperature, maxTokens, and the saved prompt versions: `promptVersions`, oldest first, and `promptVersion`, the number the fields were last saved as or restored from), PromptVersion (id, number, prompt, systemPrompt, savedAt, note)
 - `types/tool.ts` - ToolData (name, kind, config)
 - `types/router.ts` - RouterData (name, strategy, routes, executionState)
 - `types/loop.ts` - LoopData (name, maxIterations, breakCondition, executionState)
