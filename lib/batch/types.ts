@@ -1,3 +1,5 @@
+import type { Score } from '@/types/score'
+
 export interface Dataset { columns: string[]; rows: string[][] }
 export interface ColumnMapping { column: string; index: number; nodeId: string }
 export interface ResultColumn { nodeId: string; name: string }
@@ -13,6 +15,8 @@ export interface RowResult {
   results: Record<string, string>
   /** Every node that completed; a loop body keeps its last pass */
   outputs: NodeOutput[]
+  /** What the row's Score nodes gave, one per node. Stored in the `scores` table, not with the row */
+  scores?: Score[]
   error?: string
   latencyMs: number
   promptTokens: number

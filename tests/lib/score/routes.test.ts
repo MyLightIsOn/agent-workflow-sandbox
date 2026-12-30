@@ -72,10 +72,10 @@ describe('saving a run with scores', () => {
     expect(scoreRows()).toBe(0)
   })
 
-  it('refuses scores on a batch for now', async () => {
+  it('refuses scores at the top of a batch: they come with its rows', async () => {
     const response = await create('s', [rules], { batch: { columns: ['Q'], resultColumns: [] } })
     expect(response.status).toBe(400)
-    expect(await response.json()).toEqual({ error: 'Scores are not saved for batch or compare runs yet' })
+    expect(await response.json()).toEqual({ error: 'Invalid scores' })
     expect(getRunById(db, 's')).toBeFalsy()
   })
 

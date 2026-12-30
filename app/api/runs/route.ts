@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
   }
   // A single run's scores belong to no lane and no batch row
   const scores: StoredScore[] = (body.scores ?? []).map((score) => ({ ...score, lane: -1, row: -1 }));
-  const scoreError = scoresError(scores, { batch: body.batch !== undefined, compare: body.compare !== undefined });
+  const scoreError = scoresError(scores, { lanes: body.compare ? [] : null, rows: body.batch ? [] : null });
   if (scoreError) {
     return NextResponse.json({ error: scoreError }, { status: 400 });
   }

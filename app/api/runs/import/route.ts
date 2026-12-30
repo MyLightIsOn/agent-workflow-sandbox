@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
   const scores: unknown = payload.scores ?? [];
   if (
     !isStoredScores(scores)
-    || scoresError(scores, { batch: payload.batch !== undefined, compare: payload.compare !== undefined })
+    || scoresError(scores, { lanes: payload.compare ? [] : null, rows: payload.batch ? [] : null })
   ) {
     return NextResponse.json({ error: 'Invalid scores in the export' }, { status: 400 });
   }
