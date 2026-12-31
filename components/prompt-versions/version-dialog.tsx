@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { renderTokens } from '@/components/diff-tokens'
+import { TextBlock } from './text-block'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { CURRENT, defaultCompareKey, diffEntries, resolvePick, versionEntries } from '@/lib/prompt-versions/entries'
 import { restoreVersion } from '@/lib/prompt-versions/versions'
@@ -14,36 +14,6 @@ import type { AgentData } from '@/types/agent'
 
 function savedAtLabel(savedAt: number): string {
   return new Date(savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
-
-/** One text, or the two sides of its diff */
-function TextBlock({ title, plain, sides }: {
-  title: string
-  plain: string
-  sides: { left: DiffToken[]; right: DiffToken[]; leftLabel: string; rightLabel: string } | null
-}) {
-  const body = 'whitespace-pre-wrap break-words font-mono text-xs text-foreground/90'
-  return (
-    <div>
-      <div className="eyebrow mb-1.5">{title}</div>
-      {sides ? (
-        <div className="grid grid-cols-2 gap-3">
-          {([['left', 'purple'], ['right', 'blue']] as const).map(([side, colour]) => (
-            <div key={side} className="rounded-md border border-border bg-card p-2.5">
-              <div className="mb-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                {side === 'left' ? sides.leftLabel : sides.rightLabel}
-              </div>
-              <div className={body}>{renderTokens(sides[side], colour)}</div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className={`rounded-md border border-border bg-card p-2.5 ${body}`}>
-          {plain || <span className="text-muted-foreground">(empty)</span>}
-        </div>
-      )}
-    </div>
-  )
 }
 
 /** The saved versions of one agent's prompt: read one, set two against each other, run two side by side, put one back */
