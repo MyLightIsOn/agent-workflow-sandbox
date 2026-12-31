@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { NodeShapeSvg, RunningStripesDefs, SHAPE_ICON_SHIFT, SHAPE_SIZE } from '@/components/nodes/node-shape'
+import { NodeShapeSvg, SHAPE_ICON_SHIFT, SHAPE_SIZE } from '@/components/nodes/node-shape'
 import { getNodeVisual } from '@/lib/node-types/visuals'
 import {
   HERO_CYCLES,
@@ -58,9 +58,6 @@ const PATHS = Object.fromEntries(HERO_EDGES.map((edge) => [edge.id, edgePath(edg
  * the canvas's own node shapes and run states. It is decoration: the whole
  * thing is one image to a screen reader. It stops while off screen or in a
  * hidden tab, and shows a finished run when motion is reduced.
- *
- * It also renders the stripe patterns for running nodes, which the node
- * gallery further down the page uses too.
  */
 export function HeroFlow() {
   const [clock, setClock] = useState(HERO_START)
@@ -103,7 +100,6 @@ export function HeroFlow() {
       role="img"
       aria-label="A workflow running in the editor: a brief goes to two agents in parallel, a writer drafts a post, a router decides whether it ships or goes to a human editor, and the console shows each reply as it streams."
     >
-      <RunningStripesDefs />
       <div className="about-window__bar" aria-hidden>
         <span className="text-[12.5px] font-medium text-foreground/90">Launch post</span>
         <span className="about-status" data-status={status}>

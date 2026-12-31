@@ -164,8 +164,8 @@ export default function AboutPage() {
               <span className="text-primary">Colour only reports state.</span>
             </h2>
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-              Nodes on the canvas are monochrome, so a running workflow reads at a glance: purple stripes
-              for an agent that is thinking, yellow for anything else at work, green when it is done.
+              Nodes on the canvas are monochrome, so a running workflow reads at a glance: purple dashes
+              circling an agent that is thinking, yellow for anything else at work, green when it is done.
             </p>
           </Reveal>
           <Reveal className="mt-10">

@@ -81,7 +81,7 @@ The system has 11 node types (see `lib/node-types/built-in/`):
 - **Human Review**: Pauses execution for manual approval — single or multi-reviewer, approve/reject or edit-and-approve modes
 - **Result**: Terminal node that displays final workflow output
 
-All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling. On the canvas these are a neutral outline, a striped one (purple for an agent, yellow for any other node), a green one and a red one.
+All node types include an `executionState` field ('idle' | 'executing' | 'completed' | 'error') and optional `executionError` for error handling. On the canvas these are a neutral outline, dashes that travel around it (purple for an agent, yellow for any other node), a green one and a red one.
 
 ### State
 
