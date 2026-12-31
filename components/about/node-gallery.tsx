@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { NodeShapeSvg, SHAPE_ICON_SHIFT } from '@/components/nodes/node-shape'
+import { NodeShapeSvg, SHAPE_ICON_SHIFT, SHAPE_SIZE } from '@/components/nodes/node-shape'
 import { NODE_GROUPS, NODE_VISUALS } from '@/lib/node-types/visuals'
 
 /*
@@ -9,6 +9,9 @@ import { NODE_GROUPS, NODE_VISUALS } from '@/lib/node-types/visuals'
  * The switch puts every node in one run state, to show that colour only
  * reports state.
  */
+
+/** Shapes differ in height; each tile gives its shape this much room so the shapes and their names line up */
+const TALLEST_SHAPE = Math.max(...Object.values(SHAPE_SIZE).map((size) => size.h))
 
 const STATES = [
   { value: 'idle', label: 'Idle' },
@@ -46,12 +49,14 @@ export function NodeGallery() {
                   const Icon = visual.icon
                   return (
                     <div key={type} className="about-glyph-tile min-w-[86px]" title={visual.description}>
-                      <div className="node-glyph" data-state={state}>
-                        <NodeShapeSvg
-                          shape={visual.shape}
-                          running={state === 'executing' ? (type === 'agent' ? 'agent' : 'other') : false}
-                        />
-                        <Icon className="node-glyph__icon" style={{ marginLeft: SHAPE_ICON_SHIFT[visual.shape] }} />
+                      <div className="flex items-center justify-center" style={{ height: TALLEST_SHAPE }}>
+                        <div className="node-glyph" data-state={state}>
+                          <NodeShapeSvg
+                            shape={visual.shape}
+                            running={state === 'executing' ? (type === 'agent' ? 'agent' : 'other') : false}
+                          />
+                          <Icon className="node-glyph__icon" style={{ marginLeft: SHAPE_ICON_SHIFT[visual.shape] }} />
+                        </div>
                       </div>
                       <span className="text-center text-[12px] leading-tight text-foreground/85">{visual.label}</span>
                     </div>
