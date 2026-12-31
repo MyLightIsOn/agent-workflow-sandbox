@@ -23,10 +23,10 @@ interface VersionBarProps {
 export function VersionBar(props: VersionBarProps) {
   // A half-typed note or an open dialog belongs to one agent
   const selectedId = useWorkflowStore((s) => s.selectedId)
-  return <Bar key={selectedId} {...props} />
+  return <Bar key={selectedId} agentId={selectedId ?? ''} {...props} />
 }
 
-function Bar({ data, onChange }: VersionBarProps) {
+function Bar({ data, onChange, agentId }: VersionBarProps & { agentId: string }) {
   const [naming, setNaming] = useState(false)
   const [note, setNote] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -72,6 +72,7 @@ function Bar({ data, onChange }: VersionBarProps) {
         <VersionDialog
           open
           onClose={() => setHistoryOpen(false)}
+          agentId={agentId}
           agentName={data.name || 'Agent'}
           data={data}
           onChange={onChange}

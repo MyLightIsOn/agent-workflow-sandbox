@@ -18,6 +18,18 @@ export function laneMode(lane: { mode?: unknown; live?: unknown }): LaneMode {
   return lane.live === true ? 'live' : 'mock'
 }
 
+const isPositiveInteger = (v: unknown) => Number.isInteger(v) && (v as number) > 0
+const textOrAbsent = (v: unknown) => v === undefined || isString(v)
+
+/** What a lane of a version compare ran */
+function isLaneVersion(v: unknown): boolean {
+  return isObject(v)
+    && hasStrings(v, ['agentId', 'agentName', 'prompt'])
+    && (v.number === undefined || isPositiveInteger(v.number))
+    && textOrAbsent(v.versionId) && textOrAbsent(v.systemPrompt)
+    && typeof v.edited === 'boolean'
+}
+
 /** Takes a lane with `mode`, or with the older `live`, which `getLanes` turns into a mode */
 function isCompareLane(v: unknown): v is CompareLane {
   return isObject(v)
@@ -31,6 +43,7 @@ function isCompareLane(v: unknown): v is CompareLane {
     && Number.isInteger(v.agentCount) && (v.agentCount as number) >= 0
     && isListOf(v.outputs, (o) => hasStrings(o, ['nodeId', 'nodeName', 'nodeType', 'output']))
     && isOwnScores(v.scores)
+    && (v.version === undefined || isLaneVersion(v.version))
 }
 
 /** Lanes are numbered 0 to n-1, in any order, and at most one is preferred */

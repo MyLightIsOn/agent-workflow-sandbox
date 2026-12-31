@@ -18,7 +18,7 @@ import { importJSON } from "@/lib/importJSON";
 import { stripRunState } from "@/lib/parseWorkflow";
 import { CompareConsole } from '@/components/compare-console';
 import { ObservabilityPanel } from '@/components/observability-panel';
-import { useWorkflowStore } from "@/lib/store/workflow-store";
+import { compareColumns, useWorkflowStore } from "@/lib/store/workflow-store";
 import { cancelCompareRun, pauseCompareRun, resumeCompareRun, startCompareRun } from "@/lib/store/compare-run";
 import { WorkflowHistory } from "@/components/workflow-history";
 
@@ -35,6 +35,8 @@ export default function App() {
     setCompareLogs,
     compareMode,
     compareProviders,
+    versionCompare,
+    versionRun,
     compareLogs,
     runStats,
     statsOpen,
@@ -132,6 +134,9 @@ export default function App() {
     cancel();
   };
 
+  // The models, or two versions of one agent's prompt
+  const columns = compareColumns({ nodes, versionCompare, versionRun, compareMode, compareProviders });
+
   return (
     // Fills the viewport below the nav bar (h-12): toolbar, then palette | canvas |
     // properties, then the run output docked at the bottom.
@@ -166,9 +171,9 @@ export default function App() {
           {compareMode ? (
             <div className="h-60 overflow-hidden">
               <CompareConsole
-                providers={compareProviders}
+                providers={columns}
                 logs={compareLogs}
-                onClear={() => setCompareLogs(compareProviders.map(() => []))}
+                onClear={() => setCompareLogs(columns.map(() => []))}
               />
             </div>
           ) : (

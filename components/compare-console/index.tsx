@@ -3,10 +3,11 @@
 import React, { useState } from 'react'
 import { ConsoleColumn } from './column'
 import { DiffOverlay, type DiffMode } from './diff-overlay'
-import type { CompareProvider } from '@/lib/execution/compare-runner'
+import type { CompareColumn } from '@/lib/store/workflow-store'
 
 interface CompareConsoleProps {
-  providers: CompareProvider[]
+  /** The models, or the two versions of one agent's prompt */
+  providers: CompareColumn[]
   logs: string[][]
   onClear: () => void
 }
@@ -93,6 +94,7 @@ export function CompareConsole({ providers, logs, onClear }: CompareConsoleProps
               displayName={p.displayName}
               logs={logs[i] ?? []}
               isLocked={p.isLocked}
+              detail={p.detail}
             />
           ))}
         </div>

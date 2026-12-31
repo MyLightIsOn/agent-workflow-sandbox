@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { AnnotationBar } from '@/components/annotation-bar';
 import { DownloadRatingsButton } from '@/components/annotation-bar/download-ratings-button';
 import { DiffOverlay, type DiffMode } from '@/components/compare-console/diff-overlay';
+import { LanePromptDiff } from '@/components/history/lane-prompt-diff';
 import { RunScores } from '@/components/history/run-scores';
 import { laneText, otherOutputs, resultNodes } from '@/lib/compare/lane-output';
 import { formatCost } from '@/lib/format-cost';
@@ -74,6 +75,7 @@ export function CompareLanes({ runId, lanes, ratings, onPreferredChange }: Compa
 
   return (
     <div>
+      <LanePromptDiff lanes={lanes} />
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div className="eyebrow">Lanes ({lanes.length})</div>
         <DownloadRatingsButton />

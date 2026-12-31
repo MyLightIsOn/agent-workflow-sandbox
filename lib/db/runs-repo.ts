@@ -171,9 +171,18 @@ export function getRunTrend(
   `).all(limit);
 }
 
-/** A compare run ran its lanes' models, not the ones in its saved workflow */
+/** A compare of models ran its lanes' models, not the ones in its saved workflow. A compare of prompt versions ran the workflow's own, once per lane */
 export function getModelUsage(db: Database.Database): ModelUsageRow[] {
   return db.prepare<[], ModelUsageRow>(`
+    -- A compare of two versions of one agent's prompt, as the History drawer reads it (laneVersions)
+    WITH version_runs AS (
+      SELECT run_id, COUNT(*) AS lanes
+      FROM compare_lanes
+      GROUP BY run_id
+      HAVING COUNT(*) = 2
+        AND COUNT(json_extract(data, '$.version.agentId')) = 2
+        AND MIN(json_extract(data, '$.version.agentId')) = MAX(json_extract(data, '$.version.agentId'))
+    )
     SELECT model, SUM(count) AS count
     FROM (
       SELECT
@@ -187,6 +196,18 @@ export function getModelUsage(db: Database.Database): ModelUsageRow[] {
       UNION ALL
       SELECT model, SUM(json_extract(data, '$.agentCount')) AS count
       FROM compare_lanes
+      WHERE run_id NOT IN (SELECT run_id FROM version_runs)
+      GROUP BY model
+      UNION ALL
+      -- A lane that ran a version of a prompt overrode no model: each agent's own, once per lane
+      SELECT
+        json_extract(value, '$.data.model') AS model,
+        SUM(version_lanes.lanes) AS count
+      FROM runs
+      JOIN version_runs AS version_lanes ON version_lanes.run_id = runs.id,
+      json_each(json_extract(runs.workflow, '$.nodes'))
+      WHERE json_extract(value, '$.type') = 'agent'
+        AND json_extract(value, '$.data.model') IS NOT NULL
       GROUP BY model
     )
     GROUP BY model

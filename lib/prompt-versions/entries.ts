@@ -74,14 +74,16 @@ export function resolvePick(
   return { selected, compared: compareKey === selected.key ? undefined : find(compareKey) }
 }
 
+type PromptSide = Pick<VersionEntry, 'prompt' | 'systemPrompt'>
+
 export interface PromptDiff {
   prompt: WordDiffResult
   /** Null when neither side has a system prompt */
   systemPrompt: WordDiffResult | null
 }
 
-/** `from` is the left side and `to` the right */
-export function diffEntries(from: VersionEntry, to: VersionEntry): PromptDiff {
+/** `from` is the left side and `to` the right. A system prompt is '' when there is none */
+export function diffEntries(from: PromptSide, to: PromptSide): PromptDiff {
   return {
     prompt: wordDiff(from.prompt, to.prompt),
     systemPrompt: from.systemPrompt || to.systemPrompt ? wordDiff(from.systemPrompt, to.systemPrompt) : null,

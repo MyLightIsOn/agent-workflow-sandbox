@@ -48,7 +48,7 @@ The line under the field says which version the fields hold:
 | `v3, edited` | They started as version 3 and have been changed since. Typing the text back makes it `v3` again |
 | Not saved as a version | The agent has versions, but the fields are not based on one (a workflow file edited by hand, for example) |
 
-**History** opens the list of versions, newest first, with the time and note of each. Select one to read it. **Compare with** sets it against any other version, or against the unsaved text in the fields, and marks the words that differ; it starts on the version before the one selected, and for unsaved text on the version it was edited from. **Restore** puts the selected version back into the fields. Nothing is lost by restoring: Undo brings back what was there.
+**History** opens the list of versions, newest first, with the time and note of each. Select one to read it. **Compare with** sets it against any other version, or against the unsaved text in the fields, and marks the words that differ; it starts on the version before the one selected, and for unsaved text on the version it was edited from. **Restore** puts the selected version back into the fields. Nothing is lost by restoring: Undo brings back what was there. **Run side by side** runs the workflow once with the selected entry and once with the one under **Compare with**, on the Compare screen: see [comparing two versions of a prompt](compare.md#comparing-two-versions-of-a-prompt).
 
 ![The prompt version dialog with three versions, a note on two of them, and the words that changed between v2 and v3 marked](images/prompt-versions.png)
 
@@ -57,7 +57,7 @@ Good to know:
 - A saved version cannot be changed or deleted. Undo right after saving removes it.
 - Versions belong to the agent and travel with the workflow: they are kept when the page is reloaded and in exported files, templates and workflows restored from History.
 - A single run or a batch in [History](history.md#prompt-versions) lists the version each agent used.
-- A version cannot be restored while a run is going: a single run, a compare run or a batch.
+- A version cannot be restored, and two cannot be run side by side, while a run is going: a single run, a compare run or a batch.
 
 ### Choosing a model
 

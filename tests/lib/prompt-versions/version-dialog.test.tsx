@@ -1,6 +1,6 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VersionDialog } from '@/components/prompt-versions/version-dialog'
 import { Dialog } from '@/components/ui/dialog'
 import { runInFlight } from '@/lib/store/selectors'
@@ -11,7 +11,7 @@ const versions = [
   { id: 'b', number: 2, prompt: 'five bullet points', savedAt: 2 },
 ]
 const render = (data: AgentData) =>
-  renderToStaticMarkup(<VersionDialog open onClose={() => {}} agentName="Summariser" data={data} onChange={() => {}} />)
+  renderToStaticMarkup(<VersionDialog open onClose={() => {}} agentId="a" agentName="Summariser" data={data} onChange={() => {}} />)
 const restoreButton = (html: string) => html.match(/<button[^>]*>Restore[^<]*<\/button>/)?.[0] ?? ''
 
 describe('prompt version dialog', () => {
@@ -37,6 +37,29 @@ describe('prompt version dialog', () => {
 
   it('renders nothing to read when there are no versions', () => {
     expect(render({ prompt: 'a' })).not.toContain('Restore')
+  })
+})
+
+describe('running two versions side by side from the dialog', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+  const sideBySide = (html: string) => html.match(/<button[^>]*>Run side by side<\/button>/)?.[0] ?? ''
+
+  it('offers the selected entry against the one it is compared with', () => {
+    const button = sideBySide(render({ prompt: 'five bullet points', promptVersions: versions, promptVersion: 2 }))
+    expect(button).not.toBe('')
+    expect(button).not.toContain(' disabled=""')
+  })
+
+  it('is off when there is nothing to compare with', () => {
+    const button = sideBySide(render({ prompt: 'three bullet points', promptVersions: versions.slice(0, 1), promptVersion: 1 }))
+    expect(button).toContain(' disabled=""')
+  })
+
+  it('is not in the demo', () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO', '1')
+    const html = render({ prompt: 'five bullet points', promptVersions: versions, promptVersion: 2 })
+    expect(html).not.toContain('Run side by side')
+    expect(html).toContain('Restore v2')
   })
 })
 

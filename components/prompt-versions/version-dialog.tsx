@@ -1,10 +1,13 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { renderTokens } from '@/components/diff-tokens'
+import { TextBlock } from './text-block'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { CURRENT, defaultCompareKey, diffEntries, resolvePick, versionEntries } from '@/lib/prompt-versions/entries'
 import { restoreVersion } from '@/lib/prompt-versions/versions'
+import { isDemo } from '@/lib/demo'
+import { sideBySidePair } from '@/lib/prompt-versions/compare-pair'
+import { startVersionCompareRun } from '@/lib/store/compare-run'
 import { runInFlight } from '@/lib/store/selectors'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
 import type { DiffToken } from '@/lib/diff/word-diff'
@@ -14,40 +17,12 @@ function savedAtLabel(savedAt: number): string {
   return new Date(savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
-/** One text, or the two sides of its diff */
-function TextBlock({ title, plain, sides }: {
-  title: string
-  plain: string
-  sides: { left: DiffToken[]; right: DiffToken[]; leftLabel: string; rightLabel: string } | null
-}) {
-  const body = 'whitespace-pre-wrap break-words font-mono text-xs text-foreground/90'
-  return (
-    <div>
-      <div className="eyebrow mb-1.5">{title}</div>
-      {sides ? (
-        <div className="grid grid-cols-2 gap-3">
-          {([['left', 'purple'], ['right', 'blue']] as const).map(([side, colour]) => (
-            <div key={side} className="rounded-md border border-border bg-card p-2.5">
-              <div className="mb-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                {side === 'left' ? sides.leftLabel : sides.rightLabel}
-              </div>
-              <div className={body}>{renderTokens(sides[side], colour)}</div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className={`rounded-md border border-border bg-card p-2.5 ${body}`}>
-          {plain || <span className="text-muted-foreground">(empty)</span>}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** The saved versions of one agent's prompt: read one, set two against each other, put one back */
-export function VersionDialog({ open, onClose, agentName, data, onChange }: {
+/** The saved versions of one agent's prompt: read one, set two against each other, run two side by side, put one back */
+export function VersionDialog({ open, onClose, agentId, agentName, data, onChange }: {
   open: boolean
   onClose: () => void
+  /** The node, for running two of its versions side by side */
+  agentId: string
   agentName: string
   data: AgentData
   onChange: (patch: Partial<AgentData>) => void
@@ -71,6 +46,12 @@ export function VersionDialog({ open, onClose, agentName, data, onChange }: {
   const restore = () => {
     const patch = restoreVersion(data, selected.key)
     if (patch) onChange(patch)
+  }
+  const pair = sideBySidePair(agentId, compared, selected)
+  const runSideBySide = () => {
+    if (!pair) return
+    void startVersionCompareRun(pair)
+    onClose()
   }
 
   return (
@@ -132,7 +113,22 @@ export function VersionDialog({ open, onClose, agentName, data, onChange }: {
             </div>
 
             <div className="flex items-center justify-end gap-3">
-              {running && <span className="text-[11px] text-muted-foreground">A version cannot be restored during a run.</span>}
+              {running && <span className="text-[11px] text-muted-foreground">A version cannot be restored or run during a run.</span>}
+              {!isDemo() && (
+                <button
+                  type="button"
+                  disabled={running || !pair}
+                  onClick={runSideBySide}
+                  title={!compared
+                    ? 'Pick an entry under "Compare with" first'
+                    : pair
+                      ? `Run the workflow once with ${compared.label} and once with ${selected.label}, side by side on the Compare screen`
+                      : `${compared.label} and ${selected.label} have the same text, so there is nothing to compare`}
+                  className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                >
+                  Run side by side
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!canRestore}
