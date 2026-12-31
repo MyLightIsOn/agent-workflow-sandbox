@@ -126,4 +126,15 @@ describe('buildCompareSave', () => {
   it('gives a lane with no score no scores', () => {
     expect(build().compare.lanes[0]).not.toHaveProperty('scores')
   })
+
+  it('puts on each lane the version it ran', () => {
+    const version = (number: number, prompt: string) => ({ agentId: 'a', agentName: 'a', number, versionId: `id${number}`, edited: false, prompt })
+    const versions = [version(1, 'three points'), { ...version(2, 'five points'), versionId: undefined, edited: true, systemPrompt: 'Be brief.' }]
+    const { compare } = build({ versions })
+    expect(compare.lanes.map((l) => l.version)).toEqual(versions)
+  })
+
+  it('gives a model lane no version', () => {
+    expect(build().compare.lanes[0]).not.toHaveProperty('version')
+  })
 })

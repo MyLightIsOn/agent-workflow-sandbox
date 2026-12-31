@@ -6,7 +6,7 @@ import { stripRunState } from '@/lib/parseWorkflow'
 import { lastScores } from '@/lib/score/from-stats'
 import { hasFailedNodes, modelCallMode } from '@/lib/store/workflow-store'
 import type { RunStats, TypedNode } from '@/types'
-import type { CompareLane, LaneMode } from '@/types/compare-run'
+import type { CompareLane, LaneMode, LaneVersion } from '@/types/compare-run'
 import type { CreateRunBody } from '@/types/run'
 
 /** Message of the first node whose last attempt failed: one that succeeded on a later pass did not fail */
@@ -15,7 +15,7 @@ function firstFailure(stats: RunStats): string | undefined {
   return [...last.values()].find((node) => node.status === 'error')?.errorMessage
 }
 
-export function buildCompareSave({ id, name, startedAt, nodes, edges, providers, lanes: runs }: {
+export function buildCompareSave({ id, name, startedAt, nodes, edges, providers, lanes: runs, versions }: {
   id: string
   name: string
   startedAt: number
@@ -25,6 +25,8 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
   providers: CompareProvider[]
   /** One per provider, in the same order */
   lanes: LaneRun[]
+  /** For a version compare: what each lane ran, in the same order */
+  versions?: LaneVersion[]
 }): CreateRunBody & { compare: { lanes: CompareLane[] } } {
   const agents = nodes.filter((node) => node.type === 'agent')
   // Agents and LLM judges. A judge keeps its own model in every lane, but it is still a model call
@@ -49,6 +51,7 @@ export function buildCompareSave({ id, name, startedAt, nodes, edges, providers,
     outputs,
     // What the lane's Score nodes gave. A judge keeps its own model in every lane
     ...(scores.length > 0 ? { scores } : {}),
+    ...(versions?.[index] ? { version: versions[index] } : {}),
   }})
 
   return {

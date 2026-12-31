@@ -27,6 +27,26 @@ describe('isCompareLanes', () => {
     expect(isCompareLanes([lane(0, { scores: [score, score] } as never)])).toBe(false)
   })
 
+  const version = { agentId: 'a', agentName: 'Summariser', number: 2, versionId: 'x', edited: false, prompt: 'five points', systemPrompt: 'Be brief.' }
+
+  it('takes lanes that ran a version, saved or not', () => {
+    const unsaved = { agentId: 'a', agentName: 'Summariser', edited: true, prompt: '' }
+    expect(isCompareLanes([lane(0, { version }), lane(1, { version: unsaved })])).toBe(true)
+  })
+
+  it.each([
+    ['not an object', 'v2'],
+    ['no agent', { ...version, agentId: undefined }],
+    ['an agent id that is not text', { ...version, agentId: 1 }],
+    ['no prompt', { ...version, prompt: undefined }],
+    ['a number that is not a whole number above 0', { ...version, number: 0 }],
+    ['a version id that is not text', { ...version, versionId: 7 }],
+    ['a system prompt that is not text', { ...version, systemPrompt: {} }],
+    ['no edited flag', { ...version, edited: undefined }],
+  ])('refuses a lane whose version has %s', (_case, bad) => {
+    expect(isCompareLanes([lane(0, { version: bad }), lane(1)])).toBe(false)
+  })
+
   it('takes a two-lane list', () => {
     expect(isCompareLanes(two)).toBe(true)
   })

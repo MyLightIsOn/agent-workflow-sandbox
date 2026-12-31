@@ -4,6 +4,7 @@ import type { TypedNode } from '@/types';
 import { isDemo } from '@/lib/demo';
 import { saveRating, fetchAllRatings } from '@/lib/annotation/api';
 import { useWorkflowStore, initialWorkflowState, modelCallMode, setLiveWarningDismissed } from '@/lib/store/workflow-store';
+import { startVersionCompareRun } from '@/lib/store/compare-run';
 import { getApiKey } from '@/lib/storage/api-keys';
 import { braveSearchTool } from '@/lib/tools/web-search/brave';
 import { getDb } from '@/lib/db/index';
@@ -141,6 +142,21 @@ describe('the demo: no live model calls', () => {
     getStore().setCompareMode(true);
     expect(getStore().settingsOpen).toBe(false);
     expect(getStore().compareMode).toBe(false);
+  });
+
+  it('does not compare two versions of a prompt', async () => {
+    const versions = [{ id: 'one', number: 1, prompt: 'a', savedAt: 1 }, { id: 'two', number: 2, prompt: 'b', savedAt: 2 }];
+    useWorkflowStore.setState({ nodes: [node('agent', 'agent', { mode: 'mock', prompt: 'b', promptVersions: versions, promptVersion: 2 })] });
+    const pair = { agentId: 'agent', sides: ['one', 'two'] as [string, string] };
+
+    getStore().setVersionCompare(pair);
+    expect(getStore().versionCompare).toBeNull();
+    expect(getStore().compareMode).toBe(false);
+
+    await startVersionCompareRun(pair);
+    expect(getStore().versionCompare).toBeNull();
+    expect(getStore().executionStatus).toBe('idle');
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('answers a web search with sample results, without the server', async () => {

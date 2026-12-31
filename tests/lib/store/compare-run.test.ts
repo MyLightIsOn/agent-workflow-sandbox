@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isCompareLanes } from '@/lib/compare/validate'
-import { cancelCompareRun, pauseCompareRun, resumeCompareRun, startCompareRun } from '@/lib/store/compare-run'
-import { initialWorkflowState, useWorkflowStore } from '@/lib/store/workflow-store'
+import { cancelCompareRun, pauseCompareRun, resumeCompareRun, startCompareRun, startVersionCompareRun } from '@/lib/store/compare-run'
+import { CURRENT } from '@/lib/prompt-versions/versions'
+import { activeVersionCompare, compareColumns, initialWorkflowState, useWorkflowStore } from '@/lib/store/workflow-store'
 import { BUILT_IN_TEMPLATES } from '@/lib/templates/built-in'
 
 // Drives a compare run as the editor's Run, Pause, Resume and Cancel buttons do
@@ -230,3 +231,145 @@ describe('compare run', () => {
     await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(expect.stringContaining('[auto-save]'), expect.any(Error)))
   })
 })
+
+describe('version compare', () => {
+  const versions = [
+    { id: 'one', number: 1, prompt: 'three points', savedAt: 1 },
+    { id: 'two', number: 2, prompt: 'five points', systemPrompt: 'Be brief.', savedAt: 2 },
+  ]
+  const threeModels = [...initialWorkflowState.compareProviders, { model: 'google/x', displayName: 'X', isLocked: false }]
+  let agentId = ''
+
+  /** The template with two saved versions on its first agent, the fields holding `prompt`, and three models listed */
+  const setUp = (prompt = 'five points', systemPrompt: string | null = 'Be brief.') => {
+    const { nodes, edges } = template()
+    agentId = nodes.find((n) => n.type === 'agent')!.id
+    useWorkflowStore.setState({
+      ...initialWorkflowState, edges, workflowName: 'W',
+      nodes: nodes.map((n) => (n.id === agentId
+        ? { ...n, data: { ...n.data, name: 'Summariser', model: 'google/own', prompt, systemPrompt: systemPrompt ?? undefined, promptVersions: versions, promptVersion: 2 } }
+        : n)) as typeof nodes,
+      compareProviders: threeModels, compareLogs: [[], [], []],
+    })
+  }
+  const pair = (sides: [string, string] = ['one', 'two']) => ({ agentId, sides })
+
+  it('switches to Compare with two columns named by version, and keeps the model list', () => {
+    setUp()
+    store().setVersionCompare(pair())
+
+    expect(store().compareMode).toBe(true)
+    expect(store().compareLogs).toEqual([[], []])
+    expect(store().compareProviders).toBe(threeModels)
+    expect(compareColumns(store())).toEqual([
+      { model: 'google/own', displayName: 'v1', isLocked: false, detail: 'Summariser' },
+      { model: 'google/own', displayName: 'v2', isLocked: false, detail: 'Summariser' },
+    ])
+    expect(activeVersionCompare(store())?.sides.map((side) => side.label)).toEqual(['v1', 'v2'])
+  })
+
+  it('gives the model list its columns back when it ends', () => {
+    setUp()
+    store().setVersionCompare(pair())
+    store().setVersionCompare(null)
+
+    expect(store().compareMode).toBe(true)
+    expect(store().compareLogs).toEqual([[], [], []])
+    expect(compareColumns(store())).toEqual(threeModels)
+  })
+
+  it.each([
+    ['leaving Compare', () => store().setCompareMode(false)],
+    ['replacing the workflow', () => store().replaceWorkflow({ nodes: [], edges: [] })],
+  ])('ends on %s', (_case, leave) => {
+    setUp()
+    store().setVersionCompare(pair())
+    leave()
+    expect(store().versionCompare).toBeNull()
+    expect(store().compareLogs).toEqual([[], [], []])
+  })
+
+  it('runs two lanes that differ only in the version, and saves which each ran', async () => {
+    setUp()
+    await startVersionCompareRun(pair())
+
+    expect(requests).toHaveLength(1)
+    const { body } = requests[0]
+    const { lanes } = body.compare
+    expect(isCompareLanes(lanes)).toBe(true)
+    expect(lanes.map((l: { model: string; displayName: string }) => [l.model, l.displayName])).toEqual([['google/own', 'v1'], ['google/own', 'v2']])
+    expect(lanes.map((l: { version: unknown }) => l.version)).toEqual([
+      { agentId, agentName: 'Summariser', number: 1, versionId: 'one', edited: false, prompt: 'three points' },
+      { agentId, agentName: 'Summariser', number: 2, versionId: 'two', edited: false, prompt: 'five points', systemPrompt: 'Be brief.' },
+    ])
+    expect(lanes.every((l: { outputs: unknown[]; status: string }) => l.outputs.length > 0 && l.status === 'completed')).toBe(true)
+    // The canvas as it was, not either lane's graph
+    const saved = body.workflow.nodes.find((n: { id: string }) => n.id === agentId).data
+    expect(saved).toMatchObject({ prompt: 'five points', promptVersion: 2 })
+    expect(store().runStats?.map((s) => s.provider)).toEqual(['v1', 'v2'])
+    expect(store().versionCompare).toEqual(pair())
+    expect(store().executionStatus).toBe('idle')
+  })
+
+  it('runs the unsaved text in the fields against a version, again and again', async () => {
+    setUp('seven points', null)
+    await startVersionCompareRun(pair(['two', CURRENT]))
+    store().setNodes((nodes) => nodes.map((n) => (n.id === agentId ? { ...n, data: { ...n.data, prompt: 'nine points' } } : n)) as typeof nodes)
+    await startCompareRun()
+
+    expect(requests.map((r) => r.body.compare.lanes[1].version)).toEqual([
+      { agentId, agentName: 'Summariser', number: 2, edited: true, prompt: 'seven points' },
+      { agentId, agentName: 'Summariser', number: 2, edited: true, prompt: 'nine points' },
+    ])
+    expect(requests[1].body.compare.lanes[1].displayName).toBe('v2, edited')
+  })
+
+  it('ends, and runs nothing, when the pair is gone at the next run', async () => {
+    setUp('seven points', null)
+    await startVersionCompareRun(pair(['two', CURRENT]))
+    // The edit is typed back: both sides would be version 2
+    store().setNodes((nodes) => nodes.map((n) => (n.id === agentId ? { ...n, data: { ...n.data, prompt: 'five points', systemPrompt: 'Be brief.' } } : n)) as typeof nodes)
+    expect(activeVersionCompare(store())).toBeNull()
+    expect(compareColumns(store())).toEqual(threeModels)
+
+    await startCompareRun()
+
+    expect(requests).toHaveLength(1)
+    expect(store().versionCompare).toBeNull()
+    expect(store().executionStatus).toBe('idle')
+    expect(store().compareLogs).toHaveLength(3)
+    expect(store().compareLogs.every((column) => column.length === 1 && column[0].includes('version compare ended'))).toBe(true)
+  })
+
+  it('does not start from a pair that does not stand', async () => {
+    setUp()
+    await startVersionCompareRun(pair(['one', 'gone']))
+    expect(requests).toEqual([])
+    expect(store().versionCompare).toBeNull()
+    expect(store().compareMode).toBe(false)
+  })
+
+  it('does not start during a run or a batch', async () => {
+    setUp()
+    useWorkflowStore.setState({ batchActive: true })
+    await startVersionCompareRun(pair())
+    expect(store().versionCompare).toBeNull()
+
+    useWorkflowStore.setState({ batchActive: false })
+    const running = store().run()
+    await startVersionCompareRun(pair())
+    expect(store().versionCompare).toBeNull()
+    await running
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body).not.toHaveProperty('compare')
+  })
+
+  it('leaves a model compare as it was', async () => {
+    setUp()
+    useWorkflowStore.setState({ compareMode: true })
+    await startCompareRun()
+    expect(requests[0].body.compare.lanes.map((l: { model: string }) => l.model)).toEqual(threeModels.map((p) => p.model))
+    expect(requests[0].body.compare.lanes.some((l: object) => 'version' in l)).toBe(false)
+  })
+})
+

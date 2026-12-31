@@ -9,6 +9,7 @@ import type { ExecutionStatus, RunOptions, ExecutionEngine } from '@/lib/executi
 import { runParallel } from '@/lib/execution/parallel-runner';
 import { ExecutionEventEmitter, createLogReducer } from '@/lib/execution/events';
 import type { CompareProvider } from '@/lib/execution/compare-runner';
+import { resolvePair, type ResolvedPair, type VersionPair } from '@/lib/prompt-versions/compare-pair';
 import type { LoopData } from '@/types';
 import type { MemoryManager } from '@/lib/execution/memory-manager';
 import type { AuditLog } from '@/lib/execution/audit-log';
@@ -36,6 +37,11 @@ interface WorkflowState {
   compareMode: boolean;
   compareProviders: CompareProvider[];
   compareLogs: string[][];
+  /**
+   * Compare runs two versions of one agent's prompt, not the models in `compareProviders`.
+   * References, read when a run starts: see `activeVersionCompare`
+   */
+  versionCompare: VersionPair | null;
   runStats: RunStats[] | null;
   statsOpen: boolean;
   /** Render markdown in model output in the console (off: exact text) */
@@ -77,6 +83,8 @@ interface WorkflowState {
           { nodeId: string; nodeName: string; message: string } | null)
   ) => void;
   setCompareMode: (mode: boolean) => void;
+  /** A pair switches Compare on and to two columns; null gives the model list its columns back. Refused in the demo */
+  setVersionCompare: (pair: VersionPair | null) => void;
   setCompareProviders: (providers: CompareProvider[]) => void;
   setCompareLogs: (updater: string[][] | ((prev: string[][]) => string[][])) => void;
   setRunStats: (stats: RunStats[] | null) => void;
@@ -136,6 +144,7 @@ export const initialWorkflowState = {
     { model: 'anthropic/claude-sonnet-4-6', displayName: 'Claude Sonnet 4.6', isLocked: false },
   ] as CompareProvider[],
   compareLogs: [[], []] as string[][],
+  versionCompare: null as VersionPair | null,
   runStats: null as RunStats[] | null,
   statsOpen: false,
   consoleMarkdown: true,
@@ -305,6 +314,28 @@ export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
   return null;
 }
 
+/**
+ * The version compare as the nodes have it now, or null: there is none, or its pair no longer stands
+ * (see `resolvePair`), in which case Compare shows and would run the model list
+ */
+export function activeVersionCompare(
+  s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'compareMode'>,
+): ResolvedPair | null {
+  return s.compareMode ? resolvePair(s.nodes, s.versionCompare) : null;
+}
+
+/** A column of the Compare screen. `detail` is the agent whose versions are compared */
+export type CompareColumn = CompareProvider & { detail?: string };
+
+/** What the columns of the Compare screen are: the two versions, or the models */
+export function compareColumns(
+  s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'compareMode' | 'compareProviders'>,
+): CompareColumn[] {
+  const pair = activeVersionCompare(s);
+  if (!pair) return s.compareProviders;
+  return pair.sides.map(side => ({ model: pair.model, displayName: side.label, isLocked: false, detail: pair.agentName }));
+}
+
 /** Every agent and LLM judge set to mock; nodes that call no model, or are mock already, are left as they are */
 const allMock = (nodes: TypedNode[]): TypedNode[] =>
   nodes.map(n => (modelCallMode(n) === 'live' ? withModelCallMode(n, 'mock') : n));
@@ -347,7 +378,18 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   setCurrentError: (error) => set(state => ({
     currentError: typeof error === 'function' ? error(state.currentError) : error,
   })),
-  setCompareMode: (mode) => set({ compareMode: mode && !isDemo() }),
+  setCompareMode: (mode) => {
+    if (!mode) get().setVersionCompare(null);
+    set({ compareMode: mode && !isDemo() });
+  },
+  setVersionCompare: (pair) => {
+    if (pair) {
+      if (isDemo()) return;
+      set({ versionCompare: pair, compareMode: true, compareLogs: [[], []] });
+    } else if (get().versionCompare) {
+      set(state => ({ versionCompare: null, compareLogs: state.compareProviders.map(() => []) }));
+    }
+  },
   setCompareProviders: (providers) => set({ compareProviders: providers }),
   setCompareLogs: (updater) => set(state => ({
     compareLogs: typeof updater === 'function' ? updater(state.compareLogs) : updater,
@@ -408,7 +450,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       selectedId: null,
       executionStatus: 'idle',
       logs: [],
-      compareLogs: state.compareLogs.map(() => []),
+      // A version compare belongs to an agent of the workflow that is going away
+      versionCompare: null,
+      compareLogs: (state.versionCompare ? state.compareProviders : state.compareLogs).map(() => []),
       runStats: null,
       runMemory: null,
       runAuditLog: null,
