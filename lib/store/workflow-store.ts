@@ -1,4 +1,5 @@
 'use client';
+import { promptFieldsByNode, promptFieldsOf, withPromptsAsRun } from '@/lib/prompt-versions/ran-with';
 import { create } from 'zustand';
 import { isDemo } from '@/lib/demo';
 import type { Edge } from '@xyflow/react';
@@ -526,13 +527,23 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
 
     activeRun = { control: executionControl, detach: () => { unsubOutputs(); unsubError(); cleanup(); } };
 
+    // The prompt each agent runs with: an edit made during the run is not what the run used
+    const startNodes = get().nodes;
+    const ranWith = promptFieldsByNode(startNodes);
+
     const engine: ExecutionEngine = {
       emitter,
       control: executionControl,
       errorRecovery: errorRecoveryAction,
       reviewDecision,
       onStart: ({ memory, auditLog }) => set({ runMemory: memory, runAuditLog: auditLog }),
-      getNode: (nodeId) => get().nodes.find(n => n.id === nodeId),
+      // Asked for when a failed node is retried: what it holds now is what runs next
+      getNode: (nodeId) => {
+        const fresh = get().nodes.find(n => n.id === nodeId);
+        const fields = fresh && promptFieldsOf(fresh);
+        if (fields) ranWith.set(nodeId, fields);
+        return fresh;
+      },
     };
 
     const startedAt = Date.now();
@@ -544,7 +555,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     let scores: Score[] = [];
 
     try {
-      const { stats } = await runParallel(get().nodes, get().edges, engine, options);
+      const { stats } = await runParallel(startNodes, get().edges, engine, options);
       scores = lastScores(stats);
       finalCostUsd = stats.totalCostUsd ?? null;
       waitingMs = stats.waitingMs ?? 0;
@@ -598,7 +609,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
           status: finalStatus,
           total_cost: finalCostUsd,
           node_count: nodes.length,
-          workflow: { nodes, edges },
+          workflow: { nodes: withPromptsAsRun(nodes, ranWith), edges },
           outputs,
           scores,
         }),

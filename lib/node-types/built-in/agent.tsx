@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MaxTokensField } from '@/components/properties/max-tokens-field';
 import { ModelPicker } from '@/components/model-picker';
+import { VersionBar } from '@/components/prompt-versions/version-bar';
 import { AgentNode } from '@/components/nodes/agent-node';
 import type { AgentData } from '@/types/agent';
 import { getDefaultModel } from '@/lib/providers/default-model';
@@ -115,6 +116,7 @@ function AgentPropertiesInner({
           onChange={(e) => onChange({ prompt: e.target.value })}
           placeholder="Enter your prompt here..."
         />
+        <VersionBar data={data} onChange={onChange} />
       </div>
 
       {mode === 'mock' && (

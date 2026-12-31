@@ -570,3 +570,57 @@ describe('undo history and runs', () => {
     }
   });
 });
+
+describe('workflow store: the prompt version a run is saved with', () => {
+  const v = (number: number, prompt: string) => ({ id: `id${number}`, number, prompt, savedAt: number });
+  const savedAgent = () => {
+    const [, init] = vi.mocked(fetch).mock.calls.at(-1)!;
+    const nodes = JSON.parse((init as RequestInit).body as string).workflow.nodes as TypedNode[];
+    return nodes.find(n => n.id === 'agent')!.data as { prompt: string; promptVersion?: number; promptVersions?: unknown[] };
+  };
+  const setAgent = (patch: Record<string, unknown>) =>
+    getStore().setNodes(nodes => nodes.map(n => (n.id === 'agent' ? ({ ...n, data: { ...n.data, ...patch } } as TypedNode) : n)));
+
+  it('saves the prompt a run started with, not an edit made while it ran', async () => {
+    useWorkflowStore.setState({
+      nodes: [
+        node('slow', 'test-slow'),
+        node('agent', 'agent', { prompt: 'first', mode: 'mock', promptVersions: [v(1, 'first')], promptVersion: 1 }),
+        node('result', 'result'),
+      ],
+      edges: [edge('slow', 'agent'), edge('agent', 'result')],
+    });
+
+    const running = getStore().run();
+    await vi.waitFor(() => expect(stateOf('slow')).toBe('executing'));
+    setAgent({ prompt: 'second' });
+    releaseSlowNode();
+    await running;
+
+    expect(stateOf('agent')).toBe('completed');
+    expect(savedAgent()).toMatchObject({ prompt: 'first', promptVersion: 1 });
+    expect((getStore().nodes.find(n => n.id === 'agent')!.data as { prompt: string }).prompt).toBe('second');
+  });
+
+  it('saves the prompt a retried agent ran with', async () => {
+    useWorkflowStore.setState({
+      nodes: [
+        node('prompt', 'prompt', { text: 'hello' }),
+        // Live with a provider nobody registered: the first execution fails
+        node('agent', 'agent', { prompt: 'first', mode: 'live', model: 'no-such-provider/x', promptVersions: [v(1, 'first')], promptVersion: 1 }),
+        node('result', 'result'),
+      ],
+      edges: [edge('prompt', 'agent'), edge('agent', 'result')],
+    });
+
+    const running = getStore().run();
+    await vi.waitFor(() => expect(getStore().currentError).not.toBeNull());
+    setAgent({ prompt: 'fixed', mode: 'mock', promptVersions: [v(1, 'first'), v(2, 'fixed')], promptVersion: 2 });
+    getStore().errorRecoveryAction.current = 'retry';
+    await running;
+
+    expect(stateOf('agent')).toBe('completed');
+    expect(savedAgent()).toMatchObject({ prompt: 'fixed', promptVersion: 2 });
+    expect(savedAgent().promptVersions).toHaveLength(2);
+  });
+});

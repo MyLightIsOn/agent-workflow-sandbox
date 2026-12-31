@@ -31,6 +31,12 @@ The details of a single run list each score under **Scores**, with pass or fail,
 
 Scores are part of **Export JSON** and come back with **Import Run**.
 
+## Prompt versions
+
+The details of a single run or a batch list, under **Prompt versions**, the [version](nodes.md#prompt-versions) each agent's prompt was at: `Summarizer · v3`. `v3, edited` means the run used changes to version 3 that were not saved as a version; the exact text is in the run's workflow JSON. An agent is not listed when it has no saved versions or when its prompt was not based on one, and a run from before versions existed lists none. A compare run does not have this list. A prompt changed while a run is going does not change what the run records, unless an agent failed and was retried with the new text.
+
+**Restore Workflow** brings the agents back with all their versions.
+
 ## Compare runs
 
 A finished [Compare Mode](compare.md) run is saved as one entry with a `compare` badge in the table. **View** shows one column for each lane, in the order of the model pills when the run started:

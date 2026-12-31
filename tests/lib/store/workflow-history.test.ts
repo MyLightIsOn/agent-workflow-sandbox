@@ -8,6 +8,7 @@ import {
   type WorkflowHistory,
 } from '@/lib/store/workflow-history';
 import type { TypedNode } from '@/types';
+import { restoreVersion, saveVersion } from '@/lib/prompt-versions/versions';
 
 const getStore = () => useWorkflowStore.getState();
 
@@ -460,6 +461,34 @@ describe('stop', () => {
     h.stop();
     getStore().setNodes([node('a')]); await tick();
 
+    expect(getStore().canUndo).toBe(false);
+  });
+});
+
+describe('undo and prompt versions', () => {
+  const v1 = { id: 'a', number: 1, prompt: 'first', savedAt: 1 };
+
+  it('saving a version is one step, and undo removes the version', async () => {
+    open([node('agent', 'agent', { prompt: 'second', promptVersions: [v1], promptVersion: 1 })]);
+    getStore().updateNodeData('agent', saveVersion(dataOf('agent'), { id: 'b', now: 2 })!);
+    await tick();
+    expect(dataOf('agent')).toMatchObject({ promptVersion: 2 });
+    expect(dataOf('agent').promptVersions).toHaveLength(2);
+
+    expect(h.undo()).toBe(true);
+    expect(dataOf('agent')).toMatchObject({ prompt: 'second', promptVersions: [v1], promptVersion: 1 });
+    expect(getStore().canUndo).toBe(false);
+  });
+
+  it('restoring a version is one step, and undo brings the unsaved text back', async () => {
+    open([node('agent', 'agent', { prompt: 'unsaved', systemPrompt: 'sys', promptVersions: [v1], promptVersion: 1 })]);
+    getStore().updateNodeData('agent', restoreVersion(dataOf('agent'), 'a')!);
+    await tick();
+    expect(dataOf('agent')).toMatchObject({ prompt: 'first', promptVersion: 1 });
+    expect(dataOf('agent').systemPrompt).toBeUndefined();
+
+    expect(h.undo()).toBe(true);
+    expect(dataOf('agent')).toMatchObject({ prompt: 'unsaved', systemPrompt: 'sys', promptVersion: 1 });
     expect(getStore().canUndo).toBe(false);
   });
 });

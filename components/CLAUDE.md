@@ -41,3 +41,7 @@ setNodes(nodes => nodes.map(n =>
 ));
 ```
 Always use functional updates for React state to ensure latest state is used.
+
+## Prompt versions
+
+`components/prompt-versions/version-bar.tsx` is the line under an agent's Prompt field (label, Save version, History) and `version-dialog.tsx` is the list of versions with the diff and Restore. Both only render what `lib/prompt-versions/` returns and change the node through the panel's `onChange`, so a save or a restore is one undo step. The dialog is mounted only while open, so what was selected is forgotten when it closes. `Dialog` (`ui/dialog.tsx`) carries the class `nokey`, which makes React Flow ignore keys pressed inside any dialog (Backspace would delete the selected node). `components/diff-tokens.tsx` renders one side of a word diff for the dialog and for the compare console's overlay.

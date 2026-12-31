@@ -245,3 +245,22 @@ describe('what Memory and Human Review nodes write as they run', () => {
     expect(dataOf(withRunStateFrom(snapshot, current).nodes[0]).keys).toEqual(['wanted'])
   })
 })
+
+describe('prompt versions travel with the workflow', () => {
+  const versions = [
+    { id: 'a', number: 1, prompt: 'first', savedAt: 1, note: 'first try' },
+    { id: 'b', number: 2, prompt: 'second', systemPrompt: 'Be brief.', savedAt: 2 },
+  ]
+  const agent = { id: 'agent', type: 'agent', position: { x: 0, y: 0 }, data: { name: 'A', prompt: 'second', systemPrompt: 'Be brief.', promptVersions: versions, promptVersion: 2, executionState: 'completed' } } as unknown as TypedNode
+
+  it('keeps them when run state is stripped', () => {
+    const { nodes } = stripRunState({ nodes: [agent], edges: [] })
+    expect(nodes[0].data).toMatchObject({ promptVersions: versions, promptVersion: 2 })
+    expect(nodes[0].data).not.toHaveProperty('executionState')
+  })
+
+  it('keeps them through export and import', () => {
+    const parsed = parseWorkflowJSON(serializeWorkflow({ nodes: [agent], edges: [], name: 'W' }))
+    expect(parsed?.nodes[0].data).toMatchObject({ prompt: 'second', promptVersions: versions, promptVersion: 2 })
+  })
+})
