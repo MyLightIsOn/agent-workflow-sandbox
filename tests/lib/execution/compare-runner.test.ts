@@ -42,6 +42,38 @@ describe('runCompare', () => {
     }
   });
 
+  it("runs each lane's own graph, with each agent's own model", async () => {
+    const graph = (reply: string) => [
+      node('p', 'prompt', { text: 'question' }),
+      node('a', 'agent', { name: 'Writer', mode: 'mock', model: 'google/own-model', prompt: 'answer', mockResponses: [reply] }),
+    ];
+    const providers = [{ ...provider('google/own-model'), displayName: 'v1' }, { ...provider('google/own-model'), displayName: 'v2' }];
+    let logs: string[][] = [[], []];
+    const lanes = await runCompare(
+      providers, graph('never run'), [edge('p', 'a')],
+      (update) => { logs = typeof update === 'function' ? update(logs) : update; },
+      providers.map(() => ({ current: 'running' as const })),
+      [graph('left reply'), graph('right reply')],
+    );
+
+    expect(lanes.map(l => l.outputs.find(o => o.nodeId === 'a')?.output)).toEqual(['left reply', 'right reply']);
+    // Named by what the lane is, so the stats panel can tell them apart
+    expect(lanes.map(l => l.stats.provider)).toEqual(['v1', 'v2']);
+    expect(logs.every(column => column.some(line => line.includes('google/own-model')))).toBe(true);
+  });
+
+  it('overrides the model of every agent in a model lane', async () => {
+    let logs: string[][] = [[]];
+    await runCompare(
+      [provider('openai/gpt-6-luna')],
+      [node('a', 'agent', { mode: 'mock', model: 'google/own-model', prompt: 'answer' })], [],
+      (update) => { logs = typeof update === 'function' ? update(logs) : update; },
+      [{ current: 'running' as const }],
+    );
+    expect(logs[0].some(line => line.includes('openai/gpt-6-luna'))).toBe(true);
+    expect(logs[0].some(line => line.includes('google/own-model'))).toBe(false);
+  });
+
   it('keeps the last output of a node that ran more than once', async () => {
     const [lane] = await run(
       [provider('openai/gpt-6-luna')],

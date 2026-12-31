@@ -66,6 +66,9 @@ function buildCompareEngine(
  * Each provider gets its own log array and emitter. Node visual states are
  * suppressed (no node/edge state listeners registered on the emitter).
  * Returns one `LaneRun` per provider, in order.
+ *
+ * With `laneGraphs`, lane `i` runs `laneGraphs[i]` in place of `nodes` and no model is overridden: every
+ * agent keeps its own. Its stats are named by the lane's display name.
  */
 export async function runCompare(
   providers: CompareProvider[],
@@ -73,6 +76,7 @@ export async function runCompare(
   edges: Edge[],
   setCompareLogs: Dispatch<SetStateAction<string[][]>>,
   executionControls: Array<{ current: ExecutionStatus }>,
+  laneGraphs?: TypedNode[][],
 ): Promise<LaneRun[]> {
   if (executionControls.length < providers.length) {
     throw new Error(
@@ -90,15 +94,17 @@ export async function runCompare(
       // The runner gave up (e.g. a runaway loop) without throwing
       let error: string | undefined;
       engine.emitter.on('execution:error', (e) => { error ??= e.message; });
+      const graph = laneGraphs?.[i];
+      const laneNodes = graph ?? nodes;
       const { stats } = await runParallel(
-        nodes,
+        laneNodes,
         edges,
         engine,
-        { providerOverride: provider.model },
+        graph ? undefined : { providerOverride: provider.model },
       );
       return {
-        stats,
-        outputs: nodes.filter(n => outputs.has(n.id)).map(n => ({
+        stats: graph ? { ...stats, provider: provider.displayName } : stats,
+        outputs: laneNodes.filter(n => outputs.has(n.id)).map(n => ({
           nodeId: n.id,
           nodeName: (n.data as { name?: string }).name ?? n.type ?? n.id,
           nodeType: n.type ?? 'unknown',
@@ -113,7 +119,7 @@ export async function runCompare(
     if (result.status === 'fulfilled') return result.value
     return {
       stats: {
-        provider: providers[i].model,
+        provider: laneGraphs?.[i] ? providers[i].displayName : providers[i].model,
         totalLatencyMs: 0,
         promptTokens: 0,
         completionTokens: 0,
