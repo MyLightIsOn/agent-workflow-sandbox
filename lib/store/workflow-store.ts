@@ -384,7 +384,8 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     currentError: typeof error === 'function' ? error(state.currentError) : error,
   })),
   setCompareMode: (mode) => {
-    if (!mode) get().setVersionCompare(null);
+    // Not during its run: the lanes still streaming are versions, and coming back must not name them after models
+    if (!mode && get().executionStatus === 'idle') get().setVersionCompare(null);
     set({ compareMode: mode && !isDemo() });
   },
   setVersionCompare: (pair) => {

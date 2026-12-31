@@ -289,6 +289,20 @@ describe('version compare', () => {
     expect(store().compareLogs).toEqual([[], [], []])
   })
 
+  it('stays a version compare when Compare is left and entered again during its run', async () => {
+    setUp()
+    const running = startVersionCompareRun(pair())
+    store().setCompareMode(false)
+    store().setCompareMode(true)
+    // The lanes still streaming are versions, not the models listed
+    expect(compareColumns(store()).map((column) => column.displayName)).toEqual(['v1', 'v2'])
+    await running
+    expect(requests[0].body.compare.lanes.map((l: { displayName: string }) => l.displayName)).toEqual(['v1', 'v2'])
+
+    store().setCompareMode(false)
+    expect(store().versionCompare).toBeNull()
+  })
+
   it('runs two lanes that differ only in the version, and saves which each ran', async () => {
     setUp()
     await startVersionCompareRun(pair())

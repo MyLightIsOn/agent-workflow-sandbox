@@ -55,10 +55,10 @@ The summary above the lanes is for the run as a whole: its cost is the lanes' co
 
 ### A compare of two prompt versions
 
-A run that [compared two versions of a prompt](compare.md#comparing-two-versions-of-a-prompt) has the same `compare` badge and the same two columns, with these differences:
+A run that [compared two versions of a prompt](compare.md#comparing-two-versions-of-a-prompt) has the same `compare` badge and one column for each of its two lanes, with these differences:
 
 - Above the lanes, **Versions of** names the agent, and **Prompt diff** shows the two prompts (and system prompts, when either has one) with the words that differ marked. This is the text each lane ran, also when one side was unsaved.
-- Each lane is headed by its version, `v2` or `v2, edited`, with the agent's model under it.
+- Each lane is headed by its version, `v2`, `v2, edited` or `Unsaved`, with the agent's model under it.
 - Ratings, **Preferred** and scores work as for any lane. Both lanes ran the same models, so the run gives nobody a [win](#wins-per-model).
 - **Top models used** counts the models of the workflow's own agents, once for each lane.
 
