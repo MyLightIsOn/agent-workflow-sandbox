@@ -2,7 +2,9 @@ import React from "react";
 import { GripVertical } from "lucide-react";
 import type { NodeData } from "@/types";
 import { getNodeVisual } from "@/lib/node-types/visuals";
-import { NodeShapeSvg } from "@/components/nodes/node-shape";
+import { NodeShapeSvg, SHAPE_ICON_SHIFT } from "@/components/nodes/node-shape";
+
+const PALETTE_SCALE = 0.4;
 
 function PaletteItem({
   type,
@@ -31,8 +33,11 @@ function PaletteItem({
     >
       {/* The same outline the node has on the canvas, in miniature */}
       <span className="palette-shape relative flex h-7 w-9 shrink-0 items-center justify-center text-foreground/80">
-        <NodeShapeSvg shape={visual.shape} scale={0.4} />
-        <Icon className="absolute size-3.5" />
+        <NodeShapeSvg shape={visual.shape} scale={PALETTE_SCALE} />
+        <Icon
+          className="absolute size-3.5"
+          style={{ marginLeft: SHAPE_ICON_SHIFT[visual.shape] * PALETTE_SCALE * 2 }}
+        />
       </span>
       <span className="flex-1 truncate text-[13px] text-foreground/90">{label}</span>
       <GripVertical className="size-3.5 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground/60" />

@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 
 export type NodeGroup = 'Inputs' | 'Processing' | 'Control flow' | 'Output';
-export type NodeShape = 'stadium' | 'square' | 'diamond' | 'circle';
+export type NodeShape = 'pentagon' | 'square' | 'diamond' | 'circle';
 
 /** The canvas tells groups apart by shape and types apart by icon; nodes carry no colour of their own. */
 export const GROUP_SHAPE: Record<NodeGroup, NodeShape> = {
-  Inputs: 'stadium',
+  Inputs: 'pentagon',
   Processing: 'square',
   'Control flow': 'diamond',
   Output: 'circle',

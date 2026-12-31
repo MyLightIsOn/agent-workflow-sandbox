@@ -4,7 +4,7 @@
 
 The **palette** on the left lists all available node types. Drag any node type onto the canvas to create an instance; it lands where you drop it. Nodes can be repositioned by dragging them. **Clear** in the toolbar empties the canvas, and [can be undone](canvas.md#undo-and-redo).
 
-To connect two nodes, drag from the **output handle on a node's right edge** to the **input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
+To connect two nodes, drag from the **output handle on a node's right edge** to the **input handle on another node's left edge**. A visible arrow confirms the connection. Data flows in the direction of the arrow. Prompt and Document nodes start a flow, so they have an output handle only, on the point of their shape. Router nodes have one output per route down their right edge (plus a default route at the bottom); Loop nodes have **continue** on the right and **exit** at the bottom.
 
 To delete a connection, click on the edge arrow and press Backspace or Delete.
 
