@@ -232,6 +232,21 @@ describe('getModelUsage', () => {
     });
   });
 
+  it.each([
+    ['one version lane beside a model lane', [1, null]],
+    ['three version lanes', [1, 2, 3]],
+    ['versions of two agents', [1, 20]],
+  ])('counts lane models when a file holds %s: that is not a compare of two versions', (_case, lanes) => {
+    const agent = (id: string, model: string) => ({ id, type: 'agent', data: { model } });
+    const workflow = JSON.stringify({ nodes: [agent('1', 'openai/gpt-6-luna'), agent('2', 'anthropic/claude-haiku-5-5')], edges: [] });
+    insertRun(db, makeRun({ id: 'odd', workflow }), []);
+    insertLanes(db, 'odd', lanes.map((number, index) => ({
+      ...makeLane(index, 'google/lane-model', 2),
+      ...(number ? { version: { agentId: number >= 20 ? '2' : '1', agentName: 'A', number, versionId: `v${number}`, edited: false, prompt: 'p' } } : {}),
+    })));
+    expect(Object.fromEntries(getModelUsage(db).map((u) => [u.model, u.count]))).toEqual({ 'google/lane-model': 2 * lanes.length });
+  });
+
   it('leaves out a lane model that ran no agent', () => {
     insertRun(db, makeRun({ id: 'compare' }), []);
     insertLanes(db, 'compare', [makeLane(0, 'anthropic/claude-haiku-5-5', 0)]);

@@ -28,8 +28,9 @@ export function ObservabilityPanel({ stats, isOpen, onClose }: ObservabilityPane
         </button>
       </div>
       <div className="flex max-h-44 overflow-auto divide-x divide-border bg-background/50">
-        {stats.map((s) => (
-          <ProviderStats key={s.provider || 'single'} stats={s} showHeader={showHeaders} />
+        {stats.map((s, lane) => (
+          // By position: two lanes can have the same model, or be two versions with one number
+          <ProviderStats key={lane} stats={s} showHeader={showHeaders} />
         ))}
       </div>
     </div>

@@ -36,6 +36,7 @@ export default function App() {
     compareMode,
     compareProviders,
     versionCompare,
+    versionRun,
     compareLogs,
     runStats,
     statsOpen,
@@ -134,7 +135,7 @@ export default function App() {
   };
 
   // The models, or two versions of one agent's prompt
-  const columns = compareColumns({ nodes, versionCompare, compareMode, compareProviders });
+  const columns = compareColumns({ nodes, versionCompare, versionRun, compareMode, compareProviders });
 
   return (
     // Fills the viewport below the nav bar (h-12): toolbar, then palette | canvas |

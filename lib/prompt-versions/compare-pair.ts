@@ -3,7 +3,7 @@
 import type { TypedNode } from '@/types'
 import type { AgentData } from '@/types/agent'
 import type { LaneVersion } from '@/types/compare-run'
-import { CURRENT, readVersions, versionLabel, versionState } from './versions'
+import { CURRENT, readVersions, sameText, versionLabel, versionState } from './versions'
 
 /** Held as references and read when a run starts: `sides` are version ids, or CURRENT for the text in the fields */
 export interface VersionPair {
@@ -24,6 +24,8 @@ export interface ResolvedPair {
   model: string
   /** The agent answers with its canned reply, so both lanes get the same one */
   mock: boolean
+  /** Both sides hold the same text: a run would be the same workflow twice */
+  same: boolean
   sides: [PairSide, PairSide]
 }
 
@@ -68,8 +70,19 @@ export function resolvePair(nodes: TypedNode[], pair: VersionPair | null): Resol
     agentName,
     model: data.model ?? '',
     mock: (data.mode ?? 'mock') === 'mock',
+    same: sameText(left.version, right.version),
     sides: [left, right],
   }
+}
+
+/** The pair "Run side by side" starts from two entries of the version dialog, the one compared with on the left as in the diff. Null when there is nothing to compare */
+export function sideBySidePair(
+  agentId: string,
+  compared: { key: string; prompt: string; systemPrompt: string } | null | undefined,
+  selected: { key: string; prompt: string; systemPrompt: string },
+): VersionPair | null {
+  if (!compared || sameText(compared, selected)) return null
+  return { agentId, sides: [compared.key, selected.key] }
 }
 
 export function pairSentence(pair: ResolvedPair): string {

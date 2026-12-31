@@ -6,8 +6,8 @@ import { VersionCompareBar } from '@/components/toolbar/version-compare-bar'
 import type { ResolvedPair } from '@/lib/prompt-versions/compare-pair'
 
 const side = (label: string) => ({ label, version: { agentId: 'a', agentName: 'Summariser', edited: false, prompt: label } })
-const pair = (mock: boolean): ResolvedPair =>
-  ({ agentId: 'a', agentName: 'Summariser', model: 'openai/x', mock, sides: [side('v1'), side('v2, edited')] })
+const pair = (mock: boolean, same = false): ResolvedPair =>
+  ({ agentId: 'a', agentName: 'Summariser', model: 'openai/x', mock, same, sides: [side('v1'), side('v2, edited')] })
 const render = (mock: boolean, running = false) =>
   renderToStaticMarkup(<VersionCompareBar pair={pair(mock)} running={running} onRunAgain={() => {}} onModels={() => {}} />)
 const button = (html: string, text: string) => html.match(new RegExp(`<button[^>]*>${text}</button>`))?.[0] ?? ''
@@ -30,6 +30,14 @@ describe('version compare bar', () => {
     expect(html).toContain('no longer there')
     expect(html).not.toContain('Run again')
     expect(button(html, 'Compare models')).not.toContain(' disabled=""')
+  })
+
+  it('does not offer to run two sides that hold the same text', () => {
+    const html = renderToStaticMarkup(<VersionCompareBar pair={pair(false, true)} running={false} onRunAgain={() => {}} onModels={() => {}} />)
+    expect(button(html, 'Run again')).toContain(' disabled=""')
+    expect(button(html, 'Compare models')).not.toContain(' disabled=""')
+    expect(html).toContain('Both sides have the same text, so there is nothing to compare.')
+    expect(render(false)).not.toContain('same text')
   })
 
   it('holds both buttons during a run', () => {

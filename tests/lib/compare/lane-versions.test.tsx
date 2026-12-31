@@ -19,6 +19,12 @@ const versionRun = [
 ]
 
 describe('laneVersions', () => {
+  it('names an agent whose saved name is empty', () => {
+    const lanes = [lane(0, 'v1', version('a', { agentName: '' })), lane(1, 'v2', version('b', { agentName: '' }))]
+    expect(laneVersions(lanes)!.agentName).toBe('Agent')
+    expect(renderToStaticMarkup(<LanePromptDiff lanes={lanes} />)).toContain('Versions of Agent')
+  })
+
   it('reads the agent, both sides and their diff from a version compare', () => {
     const found = laneVersions(versionRun)!
     expect(found.agentName).toBe('Summariser')

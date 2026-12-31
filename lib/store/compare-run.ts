@@ -49,6 +49,12 @@ export async function startCompareRun(): Promise<void> {
     ]))
     return
   }
+  if (pair?.same) {
+    store.setCompareLogs((columns) => columns.map((column) => [
+      ...column, 'ℹ️ Nothing was run: both sides have the same text now, so there is nothing to compare.',
+    ]))
+    return
+  }
   const providers = pair
     ? pair.sides.map((side) => ({ model: pair.model, displayName: side.label, isLocked: false }))
     : store.compareProviders
@@ -58,6 +64,7 @@ export async function startCompareRun(): Promise<void> {
   const controls = providers.map((): Control => ({ current: 'running' }))
   const wasCancelled = () => controls.some((control) => control.current === 'cancelled')
   active = controls
+  useWorkflowStore.setState({ versionRun: pair })
   store.setCompareControls([...controls])
   store.setExecutionStatus('running')
   store.setCompareLogs(providers.map(() => []))
@@ -83,15 +90,24 @@ export async function startCompareRun(): Promise<void> {
       active = null
       controls.forEach((control) => { control.current = 'idle' })
       store.setExecutionStatus('idle')
+      versionRunOver()
     }
   }
+}
+
+/** The lanes are named by the nodes again. A version compare whose screen was left during the run ends here, as it would have then */
+function versionRunOver(): void {
+  useWorkflowStore.setState({ versionRun: null })
+  const { compareMode, setVersionCompare } = useWorkflowStore.getState()
+  if (!compareMode) setVersionCompare(null)
 }
 
 /** Switches Compare to two versions of one agent's prompt and runs them. Not in the demo, nor over a run or a batch */
 export async function startVersionCompareRun(pair: VersionPair): Promise<void> {
   const store = useWorkflowStore.getState()
   if (isDemo() || active || store.batchActive || store.executionStatus !== 'idle') return
-  if (!resolvePair(store.nodes, pair)) return
+  const resolved = resolvePair(store.nodes, pair)
+  if (!resolved || resolved.same) return
   store.setVersionCompare(pair)
   await startCompareRun()
 }
@@ -121,6 +137,7 @@ export function cancelCompareRun(): void {
   const { setCompareLogs, setExecutionStatus } = useWorkflowStore.getState()
   setCompareLogs((logs) => logs.map((column) => [...column, '🛑 Execution cancelled.']))
   setExecutionStatus('idle')
+  versionRunOver()
 }
 
 // Another workflow on the canvas: `replaceWorkflow` clears the columns and the status itself

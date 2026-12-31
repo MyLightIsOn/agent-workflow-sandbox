@@ -42,6 +42,8 @@ interface WorkflowState {
    * References, read when a run starts: see `activeVersionCompare`
    */
   versionCompare: VersionPair | null;
+  /** The version compare as its run started, while that run is going: what the lanes on screen are, whatever is edited meanwhile */
+  versionRun: ResolvedPair | null;
   runStats: RunStats[] | null;
   statsOpen: boolean;
   /** Render markdown in model output in the console (off: exact text) */
@@ -145,6 +147,7 @@ export const initialWorkflowState = {
   ] as CompareProvider[],
   compareLogs: [[], []] as string[][],
   versionCompare: null as VersionPair | null,
+  versionRun: null as ResolvedPair | null,
   runStats: null as RunStats[] | null,
   statsOpen: false,
   consoleMarkdown: true,
@@ -317,12 +320,14 @@ export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
 /**
  * The version compare as the nodes have it now, or null: there is none, or its pair no longer stands
  * (see `resolvePair`). A pair that does not stand is not ended until the next run starts, so that an
- * edit typed back and forth does not end it; until then nothing is named after a version or a model
+ * edit typed back and forth does not end it; until then nothing is named after a version or a model.
+ * During its run it is the pair that is running
  */
 export function activeVersionCompare(
-  s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'compareMode'>,
+  s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'versionRun' | 'compareMode'>,
 ): ResolvedPair | null {
-  return s.compareMode ? resolvePair(s.nodes, s.versionCompare) : null;
+  if (!s.compareMode) return null;
+  return s.versionRun ?? resolvePair(s.nodes, s.versionCompare);
 }
 
 /** A column of the Compare screen. `detail` is the agent whose versions are compared */
@@ -330,7 +335,7 @@ export type CompareColumn = CompareProvider & { detail?: string };
 
 /** What the columns of the Compare screen are: the two versions, or the models. Two plain lanes while a version compare's pair is gone */
 export function compareColumns(
-  s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'compareMode' | 'compareProviders'>,
+  s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'versionRun' | 'compareMode' | 'compareProviders'>,
 ): CompareColumn[] {
   const pair = activeVersionCompare(s);
   if (!pair) {
@@ -393,7 +398,8 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       if (isDemo()) return;
       set({ versionCompare: pair, compareMode: true, compareLogs: [[], []] });
     } else if (get().versionCompare) {
-      set(state => ({ versionCompare: null, compareLogs: state.compareProviders.map(() => []) }));
+      // Its stats go with it: they are titled by version, and nothing on screen is one any more
+      set(state => ({ versionCompare: null, compareLogs: state.compareProviders.map(() => []), runStats: null }));
     }
   },
   setCompareProviders: (providers) => set({ compareProviders: providers }),
@@ -458,6 +464,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
       logs: [],
       // A version compare belongs to an agent of the workflow that is going away
       versionCompare: null,
+      versionRun: null,
       compareLogs: (state.versionCompare ? state.compareProviders : state.compareLogs).map(() => []),
       runStats: null,
       runMemory: null,

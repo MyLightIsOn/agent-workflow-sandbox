@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@
 import { CURRENT, defaultCompareKey, diffEntries, resolvePick, versionEntries } from '@/lib/prompt-versions/entries'
 import { restoreVersion } from '@/lib/prompt-versions/versions'
 import { isDemo } from '@/lib/demo'
+import { sideBySidePair } from '@/lib/prompt-versions/compare-pair'
 import { startVersionCompareRun } from '@/lib/store/compare-run'
 import { runInFlight } from '@/lib/store/selectors'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
@@ -46,10 +47,10 @@ export function VersionDialog({ open, onClose, agentId, agentName, data, onChang
     const patch = restoreVersion(data, selected.key)
     if (patch) onChange(patch)
   }
-  // The entry it is compared with on the left, as in the diff
+  const pair = sideBySidePair(agentId, compared, selected)
   const runSideBySide = () => {
-    if (!compared) return
-    void startVersionCompareRun({ agentId, sides: [compared.key, selected.key] })
+    if (!pair) return
+    void startVersionCompareRun(pair)
     onClose()
   }
 
@@ -116,11 +117,13 @@ export function VersionDialog({ open, onClose, agentId, agentName, data, onChang
               {!isDemo() && (
                 <button
                   type="button"
-                  disabled={running || !compared}
+                  disabled={running || !pair}
                   onClick={runSideBySide}
-                  title={compared
-                    ? `Run the workflow once with ${compared.label} and once with ${selected.label}, side by side on the Compare screen`
-                    : 'Pick an entry under "Compare with" first'}
+                  title={!compared
+                    ? 'Pick an entry under "Compare with" first'
+                    : pair
+                      ? `Run the workflow once with ${compared.label} and once with ${selected.label}, side by side on the Compare screen`
+                      : `${compared.label} and ${selected.label} have the same text, so there is nothing to compare`}
                   className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
                 >
                   Run side by side

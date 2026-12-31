@@ -40,6 +40,7 @@ function Header({
   const setCompareLogs = useWorkflowStore(s => s.setCompareLogs);
   const compareControls = useWorkflowStore(s => s.compareControls);
   const versionCompare = useWorkflowStore(s => s.versionCompare);
+  const versionRun = useWorkflowStore(s => s.versionRun);
   const setVersionCompare = useWorkflowStore(s => s.setVersionCompare);
   const setStatsOpen = useWorkflowStore(s => s.setStatsOpen);
   const setSettingsOpen = useWorkflowStore(s => s.setSettingsOpen);
@@ -68,7 +69,7 @@ function Header({
   };
 
   // Not null while Compare runs two versions of one agent's prompt in place of the model list
-  const versionPair = activeVersionCompare({ nodes, versionCompare, compareMode });
+  const versionPair = activeVersionCompare({ nodes, versionCompare, versionRun, compareMode });
 
   const edgeCount = useWorkflowStore(s => s.edges.length);
   const isRunning = executionStatus === 'running';

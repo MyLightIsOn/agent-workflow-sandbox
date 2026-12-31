@@ -380,6 +380,96 @@ describe('version compare', () => {
     expect(requests[0].body).not.toHaveProperty('compare')
   })
 
+  const type = (prompt: string, systemPrompt?: string) =>
+    store().setNodes((nodes) => nodes.map((n) => (n.id === agentId ? { ...n, data: { ...n.data, prompt, systemPrompt } } : n)) as typeof nodes)
+  const names = () => compareColumns(store()).map((column) => column.displayName)
+
+  it('keeps naming the lanes by what is running when the pair goes during the run', async () => {
+    setUp('seven points', null)
+    const running = startVersionCompareRun(pair(['two', CURRENT]))
+    // The edit is typed back while both lanes stream
+    type('five points', 'Be brief.')
+    expect(names()).toEqual(['v2', 'v2, edited'])
+    expect(activeVersionCompare(store())?.sides[1].version.prompt).toBe('seven points')
+    await running
+
+    expect(names()).toEqual(['Lane 1', 'Lane 2'])
+    expect(activeVersionCompare(store())).toBeNull()
+  })
+
+  it.each([
+    ['cancelled', () => cancelCompareRun()],
+    ['replaced by another workflow', () => store().replaceWorkflow({ nodes: [], edges: [] })],
+  ])('is no longer running once %s', async (_case, stop) => {
+    setUp()
+    const running = startVersionCompareRun(pair())
+    expect(store().versionRun?.sides.map((side) => side.label)).toEqual(['v1', 'v2'])
+    stop()
+    expect(store().versionRun).toBeNull()
+    await running
+    expect(requests).toEqual([])
+  })
+
+  it('pauses and resumes like any compare run', async () => {
+    setUp()
+    const running = startVersionCompareRun(pair())
+    pauseCompareRun()
+    expect(store().executionStatus).toBe('paused')
+    expect(names()).toEqual(['v1', 'v2'])
+    resumeCompareRun()
+    await running
+    expect(requests[0].body.compare.lanes.map((l: { displayName: string }) => l.displayName)).toEqual(['v1', 'v2'])
+    expect(store().versionRun).toBeNull()
+  })
+
+  it.each([
+    ['ends', async (running: Promise<void>) => { await running }],
+    ['is cancelled', async (running: Promise<void>) => { cancelCompareRun(); await running }],
+  ])('ends with its run when Compare was left and the run %s', async (_case, finish) => {
+    setUp()
+    const running = startVersionCompareRun(pair())
+    store().setCompareMode(false)
+    expect(store().versionCompare).toEqual(pair())
+    await finish(running)
+
+    expect(store().versionCompare).toBeNull()
+    store().setCompareMode(true)
+    expect(compareColumns(store())).toEqual(threeModels)
+  })
+
+  it('does not start from two sides that hold the same text', async () => {
+    // The edit in the fields happens to be version 1
+    setUp('three points', null)
+    await startVersionCompareRun(pair(['one', CURRENT]))
+    expect(requests).toEqual([])
+    expect(store().versionCompare).toBeNull()
+  })
+
+  it('runs nothing, and stays, when both sides have come to hold the same text', async () => {
+    setUp('seven points', null)
+    await startVersionCompareRun(pair(['one', CURRENT]))
+    type('three points')
+    await startCompareRun()
+
+    expect(requests).toHaveLength(1)
+    expect(store().executionStatus).toBe('idle')
+    expect(store().compareLogs).toHaveLength(2)
+    expect(store().compareLogs.every((column) => column.at(-1)!.includes('same text'))).toBe(true)
+    expect(store().versionCompare).toEqual(pair(['one', CURRENT]))
+
+    type('nine points')
+    await startCompareRun()
+    expect(requests).toHaveLength(2)
+  })
+
+  it('takes its run stats with it when it ends', async () => {
+    setUp()
+    await startVersionCompareRun(pair())
+    expect(store().runStats).not.toBeNull()
+    store().setVersionCompare(null)
+    expect(store().runStats).toBeNull()
+  })
+
   it('leaves a model compare as it was', async () => {
     setUp()
     useWorkflowStore.setState({ compareMode: true })

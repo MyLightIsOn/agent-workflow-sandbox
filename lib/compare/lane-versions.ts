@@ -24,5 +24,5 @@ export function laneVersions(lanes: CompareLane[]): LaneVersions | null {
     (lane.version ? { label: lane.displayName, version: lane.version } : null))
   if (!left || !right || left.version.agentId !== right.version.agentId) return null
   const text = ({ version }: LaneSide) => ({ prompt: version.prompt, systemPrompt: version.systemPrompt ?? '' })
-  return { agentName: right.version.agentName, left, right, diff: diffEntries(text(left), text(right)) }
+  return { agentName: right.version.agentName || 'Agent', left, right, diff: diffEntries(text(left), text(right)) }
 }

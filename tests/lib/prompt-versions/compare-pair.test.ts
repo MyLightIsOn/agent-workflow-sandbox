@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { laneGraph, pairSentence, resolvePair } from '@/lib/prompt-versions/compare-pair'
+import { laneGraph, pairSentence, resolvePair, sideBySidePair } from '@/lib/prompt-versions/compare-pair'
 import { CURRENT } from '@/lib/prompt-versions/versions'
 import type { TypedNode } from '@/types'
 import type { AgentData, PromptVersion } from '@/types/agent'
@@ -71,5 +71,34 @@ describe('laneGraph', () => {
     expect(left[1].data).toEqual({ ...clean.data, prompt: 'three points', systemPrompt: undefined })
     expect(right[1].data).toEqual(clean.data)
     expect(nodes[1]).toBe(clean)
+  })
+})
+
+describe('two sides with the same text', () => {
+  const twins = [v(1, 'three points'), v(2, 'five points'), v(3, 'three points', '')]
+
+  it('says so on the pair, an empty system prompt being a missing one', () => {
+    const nodes = [agent({ prompt: 'three points', promptVersions: twins, promptVersion: 3 })]
+    expect(resolvePair(nodes, { agentId: 'a', sides: ['id1', 'id3'] })?.same).toBe(true)
+    expect(resolvePair(nodes, { agentId: 'a', sides: ['id1', 'id2'] })?.same).toBe(false)
+  })
+
+  it('says so for an edit that equals another version', () => {
+    const nodes = [agent({ prompt: 'three points', promptVersions: versions, promptVersion: 2 })]
+    expect(resolvePair(nodes, { agentId: 'a', sides: ['id1', CURRENT] })?.same).toBe(true)
+  })
+})
+
+describe('sideBySidePair', () => {
+  const entry = (key: string, prompt: string, systemPrompt = '') => ({ key, prompt, systemPrompt })
+
+  it('puts the entry compared with on the left, as the diff does', () => {
+    expect(sideBySidePair('a', entry('id1', 'three'), entry(CURRENT, 'seven'))).toEqual({ agentId: 'a', sides: ['id1', CURRENT] })
+  })
+
+  it('is nothing without an entry to compare with, or when both hold the same text', () => {
+    expect(sideBySidePair('a', null, entry('id2', 'five'))).toBeNull()
+    expect(sideBySidePair('a', entry('id1', 'five'), entry('id2', 'five'))).toBeNull()
+    expect(sideBySidePair('a', entry('id1', 'five', 'Be brief.'), entry('id2', 'five'))).not.toBeNull()
   })
 })
