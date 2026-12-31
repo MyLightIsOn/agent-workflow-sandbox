@@ -216,6 +216,22 @@ describe('getModelUsage', () => {
     });
   });
 
+  it('counts the workflow\'s own models, once per lane, for a compare of two prompt versions', () => {
+    const agent = (id: string, model: string) => ({ id, type: 'agent', data: { model } });
+    const workflow = JSON.stringify({ nodes: [agent('1', 'openai/gpt-6-luna'), agent('2', 'anthropic/claude-haiku-5-5')], edges: [] });
+    insertRun(db, makeRun({ id: 'versions', workflow }), []);
+    // Both lanes carry the compared agent's model, and neither overrode the other agent's
+    const version = (number: number) => ({ agentId: '1', agentName: 'A', number, versionId: `v${number}`, edited: false, prompt: 'p' });
+    insertLanes(db, 'versions', [
+      { ...makeLane(0, 'openai/gpt-6-luna', 2), version: version(1) },
+      { ...makeLane(1, 'openai/gpt-6-luna', 2), version: version(2) },
+    ]);
+    expect(Object.fromEntries(getModelUsage(db).map((u) => [u.model, u.count]))).toEqual({
+      'openai/gpt-6-luna': 2,
+      'anthropic/claude-haiku-5-5': 2,
+    });
+  });
+
   it('leaves out a lane model that ran no agent', () => {
     insertRun(db, makeRun({ id: 'compare' }), []);
     insertLanes(db, 'compare', [makeLane(0, 'anthropic/claude-haiku-5-5', 0)]);
