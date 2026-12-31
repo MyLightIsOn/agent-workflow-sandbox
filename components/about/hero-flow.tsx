@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { NodeShapeSvg, RunningStripesDefs, SHAPE_SIZE } from '@/components/nodes/node-shape'
+import { NodeShapeSvg, RunningStripesDefs, SHAPE_ICON_SHIFT, SHAPE_SIZE } from '@/components/nodes/node-shape'
 import { getNodeVisual } from '@/lib/node-types/visuals'
 import {
   HERO_CYCLES,
@@ -162,7 +162,7 @@ export function HeroFlow() {
                     shape={visual.shape}
                     running={state === 'executing' ? (node.type === 'agent' ? 'agent' : 'other') : false}
                   />
-                  <Icon x={w / 2 - 12} y={h / 2 - 12} width={24} height={24} strokeWidth={1.6} className="about-node__icon" />
+                  <Icon x={w / 2 - 12 + SHAPE_ICON_SHIFT[visual.shape]} y={h / 2 - 12} width={24} height={24} strokeWidth={1.6} className="about-node__icon" />
                 </g>
                 <text x={w / 2} y={node.captionAbove ? -10 : h + 18} textAnchor="middle" className="about-node__name">
                   {node.name}

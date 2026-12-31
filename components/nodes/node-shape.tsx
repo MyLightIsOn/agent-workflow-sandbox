@@ -3,25 +3,47 @@ import type { NodeShape } from '@/lib/node-types/visuals';
 
 /** Canvas size of each shape, in px. Nodes are positioned by their centre, so sizes may differ. */
 export const SHAPE_SIZE: Record<NodeShape, { w: number; h: number }> = {
-  stadium: { w: 88, h: 60 },
+  pentagon: { w: 88, h: 60 },
   square: { w: 64, h: 64 },
   diamond: { w: 76, h: 76 },
   circle: { w: 64, h: 64 },
 };
 
-const INSET = 1.5;
-const DIAMOND_CORNER = 9;
+/**
+ * How far the icon sits from the centre of the shape's box, in px along x.
+ * A pentagon that points right has its visual centre left of the box's.
+ */
+export const SHAPE_ICON_SHIFT: Record<NodeShape, number> = {
+  pentagon: -7,
+  square: 0,
+  diamond: 0,
+  circle: 0,
+};
 
-/** A diamond with softened corners, as one closed path */
-function diamondPath(w: number, h: number): string {
-  const points: Array<[number, number]> = [
-    [w / 2, INSET], [w - INSET, h / 2], [w / 2, h - INSET], [INSET, h / 2],
-  ];
+const INSET = 1.5;
+const POLYGON_CORNER = 9;
+
+type Point = [number, number];
+
+function diamondPoints(w: number, h: number): Point[] {
+  return [[w / 2, INSET], [w - INSET, h / 2], [w / 2, h - INSET], [INSET, h / 2]];
+}
+
+const PENTAGON_POINT = 24;
+
+/** A box whose right side is a point: the direction the data flows */
+function pentagonPoints(w: number, h: number): Point[] {
+  const shoulder = w - INSET - PENTAGON_POINT;
+  return [[INSET, INSET], [shoulder, INSET], [w - INSET, h / 2], [shoulder, h - INSET], [INSET, h - INSET]];
+}
+
+/** A polygon with softened corners, as one closed path */
+function roundedPolygonPath(points: Point[]): string {
   const toward = (from: [number, number], to: [number, number]) => {
     const dx = to[0] - from[0];
     const dy = to[1] - from[1];
     const length = Math.hypot(dx, dy);
-    return [from[0] + (dx / length) * DIAMOND_CORNER, from[1] + (dy / length) * DIAMOND_CORNER];
+    return [from[0] + (dx / length) * POLYGON_CORNER, from[1] + (dy / length) * POLYGON_CORNER];
   };
   return points.map((vertex, i) => {
     const before = toward(vertex, points[(i + points.length - 1) % points.length]);
@@ -32,10 +54,11 @@ function diamondPath(w: number, h: number): string {
 
 function Outline({ shape, className, stroke }: { shape: NodeShape; className: string; stroke?: string }) {
   const { w, h } = SHAPE_SIZE[shape];
-  if (shape === 'diamond') {
-    return <path d={diamondPath(w, h)} className={className} stroke={stroke} vectorEffect="non-scaling-stroke" />;
+  if (shape === 'diamond' || shape === 'pentagon') {
+    const points = shape === 'diamond' ? diamondPoints(w, h) : pentagonPoints(w, h);
+    return <path d={roundedPolygonPath(points)} className={className} stroke={stroke} vectorEffect="non-scaling-stroke" />;
   }
-  const radius = shape === 'square' ? 15 : (h - INSET * 2) / 2;
+  const radius = shape === 'square' ? 15 : (h - INSET * 2) / 2; // a circle otherwise
   return (
     <rect
       x={INSET} y={INSET} width={w - INSET * 2} height={h - INSET * 2} rx={radius}

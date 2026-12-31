@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { NodeShapeSvg } from '@/components/nodes/node-shape'
+import { NodeShapeSvg, SHAPE_ICON_SHIFT } from '@/components/nodes/node-shape'
 import { NODE_GROUPS, NODE_VISUALS } from '@/lib/node-types/visuals'
 
 /*
@@ -52,7 +52,7 @@ export function NodeGallery() {
                           shape={visual.shape}
                           running={state === 'executing' ? (type === 'agent' ? 'agent' : 'other') : false}
                         />
-                        <Icon className="node-glyph__icon" />
+                        <Icon className="node-glyph__icon" style={{ marginLeft: SHAPE_ICON_SHIFT[visual.shape] }} />
                       </div>
                       <span className="text-center text-[12px] leading-tight text-foreground/85">{visual.label}</span>
                     </div>

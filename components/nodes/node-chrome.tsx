@@ -3,7 +3,7 @@ import React from 'react';
 import { Position, Handle } from '@xyflow/react';
 import type { LucideIcon } from 'lucide-react';
 import { getNodeVisual } from '@/lib/node-types/visuals';
-import { NodeShapeSvg, SHAPE_SIZE } from './node-shape';
+import { NodeShapeSvg, SHAPE_ICON_SHIFT, SHAPE_SIZE } from './node-shape';
 
 type ExecutionState = 'idle' | 'executing' | 'completed' | 'error';
 
@@ -72,15 +72,18 @@ export function NodeChrome({
   return (
     <div className="node-glyph" data-state={state} style={{ width: w, height: h }}>
       <NodeShapeSvg shape={visual.shape} running={state === 'executing' && (type === 'agent' ? 'agent' : 'other')} />
-      <Icon className="node-glyph__icon" aria-label={visual.label} />
+      <Icon className="node-glyph__icon" aria-label={visual.label} style={{ marginLeft: SHAPE_ICON_SHIFT[visual.shape] }} />
 
       {handles ?? (
         <>
-          {/* Input (left): drag TO it. First target, so edges without a handle id land here. */}
-          <Handle type="target" position={Position.Left} id="left-target" style={INPUT_HANDLE_STYLE} />
+          {/* Input (left): drag TO it. First target, so edges without a handle id land here.
+              An input node starts a flow and reads nothing, so it has none. */}
+          {visual.group !== 'Inputs' && (
+            <Handle type="target" position={Position.Left} id="left-target" style={INPUT_HANDLE_STYLE} />
+          )}
           {/* Output (right): drag FROM it. First source, for the same reason. */}
           <Handle type="source" position={Position.Right} id="right-source" style={OUTPUT_HANDLE_STYLE} />
-          {LEGACY_HANDLES.map(handle => (
+          {LEGACY_HANDLES.filter(handle => visual.group !== 'Inputs' || handle.type === 'source').map(handle => (
             <Handle
               key={handle.id}
               {...handle}
