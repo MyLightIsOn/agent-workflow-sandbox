@@ -5,6 +5,8 @@ import { renderTokens } from '@/components/diff-tokens'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { CURRENT, defaultCompareKey, diffEntries, resolvePick, versionEntries } from '@/lib/prompt-versions/entries'
 import { restoreVersion } from '@/lib/prompt-versions/versions'
+import { isDemo } from '@/lib/demo'
+import { startVersionCompareRun } from '@/lib/store/compare-run'
 import { runInFlight } from '@/lib/store/selectors'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
 import type { DiffToken } from '@/lib/diff/word-diff'
@@ -44,10 +46,12 @@ function TextBlock({ title, plain, sides }: {
   )
 }
 
-/** The saved versions of one agent's prompt: read one, set two against each other, put one back */
-export function VersionDialog({ open, onClose, agentName, data, onChange }: {
+/** The saved versions of one agent's prompt: read one, set two against each other, run two side by side, put one back */
+export function VersionDialog({ open, onClose, agentId, agentName, data, onChange }: {
   open: boolean
   onClose: () => void
+  /** The node, for running two of its versions side by side */
+  agentId: string
   agentName: string
   data: AgentData
   onChange: (patch: Partial<AgentData>) => void
@@ -71,6 +75,12 @@ export function VersionDialog({ open, onClose, agentName, data, onChange }: {
   const restore = () => {
     const patch = restoreVersion(data, selected.key)
     if (patch) onChange(patch)
+  }
+  // The entry it is compared with on the left, as in the diff
+  const runSideBySide = () => {
+    if (!compared) return
+    void startVersionCompareRun({ agentId, sides: [compared.key, selected.key] })
+    onClose()
   }
 
   return (
@@ -132,7 +142,20 @@ export function VersionDialog({ open, onClose, agentName, data, onChange }: {
             </div>
 
             <div className="flex items-center justify-end gap-3">
-              {running && <span className="text-[11px] text-muted-foreground">A version cannot be restored during a run.</span>}
+              {running && <span className="text-[11px] text-muted-foreground">A version cannot be restored or run during a run.</span>}
+              {!isDemo() && (
+                <button
+                  type="button"
+                  disabled={running || !compared}
+                  onClick={runSideBySide}
+                  title={compared
+                    ? `Run the workflow once with ${compared.label} and once with ${selected.label}, side by side on the Compare screen`
+                    : 'Pick an entry under "Compare with" first'}
+                  className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-medium text-foreground/90 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                >
+                  Run side by side
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!canRestore}

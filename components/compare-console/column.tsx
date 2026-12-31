@@ -9,9 +9,11 @@ export interface ConsoleColumnProps {
   displayName: string
   logs: string[]
   isLocked?: boolean
+  /** Shown after the name: the agent, when the column is a version of its prompt */
+  detail?: string
 }
 
-export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProps) {
+export function ConsoleColumn({ displayName, logs, isLocked, detail }: ConsoleColumnProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [autoScroll, setAutoScroll] = useState(true)
   const markdown = useWorkflowStore(s => s.consoleMarkdown)
@@ -38,6 +40,7 @@ export function ConsoleColumn({ displayName, logs, isLocked }: ConsoleColumnProp
           </span>
         )}
         <span className="truncate">{displayName}</span>
+        {detail && <span className="truncate font-normal text-muted-foreground">{detail}</span>}
       </div>
 
       {/* Log output */}

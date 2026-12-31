@@ -2,8 +2,9 @@
 import React from "react";
 import Toolbar from "./toolbar";
 import { CompareControls } from "./toolbar/compare-controls";
+import { VersionCompareBar } from "./toolbar/version-compare-bar";
 import { WorkflowMenu } from "./workflow-menu";
-import { modelCallMode, useWorkflowStore } from "@/lib/store/workflow-store";
+import { activeVersionCompare, modelCallMode, useWorkflowStore } from "@/lib/store/workflow-store";
 import { getWorkflowHistory } from "@/lib/store/history-instance";
 
 function Header({
@@ -38,6 +39,8 @@ function Header({
   const setCompareProviders = useWorkflowStore(s => s.setCompareProviders);
   const setCompareLogs = useWorkflowStore(s => s.setCompareLogs);
   const compareControls = useWorkflowStore(s => s.compareControls);
+  const versionCompare = useWorkflowStore(s => s.versionCompare);
+  const setVersionCompare = useWorkflowStore(s => s.setVersionCompare);
   const setStatsOpen = useWorkflowStore(s => s.setStatsOpen);
   const setSettingsOpen = useWorkflowStore(s => s.setSettingsOpen);
   const setAgentsMode = useWorkflowStore(s => s.setAgentsMode);
@@ -63,6 +66,9 @@ function Header({
     compareControls.splice(ps.length);
     setCompareLogs(ps.map(() => []));
   };
+
+  // Not null while Compare runs two versions of one agent's prompt in place of the model list
+  const versionPair = activeVersionCompare({ nodes, versionCompare, compareMode });
 
   const edgeCount = useWorkflowStore(s => s.edges.length);
   const isRunning = executionStatus === 'running';
@@ -132,8 +138,22 @@ function Header({
       </div>
       {compareMode && (
         <div className="flex items-center gap-3 border-t border-border px-5 py-2">
-          <span className="eyebrow">Compare models</span>
-          <CompareControls providers={compareProviders} onChange={handleChangeCompareProviders} />
+          {versionPair ? (
+            <>
+              <span className="eyebrow">Compare versions</span>
+              <VersionCompareBar
+                pair={versionPair}
+                running={isRunning || isPaused}
+                onRunAgain={onRun}
+                onModels={() => setVersionCompare(null)}
+              />
+            </>
+          ) : (
+            <>
+              <span className="eyebrow">Compare models</span>
+              <CompareControls providers={compareProviders} onChange={handleChangeCompareProviders} />
+            </>
+          )}
         </div>
       )}
     </div>

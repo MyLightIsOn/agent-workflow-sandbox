@@ -1,0 +1,41 @@
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { ConsoleColumn } from '@/components/compare-console/column'
+import { VersionCompareBar } from '@/components/toolbar/version-compare-bar'
+import type { ResolvedPair } from '@/lib/prompt-versions/compare-pair'
+
+const side = (label: string) => ({ label, version: { agentId: 'a', agentName: 'Summariser', edited: false, prompt: label } })
+const pair = (mock: boolean): ResolvedPair =>
+  ({ agentId: 'a', agentName: 'Summariser', model: 'openai/x', mock, sides: [side('v1'), side('v2, edited')] })
+const render = (mock: boolean, running = false) =>
+  renderToStaticMarkup(<VersionCompareBar pair={pair(mock)} running={running} onRunAgain={() => {}} onModels={() => {}} />)
+const button = (html: string, text: string) => html.match(new RegExp(`<button[^>]*>${text}</button>`))?.[0] ?? ''
+
+describe('version compare bar', () => {
+  it('says what is compared and offers to run again or go back to models', () => {
+    const html = render(false)
+    expect(html).toContain('Comparing v1 and v2, edited of Summariser')
+    expect(button(html, 'Run again')).not.toContain(' disabled=""')
+    expect(button(html, 'Compare models')).not.toContain(' disabled=""')
+    expect(html).not.toContain('mock mode')
+  })
+
+  it('says when both lanes will get the same canned reply', () => {
+    expect(render(true)).toContain('Summariser is in mock mode, so both lanes get the same canned reply.')
+  })
+
+  it('holds both buttons during a run', () => {
+    const html = render(false, true)
+    expect(button(html, 'Run again')).toContain(' disabled=""')
+    expect(button(html, 'Compare models')).toContain(' disabled=""')
+  })
+})
+
+describe('compare column header', () => {
+  it('shows the agent beside a version label', () => {
+    const html = renderToStaticMarkup(<ConsoleColumn provider="openai/x" displayName="v2" detail="Summariser" logs={[]} />)
+    expect(html).toContain('v2')
+    expect(html).toContain('Summariser')
+  })
+})
