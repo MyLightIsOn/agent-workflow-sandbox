@@ -1,7 +1,7 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { VersionBar } from '@/components/prompt-versions/version-bar'
+import { noteKeyAction, VersionBar } from '@/components/prompt-versions/version-bar'
 import type { AgentData } from '@/types/agent'
 
 const render = (data: AgentData) => renderToStaticMarkup(<VersionBar data={data} onChange={() => {}} />)
@@ -34,5 +34,17 @@ describe('prompt version bar', () => {
 
   it('does not offer to save an empty prompt', () => {
     expect(render({ prompt: '' })).toMatch(/<button[^>]* disabled=""[^>]*>Save version/)
+  })
+})
+
+describe('keys in the note field', () => {
+  it('saves on Enter and cancels on Escape', () => {
+    expect(noteKeyAction('Enter', false)).toBe('save')
+    expect(noteKeyAction('Escape', false)).toBe('cancel')
+    expect(noteKeyAction('a', false)).toBeNull()
+  })
+  it('leaves Enter and Escape to an input method that is composing', () => {
+    expect(noteKeyAction('Enter', true)).toBeNull()
+    expect(noteKeyAction('Escape', true)).toBeNull()
   })
 })

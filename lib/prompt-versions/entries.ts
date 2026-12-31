@@ -2,10 +2,9 @@
 
 import { wordDiff, type WordDiffResult } from '@/lib/diff/word-diff'
 import type { AgentData } from '@/types/agent'
-import { readVersions, versionLabel, versionState } from './versions'
+import { CURRENT, lastWithNumber, readVersions, versionLabel, versionState } from './versions'
 
-/** Key of the entry for text in the fields that is not saved as a version */
-export const CURRENT = 'current'
+export { CURRENT }
 
 export interface VersionEntry {
   /** A version's id, or CURRENT */
@@ -18,6 +17,8 @@ export interface VersionEntry {
   note?: string
   /** This is the text in the fields */
   isCurrent: boolean
+  /** For unsaved text: the key of the version it was edited from */
+  basedOn?: string
 }
 
 /** Newest first. Unsaved text heads the list, when there are versions to set it against */
@@ -25,18 +26,19 @@ export function versionEntries(data: Partial<AgentData>): VersionEntry[] {
   const versions = readVersions(data)
   if (versions.length === 0) return []
   const state = versionState(data)
-  const base = state.kind === 'clean' ? versions.findLast((version) => version.number === state.number) : undefined
+  const base = state.kind === 'none' ? undefined : lastWithNumber(versions, state.number)
+  const clean = state.kind === 'clean'
 
-  const entries = versions.toReversed().map((version): VersionEntry => ({
+  const entries = [...versions].reverse().map((version): VersionEntry => ({
     key: version.id,
     label: `v${version.number}`,
     prompt: version.prompt,
     systemPrompt: version.systemPrompt ?? '',
     savedAt: version.savedAt,
     note: version.note,
-    isCurrent: version === base,
+    isCurrent: clean && version === base,
   }))
-  if (state.kind === 'clean') return entries
+  if (clean) return entries
 
   const label = versionLabel(state)
   return [{
@@ -45,13 +47,31 @@ export function versionEntries(data: Partial<AgentData>): VersionEntry[] {
     prompt: data.prompt ?? '',
     systemPrompt: data.systemPrompt ?? '',
     isCurrent: true,
+    basedOn: base?.id,
   }, ...entries]
 }
 
-/** What an entry is compared with unless another is picked: the one before it, and nothing for the oldest */
+/**
+ * What an entry is compared with unless another is picked: the one before it, and nothing for the oldest.
+ * Unsaved text is compared with the version it was edited from
+ */
 export function defaultCompareKey(entries: VersionEntry[], key: string): string | null {
   const index = entries.findIndex((entry) => entry.key === key)
-  return index === -1 ? null : entries[index + 1]?.key ?? null
+  if (index === -1) return null
+  return entries[index].basedOn ?? entries[index + 1]?.key ?? null
+}
+
+/** What the dialog shows for a pick. A pick stops counting when its entry is gone (unsaved text after a restore) */
+export function resolvePick(
+  entries: VersionEntry[],
+  picked: { selected: string; compare: string | null } | null,
+): { selected?: VersionEntry; compared?: VersionEntry } {
+  const find = (key: string | null | undefined) => entries.find((entry) => entry.key === key)
+  const pickedEntry = find(picked?.selected)
+  const selected = pickedEntry ?? entries[0]
+  if (!selected) return {}
+  const compareKey = pickedEntry && picked ? picked.compare : defaultCompareKey(entries, selected.key)
+  return { selected, compared: compareKey === selected.key ? undefined : find(compareKey) }
 }
 
 export interface PromptDiff {

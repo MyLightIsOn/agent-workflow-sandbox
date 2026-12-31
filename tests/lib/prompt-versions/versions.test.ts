@@ -84,3 +84,13 @@ describe('restoreVersion', () => {
     expect(restoreVersion(data, 'nope')).toBeNull()
   })
 })
+
+describe('readVersions with ids the dialog cannot key on', () => {
+  it('keeps the first of two versions with one id', () => {
+    const twin = { ...v(2, 'b'), id: 'id1' }
+    expect(readVersions({ promptVersions: [v(1, 'a'), twin, v(3, 'c')] }).map((x) => x.number)).toEqual([1, 3])
+  })
+  it('ignores a version whose id is the key of the unsaved text', () => {
+    expect(readVersions({ promptVersions: [{ ...v(1, 'a'), id: 'current' }, v(2, 'b')] }).map((x) => x.number)).toEqual([2])
+  })
+})

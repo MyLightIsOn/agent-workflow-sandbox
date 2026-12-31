@@ -7,19 +7,33 @@ type PromptText = { prompt?: string; systemPrompt?: string }
 
 export type VersionState = { kind: 'none' } | { kind: 'clean' | 'edited'; number: number }
 
+/** Key of the dialog's entry for text in the fields that is not saved as a version. No version may have it as its id */
+export const CURRENT = 'current'
+
 function isVersion(value: unknown): value is PromptVersion {
   if (typeof value !== 'object' || value === null) return false
   const { id, number, prompt, systemPrompt, note, savedAt } = value as Record<string, unknown>
   const textOrAbsent = (field: unknown) => field === undefined || typeof field === 'string'
-  return typeof id === 'string' && Number.isInteger(number) && (number as number) > 0 && typeof prompt === 'string'
+  return typeof id === 'string' && id !== CURRENT && Number.isInteger(number) && (number as number) > 0 && typeof prompt === 'string'
     // The dialog diffs and shows these as they are
     && textOrAbsent(systemPrompt) && textOrAbsent(note) && typeof savedAt === 'number'
 }
 
-/** The well-formed entries of `data.promptVersions`, in order. A file may hold anything */
+/** The well-formed entries of `data.promptVersions`, in order, the first of any that share an id. A file may hold anything */
 export function readVersions(data: Partial<PromptFields>): PromptVersion[] {
   const versions: unknown = data.promptVersions
-  return Array.isArray(versions) ? versions.filter(isVersion) : []
+  if (!Array.isArray(versions)) return []
+  const seen = new Set<string>()
+  return versions.filter((value): value is PromptVersion => {
+    if (!isVersion(value) || seen.has(value.id)) return false
+    seen.add(value.id)
+    return true
+  })
+}
+
+/** The last version with this number. (`findLast` is missing from browsers before 2022) */
+export function lastWithNumber(versions: PromptVersion[], number: number | undefined): PromptVersion | undefined {
+  return versions.filter((version) => version.number === number).pop()
 }
 
 /** Whether two wordings are the same text. An empty system prompt is a missing one */
@@ -29,7 +43,7 @@ export function sameText(a: PromptText, b: PromptText): boolean {
 
 /** The version the fields were saved as or restored from: the last one with that number */
 function baseVersion(data: Partial<PromptFields>): PromptVersion | undefined {
-  return readVersions(data).findLast((version) => version.number === data.promptVersion)
+  return lastWithNumber(readVersions(data), data.promptVersion)
 }
 
 export function versionState(data: Partial<PromptFields>): VersionState {

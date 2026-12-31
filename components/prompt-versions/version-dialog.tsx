@@ -3,8 +3,9 @@
 import React, { useMemo, useState } from 'react'
 import { renderTokens } from '@/components/diff-tokens'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { CURRENT, defaultCompareKey, diffEntries, versionEntries, type VersionEntry } from '@/lib/prompt-versions/entries'
+import { CURRENT, defaultCompareKey, diffEntries, resolvePick, versionEntries } from '@/lib/prompt-versions/entries'
 import { restoreVersion } from '@/lib/prompt-versions/versions'
+import { runInFlight } from '@/lib/store/selectors'
 import { useWorkflowStore } from '@/lib/store/workflow-store'
 import type { DiffToken } from '@/lib/diff/word-diff'
 import type { AgentData } from '@/types/agent'
@@ -51,16 +52,10 @@ export function VersionDialog({ open, onClose, agentName, data, onChange }: {
   data: AgentData
   onChange: (patch: Partial<AgentData>) => void
 }) {
-  const running = useWorkflowStore((s) => s.executionStatus !== 'idle')
+  const running = useWorkflowStore(runInFlight)
   const entries = useMemo(() => versionEntries(data), [data])
-  // What was picked. It stops counting when its entry is gone (unsaved text after a restore)
   const [picked, setPicked] = useState<{ selected: string; compare: string | null } | null>(null)
-
-  const find = (key: string | null | undefined): VersionEntry | undefined => entries.find((entry) => entry.key === key)
-  const pickedEntry = find(picked?.selected)
-  const selected = pickedEntry ?? entries[0]
-  const compareKey = pickedEntry && picked ? picked.compare : selected ? defaultCompareKey(entries, selected.key) : null
-  const compared = compareKey === selected?.key ? undefined : find(compareKey)
+  const { selected, compared } = resolvePick(entries, picked)
 
   const diff = useMemo(
     () => (selected && compared ? diffEntries(compared, selected) : null),
