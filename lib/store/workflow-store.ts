@@ -316,7 +316,8 @@ export function modelCallMode(node: TypedNode): 'mock' | 'live' | null {
 
 /**
  * The version compare as the nodes have it now, or null: there is none, or its pair no longer stands
- * (see `resolvePair`), in which case Compare shows and would run the model list
+ * (see `resolvePair`). A pair that does not stand is not ended until the next run starts, so that an
+ * edit typed back and forth does not end it; until then nothing is named after a version or a model
  */
 export function activeVersionCompare(
   s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'compareMode'>,
@@ -327,12 +328,16 @@ export function activeVersionCompare(
 /** A column of the Compare screen. `detail` is the agent whose versions are compared */
 export type CompareColumn = CompareProvider & { detail?: string };
 
-/** What the columns of the Compare screen are: the two versions, or the models */
+/** What the columns of the Compare screen are: the two versions, or the models. Two plain lanes while a version compare's pair is gone */
 export function compareColumns(
   s: Pick<WorkflowState, 'nodes' | 'versionCompare' | 'compareMode' | 'compareProviders'>,
 ): CompareColumn[] {
   const pair = activeVersionCompare(s);
-  if (!pair) return s.compareProviders;
+  if (!pair) {
+    if (!s.compareMode || !s.versionCompare) return s.compareProviders;
+    // Their output is still the last version compare's, not any model's
+    return ['Lane 1', 'Lane 2'].map(displayName => ({ model: '', displayName, isLocked: false }));
+  }
   return pair.sides.map(side => ({ model: pair.model, displayName: side.label, isLocked: false, detail: pair.agentName }));
 }
 

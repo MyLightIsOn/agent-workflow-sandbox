@@ -62,6 +62,22 @@ In diff mode:
 
 Click **Flip** to swap which lane is treated as the baseline for diff calculations.
 
+## Comparing two versions of a prompt
+
+Compare Mode can also set two wordings of one agent's prompt against each other, with everything else the same. Open the agent's [version history](nodes.md#prompt-versions), select one entry, pick the other under **Compare with**, and click **Run side by side**. The dialog closes, the editor switches to Compare Mode and the workflow runs once for each of the two.
+
+![Compare Mode running two versions of one agent's prompt: the line "Comparing v2 and v3 of Copy Refiner" under the toolbar and a console column for each version](images/compare-versions.png)
+
+- The two lanes differ only in that agent's prompt and system prompt. No model is overridden: every agent keeps its own model and its own mock or live mode. As in any compare run, a failing node is skipped.
+- Either side can be the unsaved text in the fields (**Current**), so you can try an edit against the saved version before saving it.
+- In place of the model pills, the line under the toolbar says what is compared, for example `Comparing v2 and v3, edited of Copy Refiner`. Each column is headed by its version and the agent's name.
+- **Run again**, or **Run**, runs the same pair again. With **Current** on one side you can keep editing the prompt and running; each run uses the text as it is when the run starts.
+- **Compare models** goes back to the model pills, which are as you left them. Leaving Compare Mode or opening another workflow also ends the version compare.
+- The version compare ends by itself when its pair is gone: the agent was deleted, a version was removed by Undo, or the edit on the **Current** side was saved or typed back. The line under the toolbar then says the versions are no longer there, and the next **Run** runs nothing and says so in the console; press it again to compare the models. (If it was an edit you typed back, type on and the compare is as it was.)
+- When the agent is in mock mode, both lanes get the same canned reply, and the line under the toolbar says so. Switch the agent to live to see the two prompts give different answers.
+
+The run is saved to History like any compare run, with the two versions as its lanes: see [a compare of two prompt versions](history.md#a-compare-of-two-prompt-versions).
+
 ## Saved compare runs
 
 A finished compare run is saved to History as one run with a lane for each model. A run you cancel is not saved, and neither is one that stops because you cleared the canvas or opened another workflow while it ran.

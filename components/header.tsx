@@ -138,7 +138,7 @@ function Header({
       </div>
       {compareMode && (
         <div className="flex items-center gap-3 border-t border-border px-5 py-2">
-          {versionPair ? (
+          {versionCompare ? (
             <>
               <span className="eyebrow">Compare versions</span>
               <VersionCompareBar

@@ -33,7 +33,7 @@ Scores are part of **Export JSON** and come back with **Import Run**.
 
 ## Prompt versions
 
-The details of a single run or a batch list, under **Prompt versions**, the [version](nodes.md#prompt-versions) each agent's prompt was at: `Summarizer · v3`. `v3, edited` means the run used changes to version 3 that were not saved as a version; the exact text is in the run's workflow JSON. An agent is not listed when it has no saved versions or when its prompt was not based on one, and a run from before versions existed lists none. A compare run does not have this list. A prompt changed while a run is going does not change what the run records, unless an agent failed and was retried with the new text.
+The details of a single run or a batch list, under **Prompt versions**, the [version](nodes.md#prompt-versions) each agent's prompt was at: `Summarizer · v3`. `v3, edited` means the run used changes to version 3 that were not saved as a version; the exact text is in the run's workflow JSON. An agent is not listed when it has no saved versions or when its prompt was not based on one, and a run from before versions existed lists none. A compare run does not have this list; a [compare of two prompt versions](#a-compare-of-two-prompt-versions) names its versions on its lanes. A prompt changed while a run is going does not change what the run records, unless an agent failed and was retried with the new text.
 
 **Restore Workflow** brings the agents back with all their versions.
 
@@ -52,6 +52,17 @@ A finished [Compare Mode](compare.md) run is saved as one entry with a `compare`
 Marking a lane **Preferred** gives its model the win for that run, which [Wins per model](#wins-per-model) adds up. Press the button again to take the mark off.
 
 The summary above the lanes is for the run as a whole: its cost is the lanes' costs added up, its duration is that of the slowest lane, and its status is `error` if any lane failed. **Restore Workflow** puts back the workflow as it was when the run started, with the models its agents had on the canvas and not the lanes' models.
+
+### A compare of two prompt versions
+
+A run that [compared two versions of a prompt](compare.md#comparing-two-versions-of-a-prompt) has the same `compare` badge and the same two columns, with these differences:
+
+- Above the lanes, **Versions of** names the agent, and **Prompt diff** shows the two prompts (and system prompts, when either has one) with the words that differ marked. This is the text each lane ran, also when one side was unsaved.
+- Each lane is headed by its version, `v2` or `v2, edited`, with the agent's model under it.
+- Ratings, **Preferred** and scores work as for any lane. Both lanes ran the same models, so the run gives nobody a [win](#wins-per-model).
+- **Top models used** counts the models of the workflow's own agents, once for each lane.
+
+**Restore Workflow** puts back the workflow as it was on the canvas when the run started, with the agent's versions; it does not put either lane's prompt into the fields.
 
 ### Mock, part mock and live lanes
 

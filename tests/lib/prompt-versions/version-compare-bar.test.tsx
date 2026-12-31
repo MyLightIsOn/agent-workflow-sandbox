@@ -25,6 +25,13 @@ describe('version compare bar', () => {
     expect(render(true)).toContain('Summariser is in mock mode, so both lanes get the same canned reply.')
   })
 
+  it('says when the pair is gone, and still offers the models', () => {
+    const html = renderToStaticMarkup(<VersionCompareBar pair={null} running={false} onRunAgain={() => {}} onModels={() => {}} />)
+    expect(html).toContain('no longer there')
+    expect(html).not.toContain('Run again')
+    expect(button(html, 'Compare models')).not.toContain(' disabled=""')
+  })
+
   it('holds both buttons during a run', () => {
     const html = render(false, true)
     expect(button(html, 'Run again')).toContain(' disabled=""')

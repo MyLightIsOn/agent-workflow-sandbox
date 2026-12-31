@@ -330,7 +330,8 @@ describe('version compare', () => {
     // The edit is typed back: both sides would be version 2
     store().setNodes((nodes) => nodes.map((n) => (n.id === agentId ? { ...n, data: { ...n.data, prompt: 'five points', systemPrompt: 'Be brief.' } } : n)) as typeof nodes)
     expect(activeVersionCompare(store())).toBeNull()
-    expect(compareColumns(store())).toEqual(threeModels)
+    // What the two columns hold is still the last version compare, not any model's output
+    expect(compareColumns(store()).map((column) => column.displayName)).toEqual(['Lane 1', 'Lane 2'])
 
     await startCompareRun()
 
@@ -339,6 +340,7 @@ describe('version compare', () => {
     expect(store().executionStatus).toBe('idle')
     expect(store().compareLogs).toHaveLength(3)
     expect(store().compareLogs.every((column) => column.length === 1 && column[0].includes('version compare ended'))).toBe(true)
+    expect(compareColumns(store())).toEqual(threeModels)
   })
 
   it('does not start from a pair that does not stand', async () => {
