@@ -7,8 +7,7 @@ import { NODE_GROUPS, NODE_VISUALS } from '@/lib/node-types/visuals'
 /*
  * The eleven node types, drawn with the canvas's own shape and icon.
  * The switch puts every node in one run state, to show that colour only
- * reports state. The stripe patterns for "Running" come from the hero's
- * RunningStripesDefs.
+ * reports state.
  */
 
 const STATES = [

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { NodeShape } from '@/lib/node-types/visuals';
 
 /** Canvas size of each shape, in px. Nodes are positioned by their centre, so sizes may differ. */
@@ -52,26 +51,42 @@ function roundedPolygonPath(points: Point[]): string {
   }).join(' ') + ' Z';
 }
 
-function Outline({ shape, className, stroke }: { shape: NodeShape; className: string; stroke?: string }) {
+/**
+ * The length each outline is treated as having, close to its real one and a
+ * whole number of dashes (12 long, see `.node-shape__running`), so the running dashes meet without a
+ * short one where the path closes.
+ */
+const RUNNING_PATH_LENGTH: Record<NodeShape, number> = {
+  pentagon: 252,
+  square: 216,
+  diamond: 192,
+  circle: 192,
+};
+
+function Outline({ shape, className, dashed = false }: { shape: NodeShape; className: string; dashed?: boolean }) {
   const { w, h } = SHAPE_SIZE[shape];
+  // The dashes are measured along the path, so they must not be re-measured in screen px
+  const extra = dashed
+    ? { pathLength: RUNNING_PATH_LENGTH[shape] }
+    : { vectorEffect: 'non-scaling-stroke' as const };
   if (shape === 'diamond' || shape === 'pentagon') {
     const points = shape === 'diamond' ? diamondPoints(w, h) : pentagonPoints(w, h);
-    return <path d={roundedPolygonPath(points)} className={className} stroke={stroke} vectorEffect="non-scaling-stroke" />;
+    return <path d={roundedPolygonPath(points)} className={className} {...extra} />;
   }
   const radius = shape === 'square' ? 15 : (h - INSET * 2) / 2; // a circle otherwise
   return (
     <rect
       x={INSET} y={INSET} width={w - INSET * 2} height={h - INSET * 2} rx={radius}
-      className={className} stroke={stroke} vectorEffect="non-scaling-stroke"
+      className={className} {...extra}
     />
   );
 }
 
 /**
- * The outline of a node: one shape per palette group. `running` adds the
- * striped outline: purple for an agent, yellow for any other node, the same
- * colours as the marching ants on the edges feeding it (the stripes come from
- * RunningStripesDefs, rendered once by the canvas).
+ * The outline of a node: one shape per palette group. `running` turns it into
+ * dashes that travel around the shape: purple for an agent, yellow for any
+ * other node, the same colours and motion as the marching ants on the edges
+ * feeding it. The animation is in globals.css (`.node-shape__running`).
  */
 export function NodeShapeSvg({ shape, scale = 1, running = false }: {
   shape: NodeShape;
@@ -88,39 +103,10 @@ export function NodeShapeSvg({ shape, scale = 1, running = false }: {
       {running && (
         <Outline
           shape={shape}
-          className="node-shape__running"
-          stroke={running === 'agent' ? 'url(#node-running-stripes)' : 'url(#node-running-stripes-other)'}
+          className={`node-shape__running ${running === 'agent' ? 'node-shape__running--agent' : ''}`}
+          dashed
         />
       )}
-    </svg>
-  );
-}
-
-function subscribeReducedMotion(onChange: () => void) {
-  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-/** Slanted stripes for the outline of a running node, one pattern per colour. They drift slowly unless motion is reduced. */
-export function RunningStripesDefs() {
-  const reducedMotion = React.useSyncExternalStore(
-    subscribeReducedMotion,
-    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    () => false,
-  );
-  return (
-    <svg width="0" height="0" className="absolute" aria-hidden>
-      <defs>
-        {[['node-running-stripes', 'var(--running)'], ['node-running-stripes-other', 'var(--flowing)']].map(([id, fill]) => (
-          <pattern key={id} id={id} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="5" height="10" style={{ fill }} />
-            {!reducedMotion && (
-              <animate attributeName="x" from="0" to="10" dur="5s" repeatCount="indefinite" />
-            )}
-          </pattern>
-        ))}
-      </defs>
     </svg>
   );
 }

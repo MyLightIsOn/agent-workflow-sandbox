@@ -35,7 +35,6 @@ import { getDefaultModel } from "@/lib/providers/default-model";
 import { defaultScoreData } from "@/lib/score/defaults";
 import { detectMemoryConnections } from "@/lib/execution/memory-connections";
 import { MemoryOverlay } from "./memory-overlay";
-import { RunningStripesDefs } from "@/components/nodes/node-shape";
 import type { RouterData } from "@/types/router";
 import { useWorkflowStore } from "@/lib/store/workflow-store";
 
@@ -194,7 +193,6 @@ function ViewPort() {
 
   return (
     <div className={`relative w-full h-full ${connecting ? "canvas--connecting" : ""}`}>
-      <RunningStripesDefs />
       <ReactFlow
         nodes={nodes as Node[]}
         edges={labelledEdges}

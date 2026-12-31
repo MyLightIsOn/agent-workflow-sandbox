@@ -225,9 +225,25 @@ input[type='radio'] {
   transition: stroke 150ms ease;
 }
 .node-shape__running {
-  /* The stroke is the stripe pattern, set on the element */
+  /* Dashes that travel around the outline. 7 + 5 is the 12 that RUNNING_PATH_LENGTH is a multiple of */
   fill: none;
+  stroke: var(--flowing);
   stroke-width: 3;
+  stroke-dasharray: 7 5;
+  animation: node-ants 0.9s linear infinite;
+}
+.node-shape__running--agent {
+  stroke: var(--running);
+}
+@keyframes node-ants {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .node-shape__running {
+    animation: none;
+  }
 }
 .node-glyph__icon {
   position: absolute;
